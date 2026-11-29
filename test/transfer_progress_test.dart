@@ -263,6 +263,44 @@ void main() {
     });
   });
 
+  group('WSLApi.copyVhd', () {
+    late Directory dir;
+    late TestShell shell;
+
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('transfer_copy_vhd');
+      final source = Directory('${dir.path}${Platform.pathSeparator}Work')
+        ..createSync();
+      File('${source.path}${Platform.pathSeparator}ext4.vhdx')
+          .writeAsStringSync('disk');
+      SharedPreferences.setMockInitialValues({
+        'DataPath': dir.path,
+        'DistroPath': dir.path,
+        'Path_Work': source.path,
+      });
+      await initPrefs();
+      shell = TestShell();
+    });
+    tearDown(() => dir.delete(recursive: true));
+
+    test('imports a disk named ext4.vhdx and leaves no staging behind',
+        () async {
+      // `wsl --import --vhd` keeps the file name, so a copy staged under
+      // another name would be registered under it.
+      await WSLApi(shell: shell).copyVhd('Work', 'Work-2');
+
+      final import =
+          shell.allCommands.firstWhere((c) => c.contains('--import'));
+      expect(import[import.indexOf('--vhd') - 1],
+          endsWith('${Platform.pathSeparator}ext4.vhdx'));
+      expect(
+          Directory('${dir.path}${Platform.pathSeparator}Work')
+              .listSync()
+              .map((e) => e.path.split(Platform.pathSeparator).last),
+          ['ext4.vhdx']);
+    });
+  });
+
   group('TransferProgressView', () {
     setUp(() {
       Notify();

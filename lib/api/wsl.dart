@@ -1191,7 +1191,7 @@ class WSLApi extends VmBackend {
       CancelSignal? cancelSignal}) async {
     if (_useRemoteWsl) {
       String vhdPath = '${_remoteDefaultInstallPath(name)}\\ext4.vhdx';
-      String copyPath = _remoteStagingPath(name, 'ext4.copy.vhdx');
+      String copyPath = _remoteStagingPath(name, 'ext4.vhdx');
 
       await _ensureRemoteDirectory(_remoteParentPath(copyPath));
       final copyResult = (_broker != null)
@@ -1236,35 +1236,30 @@ class WSLApi extends VmBackend {
     }
 
     String vhdPath = getInstancePath(name).file('ext4.vhdx');
-    String copyPath = getInstancePath(name).file('ext4.copy.vhdx');
-    // Copy path to new location so instance doesn't have to be stopped
+    // Copy path to new location so instance doesn't have to be stopped.
+    // `wsl --import --vhd` keeps the file name it is given, so the staged
+    // copy is called ext4.vhdx too, in a folder of its own.
+    final staging = Directory(getInstancePath(name).file('.copy-$newName'));
+    String copyPath = '${staging.path}${Platform.pathSeparator}ext4.vhdx';
     File file = File(vhdPath);
     if (!file.existsSync()) {
       return 'File not found';
     }
     final total = file.lengthSync();
 
-    String importRes;
     try {
+      staging.createSync(recursive: true);
       await copyFileWithProgress(file, copyPath,
           onProgress: onProgress, cancelSignal: cancelSignal);
-      importRes = await _importWatched(
+      return await _importWatched(
           newName, getInstancePath(newName).path, copyPath,
           isVhd: true,
           onProgress: onProgress,
           cancelSignal: cancelSignal,
           total: total);
-    } on CancelledException {
-      await _deleteStagingFile(copyPath);
-      rethrow;
+    } finally {
+      if (staging.existsSync()) staging.deleteSync(recursive: true);
     }
-
-    // Cleanup, delete file
-    File file2 = File(copyPath);
-    if (file2.existsSync()) {
-      file2.deleteSync();
-    }
-    return importRes;
   }
 
   /// Export a WSL distro by name.
