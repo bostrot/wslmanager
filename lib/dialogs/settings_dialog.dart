@@ -345,12 +345,19 @@ Column settingsColumn(
                               .i18n([distroLabel(item), selectedDirectory]),
                           severity: InfoBarSeverity.success);
                     } catch (e) {
+                      // A disk another running instance keeps attached is
+                      // the common failure, and none of the generic reasons.
+                      final inUse = wslErrorCode('$e')
+                              ?.contains('ERROR_SHARING_VIOLATION') ??
+                          false;
                       Notify.message(
-                          'move-error-text'.i18n([
-                            distroLabel(item),
-                            selectedDirectory,
-                            friendlyErrorText(e)
-                          ]),
+                          inUse
+                              ? 'moveinuse-text'.i18n([distroLabel(item)])
+                              : 'move-error-text'.i18n([
+                                  distroLabel(item),
+                                  selectedDirectory,
+                                  friendlyErrorText(e)
+                                ]),
                           severity: InfoBarSeverity.error);
                     }
                   });

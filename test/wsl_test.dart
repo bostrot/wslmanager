@@ -1240,6 +1240,39 @@ systemd = true
       expect(prefs.getString('MoveOp_Distro'), isNull);
     });
 
+    test('a disk WSL has not let go of yet is retried until it is free',
+        () async {
+      // Terminating a distro leaves its disk attached until the WSL VM idles
+      // out, so the move right after the stop always hit this.
+      final wait = WSLApi.moveDiskReleaseWait;
+      final poll = WSLApi.moveDiskReleasePoll;
+      WSLApi.moveDiskReleasePoll = Duration.zero;
+      addTearDown(() {
+        WSLApi.moveDiskReleaseWait = wait;
+        WSLApi.moveDiskReleasePoll = poll;
+      });
+      mockShell.distros.add('busymove');
+      mockShell.manageFailure =
+          'Error code: Wsl/Service/MoveDistro/ERROR_SHARING_VIOLATION';
+      mockShell.manageFailureTimes = 2;
+
+      await wslApi.move('busymove', 'C:/WSL2-Distros/busymove-target');
+      expect(mockShell.manageCalls, hasLength(3));
+      expect(prefs.getString('Path_busymove'),
+          'C:/WSL2-Distros/busymove-target');
+
+      // Held for good (another instance keeps the VM up): it gives up.
+      WSLApi.moveDiskReleaseWait = Duration.zero;
+      mockShell.manageFailureTimes = null;
+      await expectLater(
+          () => wslApi.move('busymove', 'C:/WSL2-Distros/busymove-other'),
+          throwsA(predicate(
+              (e) => e.toString().contains('ERROR_SHARING_VIOLATION'))));
+
+      await Directory('C:/WSL2-Distros/busymove-target')
+          .delete(recursive: true);
+    });
+
     test('a no-op move is refused before anything runs', () async {
       mockShell.distros.add('samepath');
       await expectLater(
