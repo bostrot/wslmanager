@@ -68,6 +68,18 @@ class AppWindow {
 
   Future<void> show() => _guarded(windowManager.show);
 
+  Future<void> hide() => _guarded(windowManager.hide);
+
+  Future<bool> isVisible() => _guarded(windowManager.isVisible);
+
+  Future<bool> isMinimized() => _guarded(windowManager.isMinimized);
+
+  Future<void> minimize() => _guarded(windowManager.minimize);
+
+  Future<void> restore() => _guarded(windowManager.restore);
+
+  Future<void> focus() => _guarded(windowManager.focus);
+
   Future<void> setPreventClose(bool isPreventClose) =>
       _guarded(() => windowManager.setPreventClose(isPreventClose));
 

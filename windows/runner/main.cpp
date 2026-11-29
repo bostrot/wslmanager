@@ -5,6 +5,7 @@
 // Must follow windows.h.
 #include <delayimp.h>
 
+#include <cwchar>
 #include <string>
 
 #include "flutter_window.h"
@@ -64,6 +65,30 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                               &relaunch_exit_code)) {
     return relaunch_exit_code;
   }
+
+#ifndef _DEBUG
+  // One copy at a time. With close-to-tray the window of a running copy is
+  // hidden, and starting the app again from the Start menu would otherwise
+  // add a second process and a second tray icon instead of bringing the
+  // first back. Debug builds skip this so `flutter run` works beside an
+  // installed copy. The handle stays open for the life of the process.
+  HANDLE instance_mutex =
+      ::CreateMutexW(nullptr, FALSE, L"Local\\WSLManager.SingleInstance");
+  if (instance_mutex && ::GetLastError() == ERROR_ALREADY_EXISTS) {
+    HWND existing =
+        ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"WSL Manager");
+    if (existing) {
+      // A login start finding the app already up has nothing to show.
+      if (!wcsstr(command_line, L"--autostart")) {
+        ::ShowWindow(existing, ::IsIconic(existing) ? SW_RESTORE : SW_SHOW);
+        ::SetForegroundWindow(existing);
+      }
+      return EXIT_SUCCESS;
+    }
+    // No window yet (or any more): the other copy is starting or quitting,
+    // e.g. right after an update. Run normally rather than show nothing.
+  }
+#endif
 
   // Without a console, create one when running with a debugger, or a hidden
   // one so that stdout and stderr have somewhere to go. Skipping this when

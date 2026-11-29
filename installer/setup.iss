@@ -54,6 +54,12 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreve
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\wsl2distromanager.exe"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\wsl2distromanager.exe"; Tasks: desktopicon
 
+[Registry]
+; Written by the app itself when "Start WSL Manager with Windows" is on
+; (lib/api/background/autostart.dart); only removed here, so an uninstall
+; does not leave a login entry pointing at a deleted exe.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "WSL Manager"; Flags: uninsdeletevalue dontcreatekey
+
 [Run]
 Filename: "{app}\wsl2distromanager.exe"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
 

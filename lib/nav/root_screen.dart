@@ -10,6 +10,8 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
 import 'package:wsl2distromanager/api/app_window.dart';
+import 'package:wsl2distromanager/api/background/keep_alive.dart';
+import 'package:wsl2distromanager/api/background/tray_service.dart';
 import 'package:wsl2distromanager/api/experimental_features.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
 import 'package:wsl2distromanager/api/sandbox_service.dart';
@@ -123,6 +125,8 @@ class RootPageState extends State<RootPage> with WindowListener {
   @override
   void initState() {
     windowManager.addListener(this);
+    // Quit from the tray menu takes the same way out as the window's X.
+    TrayService.instance.onQuit = _quit;
     // The footer pane item reads the licence state, so it has to rebuild when
     // that changes.
     LicenseManager().addListener(_onLicenseChanged);
@@ -407,11 +411,31 @@ class RootPageState extends State<RootPage> with WindowListener {
   }
 
   @override
+  void onWindowMinimize() async {
+    if (TrayService.instance.minimizeToTray) {
+      await TrayService.instance.hideWindow();
+    }
+  }
+
+  @override
   void onWindowClose() async {
+    // With close-to-tray, the X only hides the window; the tray's Quit is
+    // what ends the app then.
+    if (TrayService.instance.closeToTray) {
+      await _saveWindowBounds();
+      if (await TrayService.instance.hideWindow()) return;
+    }
+    await _quit();
+  }
+
+  Future<void> _quit() async {
     // `setPreventClose(true)` in main() is what gives a dirty screen the
     // chance to answer here rather than losing the edits to the X (ST-01).
+    // From the tray the window may be hidden, and the question needs it.
+    if (!await appWindow.isVisible()) await TrayService.instance.showWindow();
     if (!await UnsavedChangesGuard.confirmLeave()) return;
     await _saveWindowBounds();
+    await KeepAliveService.instance.shutdown();
     SystemNavigator.pop();
     exit(0);
   }

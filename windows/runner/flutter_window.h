@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "startup_channel.h"
 #include "store_channel.h"
 #include "win32_window.h"
 
@@ -33,6 +34,7 @@ class FlutterWindow : public Win32Window {
   // Answers the Dart side's Store acquisition lookups; lives as long as the
   // engine does.
   std::unique_ptr<StoreChannel> store_channel_;
+  std::unique_ptr<StartupChannel> startup_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

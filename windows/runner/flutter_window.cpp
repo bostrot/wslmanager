@@ -27,12 +27,15 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   store_channel_ = std::make_unique<StoreChannel>(
       flutter_controller_->engine()->messenger(), GetHandle());
+  startup_channel_ = std::make_unique<StartupChannel>(
+      flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
   return true;
 }
 
 void FlutterWindow::OnDestroy() {
   store_channel_ = nullptr;
+  startup_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -47,6 +50,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // A Store lookup finished on its worker thread; reply from this one.
   if (message == StoreChannel::kAnswerMessage && store_channel_ &&
       store_channel_->OnAnswerMessage(lparam)) {
+    return 0;
+  }
+  if (message == StartupChannel::kAnswerMessage && startup_channel_ &&
+      startup_channel_->OnAnswerMessage(lparam)) {
     return 0;
   }
 

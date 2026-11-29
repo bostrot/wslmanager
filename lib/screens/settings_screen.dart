@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:provider/provider.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
+import 'package:wsl2distromanager/components/background_settings_section.dart';
 import 'package:wsl2distromanager/components/backup_settings_section.dart';
 import 'package:wsl2distromanager/components/beta_badge.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
@@ -821,6 +822,16 @@ class SettingsPageState extends State<SettingsPage> {
           header: Text('hostsfile-text'.i18n()),
           content: const HostsSettingsSection(),
         ),
+        // Windows only: the tray, the login entry and the sessions that keep
+        // an instance up all live on this PC.
+        if (Platform.isWindows) ...[
+        const SizedBox(height: 10),
+        Expander(
+          key: const ValueKey('test-background-expander'),
+          header: Text('backgroundsettings-text'.i18n()),
+          content: const BackgroundSettingsSection(),
+        ),
+        ],
         // Windows only, and not for a remote host either: the menu this
         // fills is the one on *this* machine, and `wsl -d name` there would
         // open a distro that lives on the other one
