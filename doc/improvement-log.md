@@ -16,7 +16,7 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-11-29 · Localization · Name the system CJK fonts (Microsoft YaHei UI first for zh_CN, JhengHei, Yu Gothic, Malgun Gothic) as the text fallback, ordered by app then system language, so Chinese stops rendering as tofu (#322); translate the leftover English strings in zh_CN/zh_TW/ja/ko · https://github.com/bostrot/wslmanager/pull/337
 - 2026-11-29 · User experience · Show each running WSL instance's IP on its Home row (click to copy), looked up when it starts; mirrored networking says "mirrored" next to the shared host address · https://github.com/bostrot/wslmanager/pull/335
 - 2026-11-29 · Feature · System tray icon (show/hide, start/stop/open instances, quit) with minimize/close to tray, "Start WSL Manager with Windows" (Run key, or the MSIX startup task for the Store build), and per-instance "Keep running" held by a `wsl --exec sleep` session · https://github.com/bostrot/wslmanager/pull/336
-- 2026-11-29 · User experience · Copy, move and save-as-template show a live progress bar (bytes, percent, speed, ETA where the total is exact, elapsed time otherwise), copy and template exports can be cancelled, and success, failure and cancel each get their own message · PR pending
+- 2026-11-29 · User experience · Copy, move and save-as-template show a live progress bar (bytes, percent, speed, ETA where the total is exact, elapsed time otherwise), copy and template exports can be cancelled, and success, failure and cancel each get their own message · https://github.com/bostrot/wslmanager/pull/334
 
 ## Lessons from reviews
 
