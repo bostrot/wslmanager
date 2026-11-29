@@ -107,8 +107,11 @@ jobs:
       #
       # A pending draft is adopted, one already in certification ends the run
       # green as "deferred" with a warning (the catch-up publishes once it
-      # clears), and a version the Store already has is a no-op. The outcome
-      # is in the job summary.
+      # clears), and a version the Store already has is a no-op. A draft
+      # started in the Partner Center UI cannot be updated through the API
+      # (409, "in the state 'None'", 2.7.0): it is re-read, saved as an
+      # artifact, deleted and replaced by a fresh submission. The outcome is
+      # in the job summary.
       - name: Publish to Store
         env:
           STORE_TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
@@ -117,6 +120,17 @@ jobs:
           STORE_APP_ID: ${{ secrets.STORE_APP_ID }}
           PRICING_FILE: ${{ github.event_name != 'workflow_dispatch' && 'store/pricing.json' || inputs.pricing_file }}
           DRY_RUN: ${{ inputs.mode == 'dry-run' && '1' || '0' }}
+          DRAFT_BACKUP_DIR: ${{ runner.temp }}/store-draft
         run: |
           scripts/publish_store.sh \
             "pkg/wsl2-distro-manager-${{ steps.resolve.outputs.tag }}-unsigned.msix"
+
+      # Only present when a Partner Center draft was replaced: what it held,
+      # so listing edits on it can be made again by hand.
+      - name: Keep the replaced draft
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-draft
+          path: ${{ runner.temp }}/store-draft
+          if-no-files-found: ignore
