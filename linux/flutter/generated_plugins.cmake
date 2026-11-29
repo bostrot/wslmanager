@@ -8,6 +8,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_localization
   screen_retriever_linux
   system_theme
+  tray_manager
   url_launcher_linux
   window_manager
 )

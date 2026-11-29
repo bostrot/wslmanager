@@ -14,6 +14,9 @@ import 'package:wsl2distromanager/api/ai_workspace/config_service.dart';
 import 'package:wsl2distromanager/api/ai_workspace/shared_settings.dart';
 import 'package:wsl2distromanager/api/ai_workspace/service.dart';
 import 'package:wsl2distromanager/api/app_window.dart';
+import 'package:wsl2distromanager/api/background/autostart.dart';
+import 'package:wsl2distromanager/api/background/keep_alive.dart';
+import 'package:wsl2distromanager/api/background/tray_service.dart';
 import 'package:wsl2distromanager/api/execution/broker.dart';
 import 'package:wsl2distromanager/api/hosts_file_service.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
@@ -89,7 +92,7 @@ bool get isDesktop {
   ].contains(defaultTargetPlatform);
 }
 
-void main() async {
+void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final isWindows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
   final isLinux = !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
@@ -107,6 +110,13 @@ void main() async {
   // Init logging
   await initLogging();
   await initPrefs();
+
+  // Started by the login entry ("Start WSL Manager with Windows"): open in
+  // the tray rather than on screen, when there is a tray to open in.
+  final atLogin =
+      isWindows && await StartupTaskAutostart().launchedAtStartup(args);
+  final tray = TrayService.instance;
+  final startInTray = atLogin && tray.enabled && tray.startHidden;
 
   if (isDesktop) {
     await flutter_acrylic.Window.initialize();
@@ -129,7 +139,7 @@ void main() async {
       }
       await appWindow.setMinimumSize(const Size(700, 500));
       await restoreWindowBounds();
-      await appWindow.show();
+      if (!startInTray) await appWindow.show();
       await appWindow.setPreventClose(true);
       await appWindow.setSkipTaskbar(false);
     });
@@ -141,6 +151,13 @@ void main() async {
 
   // Init license manager
   await LicenseManager().init();
+
+  // The notification-area icon, and the instances pinned to keep running —
+  // which are started now, so "start with Windows" also brings them up.
+  await tray.init();
+  // No icon after all: a hidden window would be unreachable.
+  if (startInTray && !tray.isShown) await appWindow.show();
+  unawaited(KeepAliveService.instance.start());
 
   // The "Sign in with Claude" provider is gone (Anthropic's terms forbid it
   // in third-party apps); scrub any OAuth tokens an older build stored.
