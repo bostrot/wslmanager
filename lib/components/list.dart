@@ -402,6 +402,11 @@ class DistroListState extends State<DistroList> {
           // A service chosen at create time installs the first time its
           // instance is running (a VM has to boot first).
           _installPendingRecipes(running);
+          // A started instance gets its IP looked up once; the row shows it
+          // when the answer is in.
+          widget.api.trackAddresses(running, onChange: () {
+            if (mounted) setState(() {});
+          });
           // Check if there are distros
           if (list.isEmpty) {
             // Two unrelated states used to share one sentence written from
@@ -466,6 +471,9 @@ class DistroListState extends State<DistroList> {
               item: item,
               running: running,
               trailing: widget.api.instanceMetaLabel(item),
+              address: running.contains(item)
+                  ? widget.api.instanceAddress(item)
+                  : null,
               selected: item == _selected,
               onSelect: () => _select(item),
               rows: _rows,

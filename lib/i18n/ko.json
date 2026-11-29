@@ -1422,5 +1422,9 @@
   "noteplaceholder-text": "이 인스턴스는 어떤 용도인가요?",
   "removenote-text": "메모 삭제",
   "moverecovery-title": "복구 필요",
-  "moverecovery-text": "\"%s0\" 이동이 중단되었습니다.\n\n데이터는 다음 위치에 안전하게 남아 있어야 합니다:\n%s1\n\n이 파일이 있는지 확인한 다음 가져오거나 안전한 위치로 옮기세요."
+  "moverecovery-text": "\"%s0\" 이동이 중단되었습니다.\n\n데이터는 다음 위치에 안전하게 남아 있어야 합니다:\n%s1\n\n이 파일이 있는지 확인한 다음 가져오거나 안전한 위치로 옮기세요.",
+  "ipmirrored-text": "미러링",
+  "ipcopyhint-text": "IP 주소입니다. 클릭하면 %s0을(를) 복사합니다.",
+  "ipmirroredhint-text": "미러링 네트워킹: 인스턴스가 호스트의 주소를 공유하며 localhost로도 접속할 수 있습니다. 클릭하면 %s0을(를) 복사합니다.",
+  "ipcopied-text": "%s0을(를) 클립보드에 복사했습니다."
 }

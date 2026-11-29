@@ -1423,5 +1423,9 @@
   "noteplaceholder-text": "這個執行個體是做什麼用的?",
   "removenote-text": "移除備註",
   "moverecovery-title": "偵測到需要復原",
-  "moverecovery-text": "「%s0」的移動作業已中斷。\n\n你的資料應安全保存在：\n%s1\n\n請確認該檔案存在，然後匯入它或將它移到安全的位置。"
+  "moverecovery-text": "「%s0」的移動作業已中斷。\n\n你的資料應安全保存在：\n%s1\n\n請確認該檔案存在，然後匯入它或將它移到安全的位置。",
+  "ipmirrored-text": "鏡像",
+  "ipcopyhint-text": "IP 位址。點擊複製 %s0。",
+  "ipmirroredhint-text": "鏡像網路模式：執行個體共用主機的位址，也可以透過 localhost 連線。點擊複製 %s0。",
+  "ipcopied-text": "已將 %s0 複製到剪貼簿。"
 }

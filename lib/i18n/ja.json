@@ -1422,5 +1422,9 @@
   "noteplaceholder-text": "このインスタンスの用途は?",
   "removenote-text": "メモを削除",
   "moverecovery-title": "復旧が必要です",
-  "moverecovery-text": "\"%s0\" の移動が中断されました。\n\nデータは次の場所に残っているはずです:\n%s1\n\nこのファイルが存在することを確認してから、インポートするか安全な場所へ移動してください。"
+  "moverecovery-text": "\"%s0\" の移動が中断されました。\n\nデータは次の場所に残っているはずです:\n%s1\n\nこのファイルが存在することを確認してから、インポートするか安全な場所へ移動してください。",
+  "ipmirrored-text": "ミラー",
+  "ipcopyhint-text": "IP アドレス。クリックで %s0 をコピーします。",
+  "ipmirroredhint-text": "ミラーネットワーク: インスタンスはホストのアドレスを共有し、localhost からも接続できます。クリックで %s0 をコピーします。",
+  "ipcopied-text": "%s0 をクリップボードにコピーしました。"
 }

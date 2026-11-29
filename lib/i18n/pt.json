@@ -1424,5 +1424,9 @@
   "noteplaceholder-text": "Para que serve esta instância?",
   "removenote-text": "Remover nota",
   "moverecovery-title": "Recuperação detectada",
-  "moverecovery-text": "A movimentação de \"%s0\" foi interrompida.\n\nSeus dados devem estar seguros em:\n%s1\n\nVerifique se o arquivo existe e depois importe-o ou mova-o para um local seguro."
+  "moverecovery-text": "A movimentação de \"%s0\" foi interrompida.\n\nSeus dados devem estar seguros em:\n%s1\n\nVerifique se o arquivo existe e depois importe-o ou mova-o para um local seguro.",
+  "ipmirrored-text": "espelhado",
+  "ipcopyhint-text": "Endereço IP. Clique para copiar %s0.",
+  "ipmirroredhint-text": "Rede espelhada: a instância partilha os endereços do host e também está acessível em localhost. Clique para copiar %s0.",
+  "ipcopied-text": "%s0 copiado para a área de transferência."
 }

@@ -30,6 +30,7 @@ import 'package:wsl2distromanager/api/windows_terminal_launcher.dart';
 import 'package:wsl2distromanager/api/snippet_env.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/api/cloud_init.dart';
+import 'package:wsl2distromanager/api/instance_address.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/logging.dart';
 import 'package:wsl2distromanager/components/notify.dart';
@@ -608,6 +609,14 @@ class WSLApi extends VmBackend {
   @override
   String instanceSizeLabel(String distribution) =>
       getInstanceSize(distribution);
+
+  @override
+  InstanceAddress? instanceAddress(String distribution) =>
+      InstanceAddressService.instance.addressOf(distribution);
+
+  @override
+  void trackAddresses(List<String> running, {void Function()? onChange}) =>
+      InstanceAddressService.instance.track(this, running, onChange: onChange);
 
   /// Create directory
   void mkRootDir({String? path}) {
