@@ -299,7 +299,9 @@ created instances and a later launch** rarely meets anyone.
   Manager`).
 - **Description, short description, features, screenshots, keywords:** only in
   Partner Center. Nothing in `bostrot/wslmanager`, `wslmanager-page`,
-  `wslmanager-wiki` or `wslmanager-scripts` holds them.
+  `wslmanager-wiki` or `wslmanager-scripts` holds them. Ready-to-paste text
+  for en-US and de-DE now lives in `store/listing/` (2026-11-29); it is still
+  pasted by hand.
 - **Submission:** `.github/workflows/publish-store.yml` → `scripts/publish_store.sh`
   clones the last submission through the legacy submission API, replaces the
   package (and pricing from `store/pricing.json`), and PUTs it back. Listings
