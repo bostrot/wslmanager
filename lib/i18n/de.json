@@ -1421,5 +1421,7 @@
   "notetitle-text": "Notiz zu %s",
   "noteinfo-text": "Wird nur in dieser App auf diesem Computer gespeichert. Sicherungen aus den Einstellungen enthalten sie.",
   "noteplaceholder-text": "Wofür ist diese Instanz?",
-  "removenote-text": "Notiz entfernen"
+  "removenote-text": "Notiz entfernen",
+  "moverecovery-title": "Wiederherstellung erkannt",
+  "moverecovery-text": "Das Verschieben von \"%s0\" wurde unterbrochen.\n\nDeine Daten sollten hier sicher liegen:\n%s1\n\nPrüfe, ob die Datei existiert, und importiere sie oder verschiebe sie an einen sicheren Ort."
 }

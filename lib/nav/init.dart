@@ -108,12 +108,12 @@ initRoot(NotifyMessage statusMsg) async {
     showDialog(
       context: GlobalVariable.infobox.currentContext!,
       builder: (context) => ContentDialog(
-        title: const Text('Recovery Detected'),
+        title: Text('moverecovery-title'.i18n()),
         content: Text(
-            'It appears that a move operation for "$moveOpDistro" was interrupted.\n\nYour data should be safe in:\n$moveOpBackupPath\n\nPlease verify this file exists and try importing it manually or moving it to a safe location.'),
+            'moverecovery-text'.i18n([moveOpDistro, moveOpBackupPath])),
         actions: [
           Button(
-            child: const Text('OK'),
+            child: Text('ok-text'.i18n()),
             onPressed: () {
               // Clear the marker so we don't show this again
               prefs.remove('MoveOp_Distro');

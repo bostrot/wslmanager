@@ -1155,7 +1155,7 @@ class _AiChatPanelState extends State<AiChatPanel> {
                 code: TextStyle(
                   fontSize: AiChatPanel.metaFontSize,
                   fontFamily: _CodeBlockBuilder.monoFamily,
-                  fontFamilyFallback: _CodeBlockBuilder.monoFallback,
+                  fontFamilyFallback: _CodeBlockBuilder.fallbackFor(context),
                   backgroundColor: subtleFillColor(context),
                 ),
                 // [_CodeBlockBuilder] draws the block's box; a second one
@@ -1327,6 +1327,13 @@ class _CodeBlockBuilder extends MarkdownElementBuilder {
   static const String monoFamily = 'Consolas';
   static const List<String> monoFallback = ['Menlo', 'Monaco', 'monospace'];
 
+  /// [monoFallback], then the theme's CJK fonts: setting a fallback replaces
+  /// the inherited one, so without them Chinese in a command came out as tofu.
+  static List<String> fallbackFor(BuildContext context) => [
+        ...monoFallback,
+        ...?DefaultTextStyle.of(context).style.fontFamilyFallback,
+      ];
+
   /// flutter_markdown opens an inline run for the text inside the block and
   /// only closes it once that run holds a child. The default `visitText`
   /// returns none, so the run leaked past the block and the paragraph after
@@ -1354,11 +1361,11 @@ class _CodeBlockBuilder extends MarkdownElementBuilder {
           ),
           child: Text(
             code,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: AiChatPanel.metaFontSize,
               height: 1.4,
               fontFamily: monoFamily,
-              fontFamilyFallback: monoFallback,
+              fontFamilyFallback: fallbackFor(context),
             ),
           ),
         ),

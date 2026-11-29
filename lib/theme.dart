@@ -149,3 +149,122 @@ FluentThemeData buildAppTheme({
     ),
   );
 }
+
+/// The CJK scripts the app ships translations for, in the order a non-CJK
+/// locale falls back through them.
+enum CjkScript { simplifiedChinese, traditionalChinese, japanese, korean }
+
+/// The CJK script [locale] is written in, or null for any other language.
+CjkScript? cjkScriptOf(Locale? locale) {
+  if (locale == null) return null;
+  switch (locale.languageCode.toLowerCase()) {
+    case 'zh':
+      final script = locale.scriptCode?.toLowerCase();
+      if (script == 'hant') return CjkScript.traditionalChinese;
+      if (script == 'hans') return CjkScript.simplifiedChinese;
+      const traditional = {'TW', 'HK', 'MO'};
+      return traditional.contains(locale.countryCode?.toUpperCase())
+          ? CjkScript.traditionalChinese
+          : CjkScript.simplifiedChinese;
+    case 'ja':
+      return CjkScript.japanese;
+    case 'ko':
+      return CjkScript.korean;
+  }
+  return null;
+}
+
+const _cjkFonts = {
+  TargetPlatform.windows: {
+    CjkScript.simplifiedChinese: ['Microsoft YaHei UI', 'Microsoft YaHei'],
+    CjkScript.traditionalChinese: [
+      'Microsoft JhengHei UI',
+      'Microsoft JhengHei',
+    ],
+    CjkScript.japanese: ['Yu Gothic UI', 'Meiryo UI', 'Meiryo'],
+    CjkScript.korean: ['Malgun Gothic'],
+  },
+  TargetPlatform.macOS: {
+    CjkScript.simplifiedChinese: ['PingFang SC'],
+    CjkScript.traditionalChinese: ['PingFang TC'],
+    CjkScript.japanese: ['Hiragino Sans'],
+    CjkScript.korean: ['Apple SD Gothic Neo'],
+  },
+  TargetPlatform.linux: {
+    CjkScript.simplifiedChinese: ['Noto Sans CJK SC'],
+    CjkScript.traditionalChinese: ['Noto Sans CJK TC'],
+    CjkScript.japanese: ['Noto Sans CJK JP'],
+    CjkScript.korean: ['Noto Sans CJK KR'],
+  },
+};
+
+/// The font families text falls back to for Chinese, Japanese and Korean
+/// (#322).
+///
+/// Segoe UI has no CJK glyphs, and leaving the pick to the engine's own
+/// fallback rendered Chinese as tofu on some Windows installs — even with the
+/// UI in English, since the instance names, paths and wsl.exe messages are
+/// still Chinese there. So the system's CJK UI fonts are named outright.
+///
+/// The order is what decides how a Han character looks: Chinese, Japanese and
+/// Korean share code points but not glyph shapes, and the first listed font
+/// that has the character wins. So the script of the app's [locale] comes
+/// first, then that of the [systemLocale] (an English UI on a Chinese
+/// Windows still wants Chinese shapes), then the rest.
+List<String> cjkFontFallback({
+  required Locale? locale,
+  Locale? systemLocale,
+  TargetPlatform? platform,
+}) {
+  final fonts = _cjkFonts[platform ?? defaultTargetPlatform];
+  if (fonts == null) return const [];
+  final order = <CjkScript?>{
+    cjkScriptOf(locale),
+    cjkScriptOf(systemLocale),
+    ...CjkScript.values,
+  }.whereType<CjkScript>();
+  return [for (final script in order) ...fonts[script]!];
+}
+
+/// [typography] with [fallback] on every style, so every Text that inherits
+/// from the theme — the InfoBar status line included — can draw CJK.
+Typography withFontFallback(Typography typography, List<String> fallback) {
+  if (fallback.isEmpty) return typography;
+  TextStyle? apply(TextStyle? style) =>
+      style?.copyWith(fontFamilyFallback: fallback);
+  return Typography.raw(
+    display: apply(typography.display),
+    titleLarge: apply(typography.titleLarge),
+    title: apply(typography.title),
+    subtitle: apply(typography.subtitle),
+    bodyLarge: apply(typography.bodyLarge),
+    bodyStrong: apply(typography.bodyStrong),
+    body: apply(typography.body),
+    caption: apply(typography.caption),
+  );
+}
+
+/// Puts [cjkFontFallback] for the resolved app locale on the theme above it.
+///
+/// Sits in the app's `builder`, below `Localizations`, so it sees the locale
+/// the app actually resolved rather than the stored preference.
+class CjkFontFallback extends StatelessWidget {
+  const CjkFontFallback({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final fallback = cjkFontFallback(
+      locale: Localizations.maybeLocaleOf(context),
+      systemLocale: WidgetsBinding.instance.platformDispatcher.locale,
+    );
+    return FluentTheme(
+      data: theme.copyWith(
+        typography: withFontFallback(theme.typography, fallback),
+      ),
+      child: child,
+    );
+  }
+}

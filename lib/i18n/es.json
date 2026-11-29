@@ -1420,5 +1420,7 @@
   "notetitle-text": "Nota de %s",
   "noteinfo-text": "Solo se guarda en esta aplicación en este equipo. Las copias de seguridad hechas en Ajustes la incluyen.",
   "noteplaceholder-text": "¿Para qué sirve esta instancia?",
-  "removenote-text": "Quitar nota"
+  "removenote-text": "Quitar nota",
+  "moverecovery-title": "Recuperación detectada",
+  "moverecovery-text": "Se interrumpió el traslado de \"%s0\".\n\nTus datos deberían estar a salvo en:\n%s1\n\nComprueba que el archivo existe y luego impórtalo o muévelo a un lugar seguro."
 }

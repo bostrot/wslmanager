@@ -1420,5 +1420,7 @@
   "notetitle-text": "Note for %s",
   "noteinfo-text": "Only stored in this app on this computer. Backups made in Settings include it.",
   "noteplaceholder-text": "What is this instance for?",
-  "removenote-text": "Remove note"
+  "removenote-text": "Remove note",
+  "moverecovery-title": "Recovery detected",
+  "moverecovery-text": "A move of \"%s0\" was interrupted.\n\nYour data should be safe in:\n%s1\n\nCheck that this file exists, then import it or move it somewhere safe."
 }
