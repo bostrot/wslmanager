@@ -176,6 +176,7 @@
   "savesatemplatequestion-text": "Você quer salvar %s como um modelo?",
   "saveastemplatebody-text": "Isso resultará no desligamento da instância e na exportação dela. Este processo pode levar algum tempo, durante o qual a instância não estará utilizável.",
   "move-error-text": "Falha ao mover a distribuição '%s0' para '%s1'.\nErro: %s2\n\nRazões possíveis:\n- Permissões insuficientes (tente executar como Administrador)\n- Espaço em disco insuficiente no destino\n- Caminho de destino inválido ou inacessível\n\nPor favor, verifique o acima e tente novamente.",
+  "moveinuse-text": "Não foi possível mover %s: o WSL ainda mantém o disco aberto porque outra instância está em execução. Pare as outras instâncias ou use «Parar WSL» nas Configurações e tente novamente.",
   "edittemplate-text": "Editar modelo",
   "description-text": "Descrição",
   "descriptionhint-text": "Descrição do modelo",

@@ -175,6 +175,7 @@
   "savesatemplatequestion-text": "Möchten Sie %s als Vorlage speichern?",
   "saveastemplatebody-text": "Dies führt dazu, dass die Instanz heruntergefahren und exportiert wird. Dieser Vorgang kann einige Zeit in Anspruch nehmen, währenddessen die Instanz nicht nutzbar ist.",
   "move-error-text": "Fehler beim Verschieben der Distribution '%s0' nach '%s1'.\nFehler: %s2\n\nMögliche Gründe:\n- Unzureichende Berechtigungen (versuchen Sie es als Administrator)\n- Nicht genügend Speicherplatz am Zielort\n- Ungültiger oder unzugänglicher Zielpfad\n\nBitte überprüfen Sie dies und versuchen Sie es erneut.",
+  "moveinuse-text": "%s konnte nicht verschoben werden: WSL hält die Festplatte noch offen, weil eine andere Instanz läuft. Stoppe die anderen Instanzen oder nutze „WSL stoppen“ in den Einstellungen und versuche es erneut.",
   "edittemplate-text": "Vorlage bearbeiten",
   "description-text": "Beschreibung",
   "descriptionhint-text": "Beschreibung der Vorlage",

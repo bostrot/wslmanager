@@ -174,6 +174,7 @@
   "savesatemplatequestion-text": "您想将 %s 保存为模板吗？",
   "saveastemplatebody-text": "此操作会关闭实例并导出.此过程可能需要一些时间，在此期间实例将不可用。",
   "move-error-text": "无法将发行版“%s0”移动到“%s1”。\n错误：%s2\n\n可能原因：\n- 权限不足（请尝试以管理员身份运行）\n- 目标磁盘空间不足\n- 目标路径无效或无法访问\n\n请检查以上情况后重试。",
+  "moveinuse-text": "无法移动 %s：另一个实例正在运行，WSL 仍占用着它的磁盘。请停止其他实例，或在设置中使用“停止 WSL”，然后重试。",
   "edittemplate-text": "编辑模板",
   "description-text": "描述",
   "descriptionhint-text": "模板描述",
