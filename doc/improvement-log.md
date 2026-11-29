@@ -13,6 +13,7 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-11-27 · Reliability · Say why the TurnKey Linux list could not load (HTTP status, unreachable, or no images) as a translated error, and time out a hung mirror after 20 s · https://github.com/bostrot/wslmanager/pull/331
 - 2026-11-29 · User experience · Add a free-text note to each instance, shown under its name, kept in backups (groups/tags can join the same per-instance object later) · https://github.com/bostrot/wslmanager/pull/332
 - 2026-11-29 · Documentation · README (all nine languages) and ready-to-paste en-US/de-DE Store listing text advertise WSL containers (`wslc`), Docker-image import and the Arm64 builds · https://github.com/bostrot/wslmanager/pull/333
+- 2026-11-29 · Localization · Name the system CJK fonts (Microsoft YaHei UI first for zh_CN, JhengHei, Yu Gothic, Malgun Gothic) as the text fallback, ordered by app then system language, so Chinese stops rendering as tofu (#322); translate the leftover English strings in zh_CN/zh_TW/ja/ko · PR_URL
 
 ## Lessons from reviews
 

@@ -1420,5 +1420,7 @@
   "notetitle-text": "Jegyzet: %s",
   "noteinfo-text": "Csak ebben az alkalmazásban, ezen a számítógépen tárolódik. A Beállításokban készített biztonsági mentések tartalmazzák.",
   "noteplaceholder-text": "Mire való ez a példány?",
-  "removenote-text": "Jegyzet törlése"
+  "removenote-text": "Jegyzet törlése",
+  "moverecovery-title": "Helyreállítás észlelve",
+  "moverecovery-text": "\"%s0\" áthelyezése megszakadt.\n\nAz adataid itt biztonságban kell legyenek:\n%s1\n\nEllenőrizd, hogy a fájl létezik, majd importáld vagy helyezd biztonságos helyre."
 }

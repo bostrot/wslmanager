@@ -299,7 +299,7 @@
   "ai-enabled-text": "AI 기능",
   "ai-enabled-info-text": "AI 어시스턴트, 오류 진단, AI 워크스페이스를 표시합니다. 끄면 AI 관련 항목이 전혀 표시되지 않고 워크스페이스 환경도 자동으로 준비되지 않습니다.",
   "ai-consent-title": "AI 기능을 사용할까요?",
-  "ai-consent-text": "WSL Manager는 AI 어시스턴트를 표시하고, 오류를 설명하고, AI 워크스페이스 환경을 준비할 수 있습니다. 모두 선택 사항이며 동의하기 전까지는 아무것도 실행되지 않습니다. 설정의 'Bring Your Own AI Key'에서 언제든지 변경할 수 있습니다.",
+  "ai-consent-text": "WSL Manager는 AI 어시스턴트를 표시하고, 오류를 설명하고, AI 워크스페이스 환경을 준비할 수 있습니다. 모두 선택 사항이며 동의하기 전까지는 아무것도 실행되지 않습니다. 설정의 '내 AI 키 직접 사용'에서 언제든지 변경할 수 있습니다.",
   "ai-consent-no": "사용 안 함",
   "ai-consent-yes": "예, 사용합니다",
   "ai-disabled-text": "AI 기능이 꺼져 있습니다. 설정의 '내 AI 키 직접 사용'에서 다시 켤 수 있습니다.",
@@ -413,7 +413,7 @@
   "compare-plans-text": "플랜 비교",
   "core-wsl-management-feature": "로컬 WSL 배포판 관리",
   "ai-workspace-feature": "AI 워크스페이스 에이전트",
-  "ai-workspace-title": "AI Workspace",
+  "ai-workspace-title": "AI 워크스페이스",
   "ai-workspace-subtitle": "격리된 WSL 환경에서 AI 도구와 서비스를 관리합니다",
   "ai-workspace-pro-required-text": "AI 워크스페이스는 Pro 기능입니다. 업그레이드하면 Hermes Agent, OpenClaw, Open WebUI를 격리된 전용 환경에서 실행할 수 있습니다.",
   "ai-workspace-preparing-text": "AI 워크스페이스 환경을 설정하는 중입니다 (몇 분 정도 걸릴 수 있습니다)...",
@@ -1420,5 +1420,7 @@
   "notetitle-text": "%s 메모",
   "noteinfo-text": "이 컴퓨터의 이 앱에만 저장됩니다. 설정에서 만든 백업에 포함됩니다.",
   "noteplaceholder-text": "이 인스턴스는 어떤 용도인가요?",
-  "removenote-text": "메모 삭제"
+  "removenote-text": "메모 삭제",
+  "moverecovery-title": "복구 필요",
+  "moverecovery-text": "\"%s0\" 이동이 중단되었습니다.\n\n데이터는 다음 위치에 안전하게 남아 있어야 합니다:\n%s1\n\n이 파일이 있는지 확인한 다음 가져오거나 안전한 위치로 옮기세요."
 }

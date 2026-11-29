@@ -1422,5 +1422,7 @@
   "notetitle-text": "Nota de %s",
   "noteinfo-text": "Salva apenas neste aplicativo, neste computador. Os backups feitos em Configurações a incluem.",
   "noteplaceholder-text": "Para que serve esta instância?",
-  "removenote-text": "Remover nota"
+  "removenote-text": "Remover nota",
+  "moverecovery-title": "Recuperação detectada",
+  "moverecovery-text": "A movimentação de \"%s0\" foi interrompida.\n\nSeus dados devem estar seguros em:\n%s1\n\nVerifique se o arquivo existe e depois importe-o ou mova-o para um local seguro."
 }

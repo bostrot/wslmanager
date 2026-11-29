@@ -1420,5 +1420,7 @@
   "notetitle-text": "%s için not",
   "noteinfo-text": "Yalnızca bu bilgisayardaki bu uygulamada saklanır. Ayarlar'dan alınan yedekler notu içerir.",
   "noteplaceholder-text": "Bu örnek ne için?",
-  "removenote-text": "Notu kaldır"
+  "removenote-text": "Notu kaldır",
+  "moverecovery-title": "Kurtarma algılandı",
+  "moverecovery-text": "\"%s0\" taşıma işlemi yarıda kesildi.\n\nVerileriniz şurada güvende olmalı:\n%s1\n\nBu dosyanın var olduğunu kontrol edin, ardından içe aktarın veya güvenli bir yere taşıyın."
 }

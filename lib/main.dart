@@ -349,16 +349,18 @@ class WSLManager extends StatelessWidget {
           ],
           supportedLocales: supportedLocalesList,
           builder: (context, child) {
-            return Directionality(
-              textDirection: appTheme.textDirection,
-              child: NavigationPaneTheme(
-                data: NavigationPaneThemeData(
-                  backgroundColor: appTheme.windowEffect !=
-                          flutter_acrylic.WindowEffect.disabled
-                      ? Colors.transparent
-                      : null,
+            return CjkFontFallback(
+              child: Directionality(
+                textDirection: appTheme.textDirection,
+                child: NavigationPaneTheme(
+                  data: NavigationPaneThemeData(
+                    backgroundColor: appTheme.windowEffect !=
+                            flutter_acrylic.WindowEffect.disabled
+                        ? Colors.transparent
+                        : null,
+                  ),
+                  child: child!,
                 ),
-                child: child!,
               ),
             );
           },
