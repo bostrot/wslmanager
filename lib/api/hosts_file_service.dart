@@ -112,12 +112,18 @@ class HostsFileService {
   /// surviving, or on `echo` not reading `--x` as a flag.
   static const String probeMarker = '__WSLM__';
 
-  /// Asked of every instance in one go: its own hostname, then its
-  /// addresses. `hostname -I` is the short answer everywhere it exists;
-  /// busybox (Alpine) has no `-I`, so `ip` and then `hostname -i` stand in.
-  static const String probeCommand = 'hostname 2>/dev/null; echo $probeMarker; '
+  /// An instance's addresses. `hostname -I` is the short answer everywhere
+  /// it exists; busybox (Alpine) has no `-I`, so `ip` and then `hostname -i`
+  /// stand in. `ip` drops `lo`: WSL's DNS tunnel puts 10.255.255.254 there
+  /// with global scope, and it would otherwise come first.
+  static const String addressProbe =
       'hostname -I 2>/dev/null || ip -4 -o addr show scope global 2>/dev/null '
-      '|| hostname -i 2>/dev/null';
+      '| grep -vw lo || hostname -i 2>/dev/null';
+
+  /// Asked of every instance in one go: its own hostname, then its
+  /// addresses.
+  static const String probeCommand =
+      'hostname 2>/dev/null; echo $probeMarker; $addressProbe';
 
   /// Where the hosts file lives on this host.
   static String defaultHostsPath() => Platform.isWindows

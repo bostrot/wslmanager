@@ -204,6 +204,23 @@ void main() {
           contains(HostsFileService.probeMarker));
     });
 
+    test('busybox skips the DNS tunnel address on lo', () async {
+      // What Alpine under WSL answers: no `hostname -I`, and `ip` lists
+      // 10.255.255.254 on lo with global scope before eth0.
+      final bin = await Directory.systemTemp.createTemp('wslm_probe');
+      addTearDown(() => bin.delete(recursive: true));
+      File('${bin.path}/hostname').writeAsStringSync('#!/bin/sh\nexit 1\n');
+      File('${bin.path}/ip').writeAsStringSync('#!/bin/sh\ncat <<EOF\n'
+          '1: lo    inet 10.255.255.254/32 scope global lo\n'
+          '2: eth0    inet 172.26.21.255/20 scope global eth0\n'
+          'EOF\n');
+      await Process.run(
+          'chmod', ['+x', '${bin.path}/hostname', '${bin.path}/ip']);
+      final out = await Process.run('sh', ['-c', HostsFileService.addressProbe],
+          environment: {'PATH': '${bin.path}:/usr/bin:/bin'});
+      expect(HostsFileService.ipv4From(out.stdout as String), '172.26.21.255');
+    }, skip: Platform.isWindows);
+
     test('a guest that printed nothing reports nothing', () {
       final probe = HostsFileService.parseProbe('');
       expect(probe.hostname, isEmpty);
