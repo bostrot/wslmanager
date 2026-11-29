@@ -178,6 +178,9 @@ class MockShell implements Shell {
   /// `wsl --manage` fails with this message instead of succeeding.
   String? manageFailure;
 
+  /// How many `--manage` calls fail with [manageFailure]; null is all of them.
+  int? manageFailureTimes;
+
   /// What `wsl --system … df -k …` prints.
   String dfOutput = '';
 
@@ -397,7 +400,11 @@ class MockShell implements Shell {
 
     if (arguments.isNotEmpty && arguments.first == '--manage') {
       manageCalls.add(List<String>.from(arguments));
-      if (manageFailure != null) {
+      if (manageFailure != null &&
+          (manageFailureTimes == null || manageFailureTimes! > 0)) {
+        if (manageFailureTimes != null) {
+          manageFailureTimes = manageFailureTimes! - 1;
+        }
         stderr = manageFailure!;
         exitCode = 1;
       } else if (arguments.contains('--move')) {

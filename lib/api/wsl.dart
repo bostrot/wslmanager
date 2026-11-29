@@ -2538,6 +2538,14 @@ try {
   /// [onProgress] watches the disk arriving at [newPath]. There is no cancel:
   /// stopping either kind of move half way is exactly the state the comment
   /// above is about.
+  /// How long [move] keeps retrying while WSL still holds the stopped
+  /// distro's disk: a little over the default `vmIdleTimeout` of 60 s.
+  @visibleForTesting
+  static Duration moveDiskReleaseWait = const Duration(seconds: 90);
+
+  @visibleForTesting
+  static Duration moveDiskReleasePoll = const Duration(seconds: 5);
+
   Future<String> move(String distro, String newPath,
       {void Function(TransferProgress)? onProgress}) async {
     if (await supportsNativeMove()) {
@@ -2575,9 +2583,20 @@ try {
                   onProgress: onProgress,
                   total: vhdxSizeBytes(distro));
       watcher?.start();
-      final WslOutput result;
+      WslOutput result;
       try {
-        result = await manageMove(distro, targetPath);
+        // A terminated distro's disk stays attached until the WSL VM idles
+        // out, so the first attempts fail with a sharing violation. On WSL
+        // 3.0.5 the move went through 30 s after the stop.
+        final giveUpAt = DateTime.now().add(moveDiskReleaseWait);
+        while (true) {
+          result = await manageMove(distro, targetPath);
+          final inUse = wslErrorCode(result.text)
+                  ?.contains('ERROR_SHARING_VIOLATION') ??
+              false;
+          if (!inUse || DateTime.now().isAfter(giveUpAt)) break;
+          await Future<void>.delayed(moveDiskReleasePoll);
+        }
       } finally {
         watcher?.stop();
       }
