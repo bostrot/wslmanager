@@ -53,23 +53,25 @@
 - [x] Supports Ubuntu, Debian, Alpine, Kali Linux, openSUSE, SLES and anything else WSL accepts
 
 **Get instances running faster**
-- [x] Use any Docker image as a distro — Docker itself is not required
+- [x] Use any Docker image as a distro — Docker itself is not required: **Add an instance → Docker image** pulls it from Docker Hub or another registry
+- [x] Already have the image locally? **Add an instance → Local Docker image** turns an image from your own Docker into an instance
 - [x] Package a configured distro as a portable `.wsl` file that installs on any machine (templates are deprecated in favour of these)
 - [x] Turnkey Linux and other LXC containers (experimental)
 - [x] Snippets: keep your setup commands in the app and run them on any instance
 - [x] Point the app at your own repository of rootfs images
 - [x] Browse a distro's files and copy the ones you pick into another instance — no share, no mount, no Explorer needed
 
-<!-- Unreleased. Containers, Kubernetes and Cloud are built but ship only in
-     debug runs (LicenseManager.unreleasedFeaturesVisible, the gate Pro rides
-     in a debug build); a release has none of them, so the README must not
-     promise them. Lift the comment together with the gate.
-
-**Docker, Podman and WSL containers**
+**Docker, Podman and WSL containers** *(experimental: turn it on under Settings → Experimental features)*
 - [x] See every container on the machine — every engine at once — next to your instances
 - [x] Create a container from an image, then start, stop, restart, remove and tail its logs without leaving the app
-- [x] Front end only: it drives the `docker`, `podman` or built-in `wslc` you already have, and installs nothing
+- [x] WSL's own container engine, `wslc`, needs nothing else: it ships with WSL 2.9.3 and later (`wsl --update` gets it), so no Docker Desktop is required
+- [x] Front end only: it drives the `docker`, `podman` or `wslc` you already have, and installs nothing
 - [x] The AI chat and the MCP server get the same container tools
+
+<!-- Kubernetes and Cloud ship behind their own switches in Settings →
+     Experimental features (lib/api/experimental_features.dart) but are not
+     advertised yet. Lift a section out of this comment once its switch is
+     meant for everyone, the way Containers was.
 
 **Kubernetes clusters**
 - [x] Every cluster in your kubeconfig, one namespace at a time — built for ten clusters of a hundred apps
@@ -99,6 +101,7 @@
 - [x] Sync a distro between two machines on your network
 - [x] Reach an instance by name: its hostname is kept in your hosts file, so `ssh ubuntu.wsl` keeps working after a reboot
 - [x] Keeps itself up to date: the website and GitHub builds download and install new releases themselves (Store installs are updated by the Store)
+- [x] Native on Windows on Arm: Arm64 builds of the setup `.exe`, the `.msix` and the portable `.zip`, and on an Arm PC the catalogue and Docker imports fetch Arm64 images instead of x64 ones that could not run
 - [x] Dark and light themes, available in nine languages
 
 **On macOS: native virtual machines** *(beta)*
@@ -264,7 +267,7 @@ Apple silicon, macOS 11 or newer. The cask ships with Homebrew itself, so no tap
 <details>
 <summary>Direct download</summary>
 
-You can get this app with a direct download from the [Releases](https://github.com/bostrot/wslmanager/releases) page. Windows ships as a setup `.exe`, an `.msix` and a portable `.zip`; macOS as a `.dmg`.
+You can get this app with a direct download from the [Releases](https://github.com/bostrot/wslmanager/releases) page. Windows ships as a setup `.exe`, an `.msix` and a portable `.zip`, each for x64 and for Arm64 (the files with `-arm64` in their name); macOS as a `.dmg`.
 </details>
 
 <details>

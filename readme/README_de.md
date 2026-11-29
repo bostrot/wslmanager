@@ -55,23 +55,25 @@
 - [x] Unterstützt Ubuntu, Debian, Alpine, Kali Linux, openSUSE, SLES und alles andere, was WSL akzeptiert
 
 **Instanzen schneller startklar bekommen**
-- [x] Jedes Docker-Image als Distribution nutzen — Docker selbst wird nicht benötigt
+- [x] Jedes Docker-Image als Distribution nutzen — Docker selbst wird nicht benötigt: **Eine Instanz hinzufügen → Docker-Image** lädt es von Docker Hub oder einer anderen Registry
+- [x] Das Image liegt schon lokal? **Eine Instanz hinzufügen → Lokales Docker-Image** macht aus einem Image Ihres eigenen Docker eine Instanz
 - [x] Eine eingerichtete Distribution als portable `.wsl`-Datei verpacken, die sich auf jedem Rechner installieren lässt (Vorlagen sind zugunsten dieser Dateien veraltet)
 - [x] Turnkey Linux und andere LXC-Container (experimentell)
 - [x] Snippets: Ihre Einrichtungsbefehle in der App behalten und auf jeder Instanz ausführen
 - [x] Die App auf Ihr eigenes Repository mit rootfs-Images zeigen lassen
 - [x] Die Dateien einer Distro durchsehen und die ausgewählten in eine andere Instanz kopieren — ohne Freigabe, ohne Mount, ohne Explorer
 
-<!-- Unreleased. Containers, Kubernetes and Cloud are built but ship only in
-     debug runs (LicenseManager.unreleasedFeaturesVisible, the gate Pro rides
-     in a debug build); a release has none of them, so the README must not
-     promise them. Lift the comment together with the gate.
-
-**Docker-, Podman- und WSL-Container**
-- [x] Jeder Container auf dem Rechner — beide Engines zugleich — direkt neben Ihren Instanzen
+**Docker-, Podman- und WSL-Container** *(experimentell: unter Einstellungen → Experimentelle Funktionen einschalten)*
+- [x] Jeder Container auf dem Rechner — alle Engines zugleich — direkt neben Ihren Instanzen
 - [x] Container aus einem Abbild erstellen und dann starten, stoppen, neu starten, entfernen und ihre Logs verfolgen, ohne die App zu verlassen
-- [x] Nur eine Oberfläche: sie steuert das vorhandene `docker`, `podman` oder das in WSL enthaltene `wslc` und installiert nichts
+- [x] WSLs eigene Container-Engine `wslc` braucht nichts weiter: sie ist ab WSL 2.9.3 enthalten (`wsl --update` holt sie), Docker Desktop ist nicht nötig
+- [x] Nur eine Oberfläche: sie steuert das vorhandene `docker`, `podman` oder `wslc` und installiert nichts
 - [x] Der KI-Chat und der MCP-Server bekommen dieselben Container-Werkzeuge
+
+<!-- Kubernetes and Cloud ship behind their own switches in Settings →
+     Experimental features (lib/api/experimental_features.dart) but are not
+     advertised yet. Lift a section out of this comment once its switch is
+     meant for everyone, the way Containers was.
 
 **Kubernetes-Cluster**
 - [x] Jeder Cluster Ihrer kubeconfig, ein Namespace nach dem anderen — gebaut für zehn Cluster mit hundert Anwendungen
@@ -101,6 +103,7 @@
 - [x] Eine Distribution zwischen zwei Rechnern im Netzwerk abgleichen
 - [x] Instanzen über ihren Namen erreichen: der Hostname wird in der hosts-Datei gepflegt, `ssh ubuntu.wsl` funktioniert also auch nach einem Neustart
 - [x] Hält sich selbst aktuell: die Website- und GitHub-Builds laden neue Versionen selbst herunter und installieren sie (Store-Installationen werden vom Store aktualisiert)
+- [x] Nativ auf Windows on Arm: Arm64-Builds der Setup-`.exe`, der `.msix` und des portablen `.zip`, und auf einem Arm-PC laden Katalog und Docker-Importe Arm64-Images statt x64-Images, die dort nicht laufen würden
 - [x] Dunkles und helles Design, verfügbar in neun Sprachen
 
 **Unter macOS: native virtuelle Maschinen** *(Beta)*
@@ -280,7 +283,7 @@ Apple Silicon, macOS 11 oder neuer. Das Cask ist in Homebrew selbst enthalten, e
 <details>
 <summary>Direkter Download</summary>
 
-Sie bekommen diese App als direkten Download von der Seite [Releases](https://github.com/bostrot/wslmanager/releases). Windows wird als Setup-`.exe`, als `.msix` und als portables `.zip` ausgeliefert; macOS als `.dmg`.
+Sie bekommen diese App als direkten Download von der Seite [Releases](https://github.com/bostrot/wslmanager/releases). Windows wird als Setup-`.exe`, als `.msix` und als portables `.zip` ausgeliefert, jeweils für x64 und für Arm64 (die Dateien mit `-arm64` im Namen); macOS als `.dmg`.
 </details>
 
 <details>

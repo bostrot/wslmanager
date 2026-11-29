@@ -54,23 +54,25 @@
 - [x] Ubuntu, Debian, Alpine, Kali Linux, openSUSE, SLES ve WSL'in kabul ettiği her şeyi destekler
 
 **Örnekleri daha hızlı çalışır hale getirin**
-- [x] Herhangi bir Docker imajını dağıtım olarak kullanın — Docker'ın kendisi gerekmez
+- [x] Herhangi bir Docker imajını dağıtım olarak kullanın — Docker'ın kendisi gerekmez: **Dağıtım Ekle → Docker Görüntüsü** imajı Docker Hub'dan veya başka bir kayıt defterinden indirir
+- [x] İmaj zaten yerelde mi? **Dağıtım Ekle → Yerel Docker İmajı** kendi Docker'ınızdaki bir imajı örneğe dönüştürür
 - [x] Yapılandırılmış bir dağıtımı, her makineye kurulabilen taşınabilir bir `.wsl` dosyası olarak paketleyin (şablonlar bunun lehine kullanımdan kaldırıldı)
 - [x] Turnkey Linux ve diğer LXC kapsayıcıları (deneysel)
 - [x] Parçacıklar: kurulum komutlarınızı uygulamada saklayın ve herhangi bir örnekte çalıştırın
 - [x] Uygulamayı kendi rootfs imaj deponuza yönlendirin
 - [x] Bir dağıtımın dosyalarına göz atın ve seçtiklerinizi başka bir dağıtıma kopyalayın — paylaşım, bağlama veya Dosya Gezgini gerekmeden
 
-<!-- Unreleased. Containers, Kubernetes and Cloud are built but ship only in
-     debug runs (LicenseManager.unreleasedFeaturesVisible, the gate Pro rides
-     in a debug build); a release has none of them, so the README must not
-     promise them. Lift the comment together with the gate.
-
-**Docker, Podman ve WSL kapsayıcıları**
-- [x] Makinedeki her kapsayıcıyı — iki motoru da aynı anda — örneklerinizin yanında görün
+**Docker, Podman ve WSL kapsayıcıları** *(deneysel: Ayarlar → Deneysel özellikler altından açın)*
+- [x] Makinedeki her kapsayıcıyı — tüm motorları aynı anda — örneklerinizin yanında görün
 - [x] Uygulamadan çıkmadan bir imajdan kapsayıcı oluşturun; ardından başlatın, durdurun, yeniden başlatın, kaldırın ve günlüklerini izleyin
-- [x] Yalnızca ön yüz: zaten kurulu olan `docker`, `podman` ya da WSL'in yerleşik `wslc` komutunu kullanır ve hiçbir şey kurmaz
+- [x] WSL'in kendi kapsayıcı motoru `wslc` başka bir şeye ihtiyaç duymaz: WSL 2.9.3 ve sonrasıyla gelir (`wsl --update` ile alınır), Docker Desktop gerekmez
+- [x] Yalnızca ön yüz: zaten kurulu olan `docker`, `podman` ya da `wslc` komutunu kullanır ve hiçbir şey kurmaz
 - [x] Yapay zekâ sohbeti ve MCP sunucusu aynı kapsayıcı araçlarını alır
+
+<!-- Kubernetes and Cloud ship behind their own switches in Settings →
+     Experimental features (lib/api/experimental_features.dart) but are not
+     advertised yet. Lift a section out of this comment once its switch is
+     meant for everyone, the way Containers was.
 
 **Kubernetes kümeleri**
 - [x] kubeconfig'inizdeki her küme, bir seferde tek ad alanı — yüz uygulamalı on küme için tasarlandı
@@ -100,6 +102,7 @@
 - [x] Ağınızdaki iki makine arasında bir dağıtımı eşitleyin
 - [x] Bir örneğe adıyla erişin: ana makine adı hosts dosyasında güncel tutulur, böylece `ssh ubuntu.wsl` yeniden başlatmadan sonra da çalışır
 - [x] Kendini güncel tutar: web sitesi ve GitHub sürümleri yeni sürümleri kendisi indirip kurar (Store kurulumlarını Store günceller)
+- [x] Windows on Arm üzerinde yerel: kurulum `.exe`'si, `.msix` ve taşınabilir `.zip` için Arm64 sürümleri; Arm bir bilgisayarda katalog ve Docker içe aktarımları orada çalışamayacak x64 imajları yerine Arm64 imajlarını indirir
 - [x] Koyu ve açık temalar, dokuz dilde kullanılabilir
 
 **macOS'ta: yerel sanal makineler** *(beta)*
@@ -271,7 +274,7 @@ Apple Silicon, macOS 11 veya üzeri. Cask artık Homebrew'ün kendisiyle geliyor
 <details>
 <summary>Doğrudan indirme</summary>
 
-Bu uygulamayı [Releases](https://github.com/bostrot/wslmanager/releases) sayfasından doğrudan indirebilirsiniz. Windows sürümü kurulum `.exe`'si, `.msix` ve taşınabilir `.zip` olarak; macOS sürümü ise `.dmg` olarak dağıtılır.
+Bu uygulamayı [Releases](https://github.com/bostrot/wslmanager/releases) sayfasından doğrudan indirebilirsiniz. Windows sürümü kurulum `.exe`'si, `.msix` ve taşınabilir `.zip` olarak, her biri x64 ve Arm64 için (adında `-arm64` geçen dosyalar); macOS sürümü ise `.dmg` olarak dağıtılır.
 </details>
 
 <details>

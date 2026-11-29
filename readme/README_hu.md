@@ -54,23 +54,25 @@
 - [x] Támogatja az Ubuntut, Debiant, Alpine-t, Kali Linuxot, openSUSE-t, SLES-t és mindent, amit a WSL elfogad
 
 **Gyorsabban működő példányok**
-- [x] Bármely Docker-képfájl használható disztribúcióként — magához a Dockerhez nincs szükség
+- [x] Bármely Docker-képfájl használható disztribúcióként — magához a Dockerhez nincs szükség: a **Példány hozzáadása → Docker Képfájl** letölti a Docker Hubról vagy más registryből
+- [x] Már megvan helyben a képfájl? A **Példány hozzáadása → Helyi Docker-image** a saját Dockered egy képfájljából készít példányt
 - [x] Csomagolj egy beállított disztribúciót hordozható `.wsl` fájlba, amely bármely gépen telepíthető (a sablonokat ez váltja fel)
 - [x] Turnkey Linux és más LXC-konténerek (kísérleti)
 - [x] Parancsrészletek: tartsd a telepítőparancsaidat az alkalmazásban, és futtasd őket bármely példányon
 - [x] Irányítsd az alkalmazást a saját rootfs-képfájl tárolódra
 - [x] Böngészd egy disztró fájljait, és másold a kiválasztottakat egy másik példányba — megosztás, csatolás és Fájlkezelő nélkül
 
-<!-- Unreleased. Containers, Kubernetes and Cloud are built but ship only in
-     debug runs (LicenseManager.unreleasedFeaturesVisible, the gate Pro rides
-     in a debug build); a release has none of them, so the README must not
-     promise them. Lift the comment together with the gate.
-
-**Docker-, Podman- és WSL-konténerek**
-- [x] Lásd a gép összes konténerét — mindkét motort egyszerre — a példányaid mellett
+**Docker-, Podman- és WSL-konténerek** *(kísérleti: kapcsold be a Beállítások → Kísérleti funkciók alatt)*
+- [x] Lásd a gép összes konténerét — az összes motort egyszerre — a példányaid mellett
 - [x] Hozz létre konténert egy lemezképből, majd indítsd, állítsd le, indítsd újra, távolítsd el és kövesd a naplóikat anélkül, hogy elhagynád az alkalmazást
-- [x] Csak felület: a már meglévő `docker`, `podman` vagy a WSL-be épített `wslc` parancsodat vezérli, és semmit nem telepít
+- [x] A WSL saját konténermotorjának, a `wslc`-nek nem kell semmi más: a WSL 2.9.3-tól része a WSL-nek (a `wsl --update` telepíti), így Docker Desktopra nincs szükség
+- [x] Csak felület: a már meglévő `docker`, `podman` vagy `wslc` parancsodat vezérli, és semmit nem telepít
 - [x] Az MI-csevegés és az MCP-kiszolgáló ugyanazokat a konténereszközöket kapja
+
+<!-- Kubernetes and Cloud ship behind their own switches in Settings →
+     Experimental features (lib/api/experimental_features.dart) but are not
+     advertised yet. Lift a section out of this comment once its switch is
+     meant for everyone, the way Containers was.
 
 **Kubernetes-fürtök**
 - [x] A kubeconfigod minden fürtje, egyszerre egy névtér — tíz fürtre és száz alkalmazásra tervezve
@@ -100,6 +102,7 @@
 - [x] Szinkronizálj egy disztribúciót a hálózatod két gépe között
 - [x] Érd el a példányokat a nevükkel: a hosztnevük a hosts fájlban marad naprakész, így az `ssh ubuntu.wsl` újraindítás után is működik
 - [x] Naprakészen tartja magát: a weboldalról és a GitHubról származó változatok maguk töltik le és telepítik az új kiadásokat (a Store-ból telepítetteket a Store frissíti)
+- [x] Natívan Windows on Armon: Arm64-es telepítő `.exe`, `.msix` és hordozható `.zip`, Arm-os gépen pedig a katalógus és a Docker-importok Arm64-es képfájlokat töltenek le az ott futni képtelen x64-esek helyett
 - [x] Sötét és világos téma, kilenc nyelven elérhető
 
 **macOS-en: natív virtuális gépek** *(béta)*
@@ -273,7 +276,7 @@ Apple Silicon, macOS 11 vagy újabb. A cask magában a Homebrew-ban található,
 <details>
 <summary>Közvetlen letöltés</summary>
 
-Az alkalmazást közvetlenül is letöltheted a [Releases](https://github.com/bostrot/wslmanager/releases) oldalról. A Windows-változat telepítő `.exe`, `.msix` és hordozható `.zip` formában érkezik; a macOS-változat `.dmg`-ként.
+Az alkalmazást közvetlenül is letöltheted a [Releases](https://github.com/bostrot/wslmanager/releases) oldalról. A Windows-változat telepítő `.exe`, `.msix` és hordozható `.zip` formában érkezik, mindegyik x64-re és Arm64-re is (a nevükben `-arm64` szereplő fájlok); a macOS-változat `.dmg`-ként.
 </details>
 
 <details>

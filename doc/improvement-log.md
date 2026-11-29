@@ -12,6 +12,7 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-11-26 · Reliability · AI Workspace keeps a tool's last confirmed status unless WSL or vmctl explicitly says the workspace is gone, instead of reading any "not found" as "not installed" · https://github.com/bostrot/wslmanager/pull/330
 - 2026-11-27 · Reliability · Say why the TurnKey Linux list could not load (HTTP status, unreachable, or no images) as a translated error, and time out a hung mirror after 20 s · https://github.com/bostrot/wslmanager/pull/331
 - 2026-11-29 · User experience · Add a free-text note to each instance, shown under its name, kept in backups (groups/tags can join the same per-instance object later) · https://github.com/bostrot/wslmanager/pull/332
+- 2026-11-29 · Documentation · README (all nine languages) and ready-to-paste en-US/de-DE Store listing text advertise WSL containers (`wslc`), Docker-image import and the Arm64 builds · https://github.com/bostrot/wslmanager/pull/333
 
 ## Lessons from reviews
 

@@ -54,23 +54,25 @@
 - [x] Ubuntu、Debian、Alpine、Kali Linux、openSUSE、SLES など、WSL が受け付けるものすべてに対応
 
 **インスタンスをより速く動かす**
-- [x] 任意の Docker イメージをディストリビューションとして利用 —— Docker 自体は不要
+- [x] 任意の Docker イメージをディストリビューションとして利用 —— Docker 自体は不要: **インスタンスを追加 → Dockerイメージ** で Docker Hub などのレジストリから取得
+- [x] イメージがすでに手元にあるなら、**インスタンスを追加 → ローカルDockerイメージ** で自分の Docker のイメージをインスタンスに変換
 - [x] 設定済みのディストリビューションを、どのマシンにでもインストールできる可搬な `.wsl` ファイルとしてパッケージ化（テンプレートはこれに置き換えられ非推奨）
 - [x] Turnkey Linux やその他の LXC コンテナ（実験的）
 - [x] スニペット: セットアップ用のコマンドをアプリ内に保存し、任意のインスタンスで実行
 - [x] 自分の rootfs イメージリポジトリをアプリに指定
 - [x] ディストロのファイルを一覧し、選んだものを別のインスタンスにコピー — 共有もマウントもエクスプローラーも不要
 
-<!-- Unreleased. Containers, Kubernetes and Cloud are built but ship only in
-     debug runs (LicenseManager.unreleasedFeaturesVisible, the gate Pro rides
-     in a debug build); a release has none of them, so the README must not
-     promise them. Lift the comment together with the gate.
-
-**Docker、Podman、WSL のコンテナ**
-- [x] マシン上のすべてのコンテナを —— 両エンジンを同時に —— インスタンスの隣に表示
+**Docker、Podman、WSL のコンテナ** *(実験的: 設定 → 実験的な機能 でオンにします)*
+- [x] マシン上のすべてのコンテナを —— すべてのエンジンを同時に —— インスタンスの隣に表示
 - [x] アプリを離れずにイメージからコンテナを作成し、起動、停止、再起動、削除、ログの追尾ができる
-- [x] フロントエンドに徹する: すでにある `docker`、`podman`、WSL 内蔵の `wslc` を操作するだけで、何もインストールしない
+- [x] WSL 独自のコンテナエンジン `wslc` は追加のものが不要: WSL 2.9.3 以降に含まれ（`wsl --update` で入手）、Docker Desktop は必要ありません
+- [x] フロントエンドに徹する: すでにある `docker`、`podman`、`wslc` を操作するだけで、何もインストールしない
 - [x] AI チャットと MCP サーバーも同じコンテナツールを利用できる
+
+<!-- Kubernetes and Cloud ship behind their own switches in Settings →
+     Experimental features (lib/api/experimental_features.dart) but are not
+     advertised yet. Lift a section out of this comment once its switch is
+     meant for everyone, the way Containers was.
 
 **Kubernetes クラスター**
 - [x] kubeconfig にあるすべてのクラスターを、名前空間ごとに —— 100 のアプリを抱える 10 クラスターを想定した設計
@@ -100,6 +102,7 @@
 - [x] ネットワーク上の 2 台のマシン間でディストリビューションを同期
 - [x] インスタンスに名前で接続: ホスト名が hosts ファイルに保たれるので、再起動後も `ssh ubuntu.wsl` が使えます
 - [x] 自動で最新に保つ: ウェブサイト版と GitHub 版は新しいリリースを自分でダウンロードしてインストールする（ストア版はストアが更新）
+- [x] Windows on Arm にネイティブ対応: セットアップ `.exe`、`.msix`、ポータブル `.zip` の Arm64 ビルドがあり、Arm PC ではカタログと Docker インポートが動かない x64 ではなく Arm64 のイメージを取得
 - [x] ダーク／ライトテーマ、9 言語に対応
 
 **macOS では: ネイティブな仮想マシン** *(ベータ)*
@@ -269,7 +272,7 @@ Apple シリコン、macOS 11 以降。cask は Homebrew 本体に含まれて�
 <details>
 <summary>直接ダウンロード</summary>
 
-このアプリは [Releases](https://github.com/bostrot/wslmanager/releases) ページから直接ダウンロードできます。Windows 版はセットアップ `.exe`、`.msix`、ポータブルな `.zip` で、macOS 版は `.dmg` で配布しています。
+このアプリは [Releases](https://github.com/bostrot/wslmanager/releases) ページから直接ダウンロードできます。Windows 版はセットアップ `.exe`、`.msix`、ポータブルな `.zip` で、それぞれ x64 版と Arm64 版（名前に `-arm64` が付くファイル）があり、macOS 版は `.dmg` で配布しています。
 </details>
 
 <details>
