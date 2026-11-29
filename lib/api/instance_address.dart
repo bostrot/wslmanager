@@ -23,11 +23,8 @@ class InstanceAddressService {
 
   final Future<String?> Function()? _networkingMode;
 
-  /// Asked of the instance: its addresses. busybox (Alpine) has no
-  /// `hostname -I`, so `ip` and then `hostname -i` stand in.
-  static const String probeCommand =
-      'hostname -I 2>/dev/null || ip -4 -o addr show scope global 2>/dev/null '
-      '|| hostname -i 2>/dev/null';
+  /// Asked of the instance: its addresses.
+  static const String probeCommand = HostsFileService.addressProbe;
 
   /// A guest still booting answers with no address; it is asked again on a
   /// later poll, but not on every one.
