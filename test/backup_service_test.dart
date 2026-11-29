@@ -15,6 +15,7 @@ import 'package:path/path.dart' as path;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/backup_service.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
+import 'package:wsl2distromanager/api/instance_meta.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
@@ -328,6 +329,27 @@ void main() {
   });
 
   group('restore', () {
+    test('carries each instance\'s note through the backup', () async {
+      await InstanceMeta.writeNote('Ubuntu', 'work VPN box');
+      await service.backup(
+        directory: backupDir.path,
+        instances: ['Ubuntu', 'alpine'],
+      );
+      final instances = readManifest()['instances'] as List;
+      expect(instances.first['meta'], {'note': 'work VPN box'});
+      // No note, no field: older readers see the manifest they know.
+      expect((instances.last as Map).containsKey('meta'), false);
+
+      // The other machine has never heard of either instance.
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+      backend.listOverride = [];
+      await service.restore(directory: backupDir.path);
+
+      expect(InstanceMeta.read('Ubuntu').note, 'work VPN box');
+      expect(InstanceMeta.read('alpine').note, '');
+    });
+
     test('imports every archive under the name it had', () async {
       await service.backup(
         directory: backupDir.path,

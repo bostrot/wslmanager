@@ -394,6 +394,7 @@ const List<String> distroPrefKeyPrefixes = [
   'GuestGreeting_',
   'quickSettingsMeta_',
   'mount_vhd_',
+  'InstanceMeta_',
 ];
 
 /// Drop every stored setting for [name].

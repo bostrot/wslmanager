@@ -1414,5 +1414,11 @@
   "key-tab-text": "Tab",
   "rootfslistinghttp-text": "A TurnKey Linux lista nem tölthető be: %s0 HTTP %s1 választ adott. Ellenőrizd a(z) „%s2” beállítást.",
   "rootfslistingunreachable-text": "A TurnKey Linux lista nem érhető el itt: %s0. Ellenőrizd a kapcsolatot és a(z) „%s1” beállítást.",
-  "rootfslistingempty-text": "Nem található kép (.tar.gz) itt: %s0. Ellenőrizd a(z) „%s1” beállítást."
+  "rootfslistingempty-text": "Nem található kép (.tar.gz) itt: %s0. Ellenőrizd a(z) „%s1” beállítást.",
+  "addnote-text": "Jegyzet hozzáadása",
+  "editnote-text": "Jegyzet szerkesztése",
+  "notetitle-text": "Jegyzet: %s",
+  "noteinfo-text": "Csak ebben az alkalmazásban, ezen a számítógépen tárolódik. A Beállításokban készített biztonsági mentések tartalmazzák.",
+  "noteplaceholder-text": "Mire való ez a példány?",
+  "removenote-text": "Jegyzet törlése"
 }

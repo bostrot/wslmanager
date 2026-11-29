@@ -1415,5 +1415,11 @@
   "key-tab-text": "Tab",
   "rootfslistinghttp-text": "Die TurnKey-Linux-Liste konnte nicht geladen werden: %s0 antwortete mit HTTP %s1. Prüfe „%s2“ in den Einstellungen.",
   "rootfslistingunreachable-text": "Die TurnKey-Linux-Liste unter %s0 ist nicht erreichbar. Prüfe deine Verbindung und „%s1“ in den Einstellungen.",
-  "rootfslistingempty-text": "Unter %s0 wurden keine Images (.tar.gz) gefunden. Prüfe „%s1“ in den Einstellungen."
+  "rootfslistingempty-text": "Unter %s0 wurden keine Images (.tar.gz) gefunden. Prüfe „%s1“ in den Einstellungen.",
+  "addnote-text": "Notiz hinzufügen",
+  "editnote-text": "Notiz bearbeiten",
+  "notetitle-text": "Notiz zu %s",
+  "noteinfo-text": "Wird nur in dieser App auf diesem Computer gespeichert. Sicherungen aus den Einstellungen enthalten sie.",
+  "noteplaceholder-text": "Wofür ist diese Instanz?",
+  "removenote-text": "Notiz entfernen"
 }

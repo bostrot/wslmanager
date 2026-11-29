@@ -1414,5 +1414,11 @@
   "key-tab-text": "Tab",
   "rootfslistinghttp-text": "TurnKey Linux の一覧を読み込めませんでした: %s0 が HTTP %s1 を返しました。設定の「%s2」を確認してください。",
   "rootfslistingunreachable-text": "%s0 の TurnKey Linux の一覧に接続できません。接続と設定の「%s1」を確認してください。",
-  "rootfslistingempty-text": "%s0 にイメージ (.tar.gz) が見つかりません。設定の「%s1」を確認してください。"
+  "rootfslistingempty-text": "%s0 にイメージ (.tar.gz) が見つかりません。設定の「%s1」を確認してください。",
+  "addnote-text": "メモを追加",
+  "editnote-text": "メモを編集",
+  "notetitle-text": "%s のメモ",
+  "noteinfo-text": "このコンピューターのこのアプリにのみ保存されます。設定から作成したバックアップにも含まれます。",
+  "noteplaceholder-text": "このインスタンスの用途は?",
+  "removenote-text": "メモを削除"
 }

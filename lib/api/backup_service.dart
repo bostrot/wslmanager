@@ -50,6 +50,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:wsl2distromanager/api/cancellation.dart';
+import 'package:wsl2distromanager/api/instance_meta.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
@@ -66,6 +67,7 @@ class BackupEntry {
     required this.file,
     this.bytes = 0,
     this.missing = false,
+    this.meta = const {},
   });
 
   /// The instance's own name, restored verbatim.
@@ -86,10 +88,16 @@ class BackupEntry {
   /// folder claims is the one outcome nobody would notice in time.
   final bool missing;
 
+  /// The instance's [InstanceMeta] (its note) as it was at backup time, so a
+  /// restore on another machine brings back what the user wrote about it.
+  /// Empty for a scanned folder and for manifests older than the field.
+  final Map<String, dynamic> meta;
+
   Map<String, dynamic> toJson() => {
         'name': name,
         'file': file,
         'bytes': bytes,
+        if (meta.isNotEmpty) 'meta': meta,
       };
 
   static BackupEntry? fromJson(Object? raw) {
@@ -99,10 +107,12 @@ class BackupEntry {
     if (name is! String || file is! String) return null;
     if (name.isEmpty || file.isEmpty) return null;
     final bytes = raw['bytes'];
+    final meta = raw['meta'];
     return BackupEntry(
       name: name,
       file: file,
       bytes: bytes is int ? bytes : 0,
+      meta: meta is Map ? Map<String, dynamic>.from(meta) : const {},
     );
   }
 }
@@ -312,7 +322,11 @@ class BackupService {
           throw const WslFailure(details: 'The export produced no data.');
         }
 
-        entries.add(BackupEntry(name: name, file: file, bytes: size));
+        entries.add(BackupEntry(
+            name: name,
+            file: file,
+            bytes: size,
+            meta: InstanceMeta.read(name).toJson()));
         outcome.succeeded.add(name);
         onStep?.call(step(BackupStage.done));
       } catch (e) {
@@ -363,6 +377,7 @@ class BackupService {
               file: entry.file,
               bytes: there ? file.lengthSync() : 0,
               missing: !there,
+              meta: entry.meta,
             ));
           }
           return BackupManifest(
@@ -445,6 +460,8 @@ class BackupService {
         // Restored instances count as existing for the rest of the run, so a
         // folder that names one twice cannot import it over itself.
         existing = [...existing, entry.name];
+        final meta = InstanceMeta.fromJson(entry.meta);
+        if (!meta.isEmpty) await InstanceMeta.write(entry.name, meta);
         outcome.succeeded.add(entry.name);
         onStep?.call(step(BackupStage.done));
       } catch (e) {

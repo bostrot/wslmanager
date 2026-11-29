@@ -1416,5 +1416,11 @@
   "key-tab-text": "Tab",
   "rootfslistinghttp-text": "Não foi possível carregar a lista do TurnKey Linux: %s0 respondeu com HTTP %s1. Verifique \"%s2\" nas Configurações.",
   "rootfslistingunreachable-text": "Não foi possível acessar a lista do TurnKey Linux em %s0. Verifique sua conexão e \"%s1\" nas Configurações.",
-  "rootfslistingempty-text": "Nenhuma imagem (.tar.gz) encontrada em %s0. Verifique \"%s1\" nas Configurações."
+  "rootfslistingempty-text": "Nenhuma imagem (.tar.gz) encontrada em %s0. Verifique \"%s1\" nas Configurações.",
+  "addnote-text": "Adicionar nota",
+  "editnote-text": "Editar nota",
+  "notetitle-text": "Nota de %s",
+  "noteinfo-text": "Salva apenas neste aplicativo, neste computador. Os backups feitos em Configurações a incluem.",
+  "noteplaceholder-text": "Para que serve esta instância?",
+  "removenote-text": "Remover nota"
 }

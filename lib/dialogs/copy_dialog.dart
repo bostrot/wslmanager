@@ -1,5 +1,6 @@
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
+import 'package:wsl2distromanager/api/instance_meta.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
@@ -87,6 +88,8 @@ copyDialog(item, {BuildContext? hostContext}) async {
         prefs.setString('DistroName_$inputText', inputText);
         prefs.setString('StartPath_$inputText', startPath);
         prefs.setString('StartUser_$inputText', startName);
+        // The note describes the disk the copy starts from.
+        await InstanceMeta.write(inputText, InstanceMeta.read(item));
         // Save distro path
         if (api is WSLApi) {
           prefs.setString(
