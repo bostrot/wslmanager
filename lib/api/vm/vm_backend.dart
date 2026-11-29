@@ -9,6 +9,26 @@ class Instances {
   Instances(this.all, this.running);
 }
 
+/// Where a running instance can be reached, as the row shows it.
+class InstanceAddress {
+  const InstanceAddress(this.ip, {this.mirrored = false});
+
+  /// The first routable IPv4 the guest reported. '' when it reported none
+  /// but the mode alone already says something (mirrored).
+  final String ip;
+
+  /// WSL's mirrored networking: the instance has no address of its own, it
+  /// shares the host's, so [ip] is the host's and `localhost` works too.
+  final bool mirrored;
+
+  @override
+  bool operator ==(Object other) =>
+      other is InstanceAddress && other.ip == ip && other.mirrored == mirrored;
+
+  @override
+  int get hashCode => Object.hash(ip, mirrored);
+}
+
 /// What a [VmBackend] can do beyond the shared lifecycle surface.
 ///
 /// The UI reads these flags instead of checking `Platform.isWindows`: a
@@ -282,6 +302,16 @@ abstract class VmBackend {
   /// with more to say (the Apple backend adds the guest IP) override it.
   String instanceMetaLabel(String distribution) =>
       instanceSizeLabel(distribution);
+
+  /// Where a running instance can be reached, for the row's copyable IP.
+  /// Synchronous and cheap like [instanceMetaLabel]; null while unknown and
+  /// for a stopped instance. The Apple backend already puts its guest IP in
+  /// [instanceMetaLabel] and keeps the default.
+  InstanceAddress? instanceAddress(String distribution) => null;
+
+  /// Hand the list's latest running set to whatever feeds
+  /// [instanceAddress]; [onChange] fires when an address arrived later.
+  void trackAddresses(List<String> running, {void Function()? onChange}) {}
 
   /// Convert process bytes to readable text.
   ///

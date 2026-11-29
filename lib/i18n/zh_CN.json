@@ -1423,5 +1423,9 @@
   "noteplaceholder-text": "这个实例是做什么用的?",
   "removenote-text": "删除备注",
   "moverecovery-title": "检测到需要恢复",
-  "moverecovery-text": "“%s0”的移动操作被中断。\n\n你的数据应安全保存在：\n%s1\n\n请确认该文件存在，然后导入它或将其移到安全的位置。"
+  "moverecovery-text": "“%s0”的移动操作被中断。\n\n你的数据应安全保存在：\n%s1\n\n请确认该文件存在，然后导入它或将其移到安全的位置。",
+  "ipmirrored-text": "镜像",
+  "ipcopyhint-text": "IP 地址。点击复制 %s0。",
+  "ipmirroredhint-text": "镜像网络模式：实例共享主机的地址，也可以通过 localhost 访问。点击复制 %s0。",
+  "ipcopied-text": "已将 %s0 复制到剪贴板。"
 }

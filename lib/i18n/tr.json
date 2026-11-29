@@ -1422,5 +1422,9 @@
   "noteplaceholder-text": "Bu örnek ne için?",
   "removenote-text": "Notu kaldır",
   "moverecovery-title": "Kurtarma algılandı",
-  "moverecovery-text": "\"%s0\" taşıma işlemi yarıda kesildi.\n\nVerileriniz şurada güvende olmalı:\n%s1\n\nBu dosyanın var olduğunu kontrol edin, ardından içe aktarın veya güvenli bir yere taşıyın."
+  "moverecovery-text": "\"%s0\" taşıma işlemi yarıda kesildi.\n\nVerileriniz şurada güvende olmalı:\n%s1\n\nBu dosyanın var olduğunu kontrol edin, ardından içe aktarın veya güvenli bir yere taşıyın.",
+  "ipmirrored-text": "yansıtılmış",
+  "ipcopyhint-text": "IP adresi. %s0 adresini kopyalamak için tıklayın.",
+  "ipmirroredhint-text": "Yansıtılmış ağ: örnek, ana bilgisayarın adreslerini paylaşır ve localhost üzerinden de erişilebilir. %s0 adresini kopyalamak için tıklayın.",
+  "ipcopied-text": "%s0 panoya kopyalandı."
 }

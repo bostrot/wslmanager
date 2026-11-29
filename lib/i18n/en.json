@@ -1422,5 +1422,9 @@
   "noteplaceholder-text": "What is this instance for?",
   "removenote-text": "Remove note",
   "moverecovery-title": "Recovery detected",
-  "moverecovery-text": "A move of \"%s0\" was interrupted.\n\nYour data should be safe in:\n%s1\n\nCheck that this file exists, then import it or move it somewhere safe."
+  "moverecovery-text": "A move of \"%s0\" was interrupted.\n\nYour data should be safe in:\n%s1\n\nCheck that this file exists, then import it or move it somewhere safe.",
+  "ipmirrored-text": "mirrored",
+  "ipcopyhint-text": "IP address. Click to copy %s0.",
+  "ipmirroredhint-text": "Mirrored networking: the instance shares the host's addresses and is also reachable on localhost. Click to copy %s0.",
+  "ipcopied-text": "Copied %s0 to the clipboard."
 }

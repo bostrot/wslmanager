@@ -18,6 +18,7 @@ import 'package:wsl2distromanager/components/notify.dart';
 import 'analytics.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/dialogs/dialogs.dart';
 import 'package:wsl2distromanager/dialogs/file_transfer_dialog.dart';
@@ -43,12 +44,16 @@ class ListItem extends StatefulWidget {
       required this.item,
       required this.running,
       required this.trailing,
+      this.address,
       this.selected = false,
       this.onSelect,
       this.rows});
   final List<String> running;
   final String item;
   final String trailing;
+
+  /// Where the instance can be reached while it runs; null hides the chip.
+  final InstanceAddress? address;
 
   /// The row the list's keys act on (Enter, F2, Delete, ...).
   final bool selected;
@@ -399,6 +404,11 @@ class ListItemState extends State<ListItem> {
                 ),
               ),
               const SizedBox(width: 8),
+              if (widget.address != null &&
+                  isRunning(widget.item, widget.running)) ...[
+                _addressChip(widget.address!),
+                const SizedBox(width: 12),
+              ],
               // Sized to its text, not to a flex share: `Expanded` +
               // `Flexible` both at flex 1 split the header 50/50 and cut the
               // name at half width beside ~480px of nothing (audit LN-01).
@@ -441,6 +451,43 @@ class ListItemState extends State<ListItem> {
                 ),
               ),
               (focused) => contentFocused = focused));
+  }
+
+  /// The instance's IP as one click-to-copy control. In mirrored mode the
+  /// instance has no address of its own, so the row says so and the copy
+  /// is the host's address it shares.
+  Widget _addressChip(InstanceAddress address) {
+    final text = address.mirrored
+        ? (address.ip.isEmpty
+            ? 'ipmirrored-text'.i18n()
+            : '${address.ip} (${'ipmirrored-text'.i18n()})')
+        : address.ip;
+    final copy = address.ip.isEmpty ? 'localhost' : address.ip;
+    return Tooltip(
+      message: address.mirrored
+          ? 'ipmirroredhint-text'.i18n([copy])
+          : 'ipcopyhint-text'.i18n([copy]),
+      child: HyperlinkButton(
+        key: ValueKey('test-listitem-ip-${widget.item}'),
+        style: ButtonStyle(
+          padding: WidgetStateProperty.all(
+              const EdgeInsets.symmetric(horizontal: 6.0, vertical: 2.0)),
+        ),
+        onPressed: () async {
+          await Clipboard.setData(ClipboardData(text: copy));
+          Notify.message('ipcopied-text'.i18n([copy]),
+              severity: InfoBarSeverity.success);
+        },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(FluentIcons.globe, size: 12.0),
+            const SizedBox(width: 6.0),
+            Text(text, maxLines: 1),
+          ],
+        ),
+      ),
+    );
   }
 
   void _setBusy(String? action) {
