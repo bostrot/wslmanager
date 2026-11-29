@@ -16,6 +16,7 @@ import 'package:wsl2distromanager/api/remote_target.dart';
 import 'package:wsl2distromanager/api/rootfs_architecture.dart';
 import 'package:wsl2distromanager/api/rootfs_repo.dart';
 import 'package:wsl2distromanager/api/safe_paths.dart';
+import 'package:wsl2distromanager/api/transfer_progress.dart';
 import 'package:wsl2distromanager/api/execution/broker.dart';
 import 'package:wsl2distromanager/api/execution/models.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
@@ -1116,9 +1117,16 @@ class WSLApi extends VmBackend {
       }
   }
 
-  /// Copy a WSL distro by name
+  /// Copy a WSL distro by name.
+  ///
+  /// [onProgress] is fed from the size of the export and then of the new
+  /// disk. [cancelSignal] may stop it at any point: the export is only a
+  /// staging file and the import registers a name nobody had before, so
+  /// both are undone completely and the source is never touched.
   @override
-  Future<String> copy(String distribution, String newName) async {
+  Future<String> copy(String distribution, String newName,
+      {void Function(TransferProgress)? onProgress,
+      CancelSignal? cancelSignal}) async {
     String exportPath;
     if (_useRemoteWsl) {
       exportPath = _remoteStagingPath(distribution, '$distribution.ext4');
@@ -1127,39 +1135,60 @@ class WSLApi extends VmBackend {
       exportPath = getInstancePath(distribution).file('$distribution.ext4');
     }
 
-    // Copy
-    String exportRes = await export(distribution, exportPath);
-    String importRes = await import(
-      newName,
-      _useRemoteWsl ? '' : getInstancePath(newName).path,
-      exportPath,
-    );
+    String exportRes;
+    String importRes;
+    try {
+      exportRes = await export(distribution, exportPath,
+          onProgress: onProgress, cancelSignal: cancelSignal);
+      importRes = await _importWatched(
+        newName,
+        _useRemoteWsl ? '' : getInstancePath(newName).path,
+        exportPath,
+        onProgress: onProgress,
+        cancelSignal: cancelSignal,
+        total: _useRemoteWsl ? null : growingFileSize(exportPath),
+        totalIsEstimate: true,
+      );
+    } on CancelledException {
+      await _deleteStagingFile(exportPath);
+      rethrow;
+    }
 
-    // Cleanup, delete file
+    await _deleteStagingFile(exportPath);
+    return '$exportRes $importRes';
+  }
+
+  /// Deletes a copy's staging file, on the remote host where that is where
+  /// it was written.
+  Future<void> _deleteStagingFile(String path) async {
     if (_useRemoteWsl) {
       if (_broker != null) {
         await _broker!.run(ExecutionRequest(
           command: 'ssh',
-          arguments: _buildRemoteArgs('cmd', ['/c', 'del', '/q', exportPath]),
+          arguments: _buildRemoteArgs('cmd', ['/c', 'del', '/q', path]),
         ));
       } else {
         await shell.run(
           'ssh',
-          _buildRemoteArgs('cmd', ['/c', 'del', '/q', exportPath]),
+          _buildRemoteArgs('cmd', ['/c', 'del', '/q', path]),
           runInShell: false,
         );
       }
     } else {
-      File file = File(exportPath);
+      File file = File(path);
       if (file.existsSync()) {
         file.deleteSync();
       }
     }
-    return '$exportRes $importRes';
   }
 
-  /// Copy a WSL distro by name and vhd
-  Future<String> copyVhd(String name, String newName) async {
+  /// Copy a WSL distro by name and vhd.
+  ///
+  /// [onProgress] and [cancelSignal] work as for [copy]; the local disk copy
+  /// counts its own bytes, so that step has an exact total and an ETA.
+  Future<String> copyVhd(String name, String newName,
+      {void Function(TransferProgress)? onProgress,
+      CancelSignal? cancelSignal}) async {
     if (_useRemoteWsl) {
       String vhdPath = '${_remoteDefaultInstallPath(name)}\\ext4.vhdx';
       String copyPath = _remoteStagingPath(name, 'ext4.copy.vhdx');
@@ -1182,7 +1211,14 @@ class WSLApi extends VmBackend {
         return 'File not found';
       }
 
-      String importRes = await import(newName, '', copyPath, isVhd: true);
+      String importRes;
+      try {
+        importRes = await _importWatched(newName, '', copyPath,
+            isVhd: true, onProgress: onProgress, cancelSignal: cancelSignal);
+      } on CancelledException {
+        await _deleteStagingFile(copyPath);
+        rethrow;
+      }
 
       if (_broker != null) {
         await _broker!.run(ExecutionRequest(
@@ -1203,15 +1239,25 @@ class WSLApi extends VmBackend {
     String copyPath = getInstancePath(name).file('ext4.copy.vhdx');
     // Copy path to new location so instance doesn't have to be stopped
     File file = File(vhdPath);
-    if (file.existsSync()) {
-      file.copySync(copyPath);
-    } else {
+    if (!file.existsSync()) {
       return 'File not found';
     }
+    final total = file.lengthSync();
 
-    String importRes = await import(
-        newName, getInstancePath(newName).path, copyPath,
-        isVhd: true);
+    String importRes;
+    try {
+      await copyFileWithProgress(file, copyPath,
+          onProgress: onProgress, cancelSignal: cancelSignal);
+      importRes = await _importWatched(
+          newName, getInstancePath(newName).path, copyPath,
+          isVhd: true,
+          onProgress: onProgress,
+          cancelSignal: cancelSignal,
+          total: total);
+    } on CancelledException {
+      await _deleteStagingFile(copyPath);
+      rethrow;
+    }
 
     // Cleanup, delete file
     File file2 = File(copyPath);
@@ -1230,15 +1276,45 @@ class WSLApi extends VmBackend {
   /// compression formats run the risk of breaking compatibility with older WSL
   /// versions". The flag itself needs WSL 2.4.4, so callers gate on
   /// [WslCapabilities.supportsWslPackages] before passing it.
+  ///
+  /// [onProgress] watches the file as it grows, against the size of the
+  /// distro's `ext4.vhdx` as an upper bound. [cancelSignal] kills the export
+  /// and deletes the partial file, which is always safe: an export only
+  /// reads the distro.
   @override
   Future<String> export(String distribution, String location,
-      {String? format}) async {
-    ProcessResult results = await _runWsl([
-      '--export',
-      distribution,
-      location,
-      if (format != null) ...['--format', format],
-    ], stdoutEncoding: null, stderrEncoding: null);
+      {String? format,
+      void Function(TransferProgress)? onProgress,
+      CancelSignal? cancelSignal}) async {
+    final watcher = onProgress == null
+        ? null
+        : _useRemoteWsl
+            ? TransferWatcher(
+                phase: TransferPhase.exporting, onProgress: onProgress)
+            : TransferWatcher.file(location,
+                phase: TransferPhase.exporting,
+                onProgress: onProgress,
+                total: vhdxSizeBytes(distribution),
+                totalIsEstimate: true);
+    ProcessResult results;
+    try {
+      results = await _runWatched([
+        '--export',
+        distribution,
+        location,
+        if (format != null) ...['--format', format],
+      ], watcher: watcher, cancelSignal: cancelSignal);
+    } on CancelledException {
+      if (!_useRemoteWsl) {
+        try {
+          final partial = File(location);
+          if (partial.existsSync()) partial.deleteSync();
+        } on FileSystemException catch (error, stack) {
+          logDebug(error, stack, null);
+        }
+      }
+      rethrow;
+    }
 
     // Check if the export command was successful
     if (results.exitCode != 0) {
@@ -1672,6 +1748,114 @@ class WSLApi extends VmBackend {
 
     return _runImport(distribution, args,
         onProgress: onProgress, cancelSignal: cancelSignal);
+  }
+
+  /// `wsl --import` of [filename] as a new distro, watched and stoppable.
+  ///
+  /// The output watched is the new distro's `ext4.vhdx`. A cancel kills the
+  /// import and unregisters the half-made distro, as [_runImport] does for a
+  /// create. Without [onProgress] and [cancelSignal] this is plain [import].
+  Future<String> _importWatched(
+    String distribution,
+    String installLocation,
+    String filename, {
+    bool isVhd = false,
+    void Function(TransferProgress)? onProgress,
+    CancelSignal? cancelSignal,
+    int? total,
+    bool totalIsEstimate = false,
+  }) async {
+    if (onProgress == null && cancelSignal == null) {
+      return import(distribution, installLocation, filename, isVhd: isVhd);
+    }
+    if (_useRemoteWsl) {
+      if (installLocation.trim().isEmpty) {
+        installLocation = _remoteDefaultInstallPath(distribution);
+      }
+      await _ensureRemoteDirectory(_remoteParentPath(installLocation));
+      await _ensureRemoteDirectory(installLocation);
+    } else {
+      installLocation = installLocation == ''
+          ? getInstancePath(distribution).path
+          : SafePath(installLocation).path;
+    }
+    final watcher = onProgress == null
+        ? null
+        : _useRemoteWsl
+            ? TransferWatcher(
+                phase: TransferPhase.importing, onProgress: onProgress)
+            : TransferWatcher.file(p.join(installLocation, 'ext4.vhdx'),
+                phase: TransferPhase.importing,
+                onProgress: onProgress,
+                total: total,
+                totalIsEstimate: totalIsEstimate);
+    ProcessResult results;
+    try {
+      results = await _runWatched([
+        '--import',
+        distribution,
+        installLocation,
+        filename,
+        if (isVhd) '--vhd',
+      ], watcher: watcher, cancelSignal: cancelSignal);
+    } on CancelledException {
+      try {
+        await _runWsl(['--unregister', distribution]);
+      } catch (_) {
+        // Never registered, or WSL is unreachable; nothing more to undo.
+      }
+      rethrow;
+    }
+    if (results.exitCode != 0) {
+      String errorMsg = utf8Convert(results.stderr ?? []);
+      throw Exception(
+          'WSL import failed with exit code ${results.exitCode}: $errorMsg');
+    }
+    return utf8Convert(results.stdout);
+  }
+
+  /// Runs `wsl <args>` while [watcher] samples its output and [cancelSignal]
+  /// can kill it.
+  ///
+  /// Throws [CancelledException] once a cancel has killed the child; undoing
+  /// what the step left behind is the caller's job, since only the caller
+  /// knows what that is. Without either argument this is plain [_runWsl].
+  Future<ProcessResult> _runWatched(
+    List<String> args, {
+    TransferWatcher? watcher,
+    CancelSignal? cancelSignal,
+  }) async {
+    if (watcher == null && cancelSignal == null) {
+      return _runWsl(args, stdoutEncoding: null, stderrEncoding: null);
+    }
+    cancelSignal?.throwIfCancelled();
+    watcher?.start();
+    var cancelled = false;
+    void Function()? kill;
+    try {
+      final Process process = await _startWsl(args);
+      kill = () {
+        cancelled = true;
+        unawaited(ExecutionBroker.terminate(process));
+      };
+      cancelSignal?.onCancel(kill);
+      // Drained before the exit code is awaited: a child whose pipes fill up
+      // blocks instead of exiting.
+      final stdoutBytes = <int>[];
+      final stderrBytes = <int>[];
+      final drained = <Future<void>>[
+        process.stdout.forEach(stdoutBytes.addAll),
+        process.stderr.forEach(stderrBytes.addAll),
+      ];
+      final exitCode = await process.exitCode;
+      await Future.wait(drained)
+          .timeout(const Duration(seconds: 2), onTimeout: () => <void>[]);
+      if (cancelled) throw const CancelledException();
+      return ProcessResult(process.pid, exitCode, stdoutBytes, stderrBytes);
+    } finally {
+      watcher?.stop();
+      if (kill != null) cancelSignal?.removeListener(kill);
+    }
   }
 
   /// Runs `wsl --import` so that it can be watched and stopped.
@@ -2350,7 +2534,12 @@ try {
   /// wsl.exe has the verb and the verb failed, the reason is reported and the
   /// distro is left alone. Retrying a failure with the destructive path is how
   /// a recoverable error becomes an unrecoverable one.
-  Future<String> move(String distro, String newPath) async {
+  ///
+  /// [onProgress] watches the disk arriving at [newPath]. There is no cancel:
+  /// stopping either kind of move half way is exactly the state the comment
+  /// above is about.
+  Future<String> move(String distro, String newPath,
+      {void Function(TransferProgress)? onProgress}) async {
     if (await supportsNativeMove()) {
       // Only the remote branch has a documented default location to fall back
       // to. Locally, an empty target would canonicalize to the process's
@@ -2374,7 +2563,24 @@ try {
       // per-distro stop, not a global shutdown.
       await stop(distro);
 
-      final result = await manageMove(distro, targetPath);
+      // A move within one volume is a rename and lands all at once; across
+      // volumes WSL copies the VHDX byte for byte, so its size is exact.
+      final watcher = onProgress == null
+          ? null
+          : _useRemoteWsl
+              ? TransferWatcher(
+                  phase: TransferPhase.moving, onProgress: onProgress)
+              : TransferWatcher.file(p.join(targetPath, 'ext4.vhdx'),
+                  phase: TransferPhase.moving,
+                  onProgress: onProgress,
+                  total: vhdxSizeBytes(distro));
+      watcher?.start();
+      final WslOutput result;
+      try {
+        result = await manageMove(distro, targetPath);
+      } finally {
+        watcher?.stop();
+      }
       if (result.ok) {
         await prefs.setString('Path_$distro', targetPath);
         return result.text;
@@ -2398,7 +2604,7 @@ try {
       String exportFilePath = _remoteStagingPath(distro, 'export.ext4');
       await _ensureRemoteDirectory(_remoteParentPath(exportFilePath));
 
-      await export(distro, exportFilePath);
+      await export(distro, exportFilePath, onProgress: onProgress);
 
       // Verify the export actually produced something before touching the
       // original — a truncated/empty remote export must not be allowed to
@@ -2423,7 +2629,8 @@ try {
       await remove(distro);
 
       try {
-        var res = await import(distro, newPath, exportFilePath);
+        var res = await _importWatched(distro, newPath, exportFilePath,
+            onProgress: onProgress);
         if (_broker != null) {
           await _broker!.run(ExecutionRequest(
             command: 'ssh',
@@ -2460,7 +2667,7 @@ try {
     }
 
     // Export
-    await export(distro, exportFilePath);
+    await export(distro, exportFilePath, onProgress: onProgress);
 
     // Verify export
     File exportFile = File(exportFilePath);
@@ -2494,7 +2701,10 @@ try {
 
     // Import new
     try {
-      var res = await import(distro, newPath, exportFilePath);
+      var res = await _importWatched(distro, newPath, exportFilePath,
+          onProgress: onProgress,
+          total: exportFile.lengthSync(),
+          totalIsEstimate: true);
 
       // Cleanup export file only if import succeeded
       await exportFile.delete();

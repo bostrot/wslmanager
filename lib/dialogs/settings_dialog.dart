@@ -12,6 +12,7 @@ import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/sync.dart';
+import 'package:wsl2distromanager/components/transfer_status.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
 
 String extractPorts(String portRaw) {
@@ -330,14 +331,19 @@ Column settingsColumn(
                   ),
                   submitInput: false,
                   onSubmit: (inputText) async {
-                    Notify.message(
-                        'moving-text'
-                            .i18n([distroLabel(item), selectedDirectory]),
-                        loading: true);
+                    // No Cancel: stopping a move half way is the state the
+                    // move itself works hard never to leave a distro in.
+                    final status = TransferStatus(
+                        title: 'moving-text'
+                            .i18n([distroLabel(item), selectedDirectory]))
+                      ..show();
                     try {
-                      await wslApiBuilder().move(item, selectedDirectory);
-                      Notify.message('moved-text'
-                          .i18n([distroLabel(item), selectedDirectory]));
+                      await wslApiBuilder().move(item, selectedDirectory,
+                          onProgress: status.update);
+                      Notify.message(
+                          'moved-text'
+                              .i18n([distroLabel(item), selectedDirectory]),
+                          severity: InfoBarSeverity.success);
                     } catch (e) {
                       Notify.message(
                           'move-error-text'.i18n([
