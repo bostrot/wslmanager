@@ -1,10 +1,13 @@
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
+import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/instance_meta.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
+import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/transfer_status.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -50,36 +53,56 @@ copyDialog(item, {BuildContext? hostContext}) async {
         return null;
       },
       onSubmit: (inputText) async {
-        Notify.message('copyinginstance-text'.i18n([item]), loading: true);
-
         // The same sanitiser Create uses (audit CI-05).
         inputText = sanitizeDistroName(inputText);
         String results;
         final useRemoteWsl = prefs.getBool('UseRemoteWSL') ?? false;
 
-        if (api is WSLApi) {
-          // Check if old distro has path
-          String? oldDistroPath = prefs.getString('Path_$item');
-          if (oldDistroPath != null && oldDistroPath.isNotEmpty) {
-            // Stop distro
-            await api.stop(item);
-            // Copy vhd
-            results = await api.copyVhd(item, inputText);
+        // A copy writes a staging file and a distro nobody had before, so it
+        // can be undone at any point; the bar offers Cancel throughout.
+        final cancelSignal = CancelSignal();
+        final status = TransferStatus(
+          title: 'copyingto-text'.i18n([distroLabel(item), inputText]),
+          cancelSignal: api is WSLApi ? cancelSignal : null,
+        )..show();
+
+        try {
+          if (api is WSLApi) {
+            // Check if old distro has path
+            String? oldDistroPath = prefs.getString('Path_$item');
+            if (oldDistroPath != null && oldDistroPath.isNotEmpty) {
+              // Stop distro
+              await api.stop(item);
+              // Copy vhd
+              results = await api.copyVhd(item, inputText,
+                  onProgress: status.update, cancelSignal: cancelSignal);
+            } else {
+              // Export and import copy
+              results = await api.copy(item, inputText,
+                  onProgress: status.update, cancelSignal: cancelSignal);
+            }
           } else {
-            // Export and import copy
+            // Other backends clone through export/import; the source must not
+            // be running while its disk is copied.
+            await api.stop(item);
             results = await api.copy(item, inputText);
           }
-        } else {
-          // Other backends clone through export/import; the source must not
-          // be running while its disk is copied.
-          await api.stop(item);
-          results = await api.copy(item, inputText);
+        } on CancelledException {
+          Notify.message('copycancelled-text'.i18n([distroLabel(item)]),
+              severity: InfoBarSeverity.warning);
+          return;
+        } catch (e) {
+          Notify.message(
+              'copyfailed-text'.i18n([distroLabel(item), friendlyErrorText(e)]),
+              severity: InfoBarSeverity.error);
+          return;
         }
 
         // Error catching
-        if (results.contains('Error')) {
-          Notify.message(results,
-              severity: InfoBarSeverity.error, loading: false);
+        if (results.contains('Error') || results == 'File not found') {
+          Notify.message(
+              'copyfailed-text'.i18n([distroLabel(item), results.trim()]),
+              severity: InfoBarSeverity.error);
           return;
         }
         // Copy settings

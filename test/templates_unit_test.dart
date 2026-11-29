@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:localization/localization.dart';
 import 'package:plausible_analytics/plausible_analytics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/templates.dart';
+import 'package:wsl2distromanager/api/transfer_progress.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -21,7 +23,9 @@ class MockWSLApi implements WSLApi {
 
   @override
   Future<String> export(String distroName, String path,
-      {String? format}) async {
+      {String? format,
+      void Function(TransferProgress)? onProgress,
+      CancelSignal? cancelSignal}) async {
     // Create dummy file
     File(path).createSync(recursive: true);
     return '';

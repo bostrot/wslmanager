@@ -1,13 +1,16 @@
 import 'dart:io';
 
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/safe_paths.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
+import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/transfer_status.dart';
 
 /// This class handles all template related functions.
 /// Templates are instances exported to a file (ext4 tarballs on WSL, raw
@@ -38,10 +41,34 @@ class Templates {
     }
 
     plausible.event(name: "wsl_saveastemplate");
-    Notify.message('savingtemplate-text'.i18n([templateName]),
-        loading: true);
-    await wslApi.export(
-        name, getTemplatePath().file('$templateName.$extension'));
+    final target = getTemplatePath().file('$templateName.$extension');
+    final api = wslApi;
+    if (api is WSLApi) {
+      // An export only reads the distro, so stopping it is always safe.
+      final cancelSignal = CancelSignal();
+      final status = TransferStatus(
+          title: 'savingtemplate-text'.i18n([templateName]),
+          cancelSignal: cancelSignal)
+        ..show();
+      try {
+        await api.export(name, target,
+            onProgress: status.update, cancelSignal: cancelSignal);
+      } on CancelledException {
+        Notify.message('templatecancelled-text'.i18n([distroLabel(name)]),
+            severity: InfoBarSeverity.warning);
+        return;
+      } catch (e) {
+        Notify.message(
+            'templatefailed-text'
+                .i18n([distroLabel(name), friendlyErrorText(e)]),
+            severity: InfoBarSeverity.error);
+        return;
+      }
+    } else {
+      Notify.message('savingtemplate-text'.i18n([templateName]),
+          loading: true);
+      await wslApi.export(name, target);
+    }
     templates ??= [];
     templates.add(templateName);
     prefs.setStringList('templates', templates);
