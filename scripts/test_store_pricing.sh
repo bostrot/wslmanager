@@ -45,7 +45,7 @@ freecheck "trial period, sales and model flag untouched"  '.pricing.trialPeriod 
 # lifted out of the script itself rather than copied, so the two cannot drift.
 # The September incident was a pricing object with no base tier at all, and
 # that must still be refused.
-GUARD=$(sed -n 's/^  \(\[\[ "\$WANT_PRICE_ID" .*\]\]\) \\$/\1/p' scripts/publish_store.sh)
+GUARD=$(sed -n 's/^ *\(\[\[ "\$WANT_PRICE_ID" .*\]\]\) \\$/\1/p' scripts/publish_store.sh)
 [ -n "$GUARD" ] || { echo "FAIL cannot find the priceId guard in scripts/publish_store.sh" >&2; exit 1; }
 accepts() { WANT_PRICE_ID="$1" eval "$GUARD"; }
 for value in Tier1102 Free; do

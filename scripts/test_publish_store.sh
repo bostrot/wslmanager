@@ -21,7 +21,8 @@ mkdir -p "$WORK/bin"
 # where <path> is the URL below .../my/applications/ with / turned into _
 # (the package upload is "blob"). Every call is logged to calls, every body
 # sent is kept as body_<n>.json, and FAKE_FAIL="<METHOD>_<path>" answers that
-# call with a 500.
+# call with a 500. A <key>.code file next to a response sets its HTTP status,
+# and <key>.again.json answers every call to that key after the first.
 cat > "$WORK/bin/curl" <<'FAKE'
 #!/bin/bash
 set -euo pipefail
@@ -51,8 +52,11 @@ if [ -n "$body" ]; then
 fi
 if [ "${FAKE_FAIL:-}" = "$key" ]; then
   code=500 response='{"code":"InternalError"}'
+elif [ -f "$FAKE_STATE/$key.again.json" ] && [ "$(grep -cx "$key" "$FAKE_STATE/calls")" -gt 1 ]; then
+  response=$(cat "$FAKE_STATE/$key.again.json")
 elif [ -f "$FAKE_STATE/$key.json" ]; then
   response=$(cat "$FAKE_STATE/$key.json")
+  [ ! -f "$FAKE_STATE/$key.code" ] || code=$(cat "$FAKE_STATE/$key.code")
 elif [ "$method" = "PUT" ]; then
   response="$body"
 elif [ "$method" = "DELETE" ]; then
@@ -97,6 +101,8 @@ scenario() {
   printf '%s' "$2" > "$FAKE_STATE/GET_APP.json"
 }
 serve() { printf '%s' "$2" > "$FAKE_STATE/$1.json"; }
+# serve_code KEY CODE BODY: like serve, with an HTTP status.
+serve_code() { serve "$1" "$3"; printf '%s' "$2" > "$FAKE_STATE/$1.code"; }
 run() {
   export GITHUB_ACTIONS=true GITHUB_OUTPUT="$FAKE_STATE/output" GITHUB_STEP_SUMMARY="$FAKE_STATE/summary"
   set +e
@@ -158,6 +164,54 @@ FAKE_FAIL=PUT_blob run
 expect_status 1; not_called DELETE_; not_called _commit
 grep -q "Leaving draft submission 84 in place" "$FAKE_STATE/stderr" || fail "no word about the draft"
 ok "a failure while adopting a draft leaves the draft alone"
+
+# What the API answered for the Partner Center-made draft on 2026-11-29 (2.7.0).
+UI_DRAFT_409='{"code":"InvalidState","data":[],"details":[],"message":"Cannot update the submission because it is in the state '"'None'"'. If you need to change the submission, delete the submission and create a new one.","source":"Ingestion Api","target":"submissionStatus"}'
+
+scenario ui-draft "$WITH_PENDING"
+serve GET_APP_submissions_83 "$(submission 83 Published 2.6.0.0)"
+serve GET_APP_submissions_84 "$(submission 84 PendingCommit 2.6.0.0)"
+serve_code PUT_APP_submissions_84 409 "$UI_DRAFT_409"
+serve POST_APP_submissions "$(submission 90 PendingCommit 2.6.0.0)"
+DRAFT_BACKUP_DIR="$FAKE_STATE/backup" run
+expect_status 0; expect_result replaced
+called DELETE_APP_submissions_84; called POST_APP_submissions; called PUT_APP_submissions_90
+called PUT_blob; called POST_APP_submissions_90_commit
+not_called _84_commit; not_called DELETE_APP_submissions_90
+jq -e '.id == "84"' "$FAKE_STATE/backup/draft-84.json" >/dev/null || fail "the draft was not saved"
+grep -q '^::warning' "$FAKE_STATE/stdout" || fail "no warning annotation"
+# The delete comes after the re-read that proves the draft is still a draft.
+[ "$(grep -n -x -e GET_APP_submissions_84 -e DELETE_APP_submissions_84 "$FAKE_STATE/calls" | tail -n 2 | cut -d: -f2 | tr '\n' ' ')" = "GET_APP_submissions_84 DELETE_APP_submissions_84 " ] \
+  || fail "the draft was not re-read right before it was deleted"
+ok "a draft the API cannot update (made in Partner Center) is replaced by a fresh submission"
+
+scenario ui-draft-then-fails "$WITH_PENDING"
+serve GET_APP_submissions_83 "$(submission 83 Published 2.6.0.0)"
+serve GET_APP_submissions_84 "$(submission 84 PendingCommit 2.6.0.0)"
+serve_code PUT_APP_submissions_84 409 "$UI_DRAFT_409"
+serve POST_APP_submissions "$(submission 90 PendingCommit 2.6.0.0)"
+FAKE_FAIL=PUT_blob run
+expect_status 1; called DELETE_APP_submissions_90; not_called _commit
+ok "a failure on the replacement removes it, like any submission this run created"
+
+scenario ui-draft-other-409 "$WITH_PENDING"
+serve GET_APP_submissions_83 "$(submission 83 Published 2.6.0.0)"
+serve GET_APP_submissions_84 "$(submission 84 PendingCommit 2.6.0.0)"
+serve_code PUT_APP_submissions_84 409 '{"code":"InvalidState","message":"Cannot update the submission because it is in the state '"'CommitStarted'"'."}'
+run
+expect_status 1; not_called DELETE_; not_called POST_APP_submissions$; not_called _commit
+ok "any other refusal to update a draft leaves it alone"
+
+scenario ui-draft-moved-on "$WITH_PENDING"
+serve GET_APP_submissions_83 "$(submission 83 Published 2.6.0.0)"
+serve GET_APP_submissions_84 "$(submission 84 PendingCommit 2.6.0.0)"
+serve_code PUT_APP_submissions_84 409 "$UI_DRAFT_409"
+# Committed in Partner Center between the first read and the re-read.
+serve GET_APP_submissions_84.again "$(submission 84 Certification 2.7.0.0)"
+run
+expect_status 1; not_called DELETE_; not_called POST_APP_submissions$
+grep -q 'only an uncommitted draft is ever deleted' "$FAKE_STATE/stderr" || fail "no word about the draft"
+ok "a draft that was committed meanwhile is never deleted"
 
 scenario new-fails "$LIVE_ONLY"
 serve GET_APP_submissions_83 "$(submission 83 Published 2.6.0.0)"

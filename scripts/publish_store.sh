@@ -45,13 +45,20 @@
 #                   as "deferred" with a warning; the workflow's daily
 #                   catch-up publishes once it has cleared.
 #   anything else   a failed submission somebody has to look at. Refused.
+# A draft started in the Partner Center UI reports PendingCommit like any
+# other, but the API refuses to write to it: the PUT answers 409 InvalidState,
+# "Cannot update the submission because it is in the state 'None'" (2.7.0,
+# 2026-11-29). That draft, and only that one, is deleted and replaced by a
+# fresh clone of the live submission — after re-reading it to make sure it is
+# still the same uncommitted draft. Its JSON is saved to DRAFT_BACKUP_DIR
+# first, since whatever was edited on it does not carry over.
 # And when the Store already carries this version (live, or in flight) the
 # run is a no-op, so running it again — by hand or from the daily catch-up —
 # never produces a second submission.
 #
 # Outcome: printed, and when run under GitHub Actions also written as the
-# step output `result` (published, adopted, deferred, already-submitted,
-# up-to-date, dry-run) and to the job summary.
+# step output `result` (published, adopted, replaced, deferred,
+# already-submitted, up-to-date, dry-run) and to the job summary.
 #
 # Required environment:
 #   STORE_TENANT_ID  STORE_CLIENT_ID  STORE_CLIENT_SECRET  STORE_APP_ID
@@ -59,6 +66,7 @@
 #   PRICING_FILE  path to a pricing file (see store/pricing.json); without it
 #                 the clone's pricing must round-trip on its own (see above)
 #   DRY_RUN=1     create, PUT, read back, report, delete; never upload/commit
+#   DRAFT_BACKUP_DIR  where to save a UI-made draft before it is replaced
 # Argument:
 #   $1  path to the .msix to publish (its manifest version is what is
 #       compared against the Store's; nothing is uploaded in a dry run)
@@ -88,6 +96,7 @@ request() {
   fi
   local code
   code=$(curl "${args[@]}" "$url")
+  echo "$code" > "$WORK/code"
   cat "$WORK/body"
   [[ "$code" =~ ^2 ]] || {
     # Callers that only want the status discard stdout, so the API's own
@@ -190,6 +199,20 @@ if [ -n "$PENDING" ]; then
   esac
 fi
 
+# A submission this run made: a failure from here on would strand it as the
+# pending one, so the trap removes it.
+create_submission() {
+  echo "Creating submission..."
+  SUBMISSION=$(request POST "$API/$STORE_APP_ID/submissions")
+  SUBMISSION_ID=$(jq -r '.id' <<<"$SUBMISSION")
+  [ -n "$SUBMISSION_ID" ] && [ "$SUBMISSION_ID" != "null" ] || {
+    echo "The API returned no submission id" >&2; exit 1; }
+  cleanup_submission() {
+    echo "Removing the half-finished submission $SUBMISSION_ID..." >&2
+    request DELETE "$API/$STORE_APP_ID/submissions/$SUBMISSION_ID" >/dev/null 2>&1 || true
+  }
+}
+
 if [ -n "$ADOPTED" ]; then
   echo "Adopting draft submission $ADOPTED..."
   SUBMISSION_ID="$ADOPTED"
@@ -199,47 +222,39 @@ if [ -n "$ADOPTED" ]; then
     echo "Leaving draft submission $SUBMISSION_ID in place; finish it in Partner Center: $SUBMISSIONS_URL/$SUBMISSION_ID" >&2
   }
 else
-  echo "Creating submission..."
-  SUBMISSION=$(request POST "$API/$STORE_APP_ID/submissions")
-  SUBMISSION_ID=$(jq -r '.id' <<<"$SUBMISSION")
-  [ -n "$SUBMISSION_ID" ] && [ "$SUBMISSION_ID" != "null" ] || {
-    echo "The API returned no submission id" >&2; exit 1; }
-  # From here on a failure would strand a pending submission, so clean it up.
-  cleanup_submission() {
-    echo "Removing the half-finished submission $SUBMISSION_ID..." >&2
-    request DELETE "$API/$STORE_APP_ID/submissions/$SUBMISSION_ID" >/dev/null 2>&1 || true
-  }
+  create_submission
 fi
-UPLOAD_URL=$(jq -r '.fileUploadUrl' <<<"$SUBMISSION")
 trap 'cleanup_submission; rm -rf "$WORK"' EXIT
 
 MSIX_NAME="$(basename "$MSIX_PATH")"
-PRICE_ID=$(jq -r '.pricing.priceId // empty' <<<"$SUBMISSION")
 
-if [ -n "${PRICING_FILE:-}" ]; then
-  # Stated pricing: the file decides, the clone only contributes what the
-  # file is silent about (see store_pricing.jq).
-  [ -f "$PRICING_FILE" ] || { echo "No such pricing file: $PRICING_FILE" >&2; exit 1; }
-  WANT_PRICE_ID=$(jq -r '.priceId // empty' "$PRICING_FILE")
-  # "Free" is allowed, and only here: what went wrong in September was a Free
-  # nobody asked for, produced by sending a pricing object with no base tier
-  # at all. A file that says "Free" in as many words is the opposite of that,
-  # and it is how the listing is free on purpose (store/pricing.json says so;
-  # the paid tiers wait in store/pricing-paid.json — see
-  # doc/microsoft-store-freemium.md). Everything else — "Base", empty,
-  # anything unrecognised — is still refused.
-  [[ "$WANT_PRICE_ID" =~ ^Tier[0-9]+$ || "$WANT_PRICE_ID" = "Free" ]] \
-    || { echo "$PRICING_FILE: priceId must be a Tier id or Free, got \"$WANT_PRICE_ID\"" >&2; exit 1; }
-  echo "Pricing from $PRICING_FILE: base $WANT_PRICE_ID, $(jq '.marketSpecificPricings | length' "$PRICING_FILE") market overrides (clone reported \"${PRICE_ID:-<none>}\")."
-  PRICED=$(jq --from-file "$(dirname "$0")/store_pricing.jq" \
-             --argjson pricing "$(jq -c . "$PRICING_FILE")" <<<"$SUBMISSION")
-else
-  # The one check that matters without a file. "Base" means the API could
-  # not read the pricing out of Partner Center, so nothing this script sends
-  # can put it back; the only pricing a PUT can preserve is one the clone
-  # states in full.
-  if [ -z "$PRICE_ID" ] || [ "$PRICE_ID" = "Base" ]; then
-    cat >&2 <<EOF
+# Sets PRICED and BODY from SUBMISSION.
+build_body() {
+  PRICE_ID=$(jq -r '.pricing.priceId // empty' <<<"$SUBMISSION")
+  if [ -n "${PRICING_FILE:-}" ]; then
+    # Stated pricing: the file decides, the clone only contributes what the
+    # file is silent about (see store_pricing.jq).
+    [ -f "$PRICING_FILE" ] || { echo "No such pricing file: $PRICING_FILE" >&2; exit 1; }
+    WANT_PRICE_ID=$(jq -r '.priceId // empty' "$PRICING_FILE")
+    # "Free" is allowed, and only here: what went wrong in September was a Free
+    # nobody asked for, produced by sending a pricing object with no base tier
+    # at all. A file that says "Free" in as many words is the opposite of that,
+    # and it is how the listing is free on purpose (store/pricing.json says so;
+    # the paid tiers wait in store/pricing-paid.json — see
+    # doc/microsoft-store-freemium.md). Everything else — "Base", empty,
+    # anything unrecognised — is still refused.
+    [[ "$WANT_PRICE_ID" =~ ^Tier[0-9]+$ || "$WANT_PRICE_ID" = "Free" ]] \
+      || { echo "$PRICING_FILE: priceId must be a Tier id or Free, got \"$WANT_PRICE_ID\"" >&2; exit 1; }
+    echo "Pricing from $PRICING_FILE: base $WANT_PRICE_ID, $(jq '.marketSpecificPricings | length' "$PRICING_FILE") market overrides (clone reported \"${PRICE_ID:-<none>}\")."
+    PRICED=$(jq --from-file "$(dirname "$0")/store_pricing.jq" \
+               --argjson pricing "$(jq -c . "$PRICING_FILE")" <<<"$SUBMISSION")
+  else
+    # The one check that matters without a file. "Base" means the API could
+    # not read the pricing out of Partner Center, so nothing this script sends
+    # can put it back; the only pricing a PUT can preserve is one the clone
+    # states in full.
+    if [ -z "$PRICE_ID" ] || [ "$PRICE_ID" = "Base" ]; then
+      cat >&2 <<EOF
 Refusing to publish: the submission API reports the base price as "${PRICE_ID:-<none>}".
 That is what it returns for a product on "Pricing Version 2" (prices set in the
 Partner Center UI), which this API cannot express. Publishing through it would
@@ -249,35 +264,81 @@ there), or state the pricing in store/pricing.json and run with PRICING_FILE
 after a green DRY_RUN:
 https://partner.microsoft.com/dashboard/products/$STORE_APP_ID/overview
 EOF
+      exit 1
+    fi
+    PRICED="$SUBMISSION"
+  fi
+
+  if [ "${DRY_RUN:-0}" = "1" ]; then
+    # Packages untouched: nothing to upload, so the submission can be deleted
+    # cleanly afterwards. Only the pricing goes out.
+    echo "DRY RUN: sending pricing only, no package change."
+    BODY="$PRICED"
+  else
+    echo "Replacing the packages with $MSIX_NAME..."
+    BODY=$(jq --arg name "$MSIX_NAME" '
+      .applicationPackages = (
+          [ (.applicationPackages // [])[] | .fileStatus = "PendingDelete" ]
+          + [ { fileName: $name,
+                fileStatus: "PendingUpload",
+                minimumDirectXVersion: "None",
+                minimumSystemRam: "None" } ]
+        )
+    ' <<<"$PRICED")
+  fi
+
+  # Belt and braces: the pricing block leaves exactly as decided above — the
+  # clone's own when there is no file, the file's when there is.
+  [ "$(jq -c .pricing <<<"$BODY")" = "$(jq -c .pricing <<<"$PRICED")" ] \
+    || { echo "Refusing to send a body whose pricing differs from what was decided" >&2; exit 1; }
+}
+build_body
+
+# True when the PUT just refused was refused because the submission is a
+# draft made in the Partner Center UI, which the API can read but not write.
+ui_draft_refused() {
+  [ "$(cat "$WORK/code")" = 409 ] \
+    && jq -e '.code == "InvalidState"' "$WORK/body" >/dev/null 2>&1 \
+    && grep -q "in the state 'None'" "$WORK/body"
+}
+
+# Deletes the UI-made draft ADOPTED and continues on a fresh clone. Only an
+# uncommitted draft is ever deleted: the app and the draft are read again
+# first, and anything other than the same PendingCommit draft stops the run.
+replace_ui_draft() {
+  local draft="$ADOPTED" app current status
+  echo "Draft submission $draft was started in Partner Center and the API cannot update it (state 'None'); replacing it with a fresh submission."
+  app=$(request GET "$API/$STORE_APP_ID")
+  current=$(jq -r '.pendingApplicationSubmission.id // empty' <<<"$app")
+  [ "$current" = "$draft" ] || {
+    echo "The pending submission is now ${current:-<none>}, not $draft; not deleting anything. Re-run." >&2; exit 1; }
+  current=$(request GET "$API/$STORE_APP_ID/submissions/$draft")
+  status=$(jq -r '.status // "unknown"' <<<"$current")
+  [ "$status" = PendingCommit ] || {
+    echo "Submission $draft is now $status; only an uncommitted draft is ever deleted. Not touching it." >&2; exit 1; }
+  if [ -n "${DRAFT_BACKUP_DIR:-}" ]; then
+    mkdir -p "$DRAFT_BACKUP_DIR"
+    printf '%s\n' "$current" > "$DRAFT_BACKUP_DIR/draft-$draft.json"
+    echo "Saved the draft as $DRAFT_BACKUP_DIR/draft-$draft.json."
+  fi
+  request DELETE "$API/$STORE_APP_ID/submissions/$draft" >/dev/null || {
+    echo "Could not delete draft submission $draft; delete it in Partner Center and re-run: $SUBMISSIONS_URL/$draft" >&2; exit 1; }
+  REPLACED="$draft"
+  ADOPTED=""
+  cleanup_submission() { :; }
+  create_submission
+  build_body
+  request PUT "$API/$STORE_APP_ID/submissions/$SUBMISSION_ID" "$BODY" >/dev/null
+}
+
+REPLACED=""
+if ! request PUT "$API/$STORE_APP_ID/submissions/$SUBMISSION_ID" "$BODY" >/dev/null; then
+  if [ -n "$ADOPTED" ] && ui_draft_refused; then
+    replace_ui_draft
+  else
     exit 1
   fi
-  PRICED="$SUBMISSION"
 fi
-
-if [ "${DRY_RUN:-0}" = "1" ]; then
-  # Packages untouched: nothing to upload, so the submission can be deleted
-  # cleanly afterwards. Only the pricing goes out.
-  echo "DRY RUN: sending pricing only, no package change."
-  BODY="$PRICED"
-else
-  echo "Replacing the packages with $MSIX_NAME..."
-  BODY=$(jq --arg name "$MSIX_NAME" '
-    .applicationPackages = (
-        [ (.applicationPackages // [])[] | .fileStatus = "PendingDelete" ]
-        + [ { fileName: $name,
-              fileStatus: "PendingUpload",
-              minimumDirectXVersion: "None",
-              minimumSystemRam: "None" } ]
-      )
-  ' <<<"$PRICED")
-fi
-
-# Belt and braces: the pricing block leaves exactly as decided above — the
-# clone's own when there is no file, the file's when there is.
-[ "$(jq -c .pricing <<<"$BODY")" = "$(jq -c .pricing <<<"$PRICED")" ] \
-  || { echo "Refusing to send a body whose pricing differs from what was decided" >&2; exit 1; }
-
-request PUT "$API/$STORE_APP_ID/submissions/$SUBMISSION_ID" "$BODY" >/dev/null
 
 if [ "${DRY_RUN:-0}" = "1" ]; then
   # The proof: what did the API store? Read the submission back and compare
@@ -300,6 +361,7 @@ if [ "${DRY_RUN:-0}" = "1" ]; then
 fi
 
 echo "Uploading the package..."
+UPLOAD_URL=$(jq -r '.fileUploadUrl' <<<"$SUBMISSION")
 ( cd "$(dirname "$MSIX_PATH")" && zip -q -j "$WORK/package.zip" "$MSIX_NAME" )
 UPLOAD_CODE=$(curl -sS -X PUT -H "x-ms-blob-type: BlockBlob" \
   --data-binary "@$WORK/package.zip" -o /dev/null -w '%{http_code}' "$UPLOAD_URL")
@@ -318,6 +380,9 @@ case "$STATUS" in
   *) echo "Unexpected status after commit: $STATUS" >&2; exit 1 ;;
 esac
 
+if [ -n "$REPLACED" ]; then
+  finish replaced "Draft submission $REPLACED was made in Partner Center and the API cannot update it, so it was deleted (anything edited on it did not carry over; the workflow keeps it as the store-draft artifact). Submission $SUBMISSION_ID with $VERSION is now $STATUS. $SUBMISSIONS_URL/$SUBMISSION_ID" warn
+fi
 if [ -n "$ADOPTED" ]; then
   finish adopted "Adopted draft submission $SUBMISSION_ID with $VERSION; it is now $STATUS. $SUBMISSIONS_URL/$SUBMISSION_ID"
 fi
