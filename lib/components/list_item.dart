@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
+import 'package:wsl2distromanager/api/instance_meta.dart';
 import 'package:wsl2distromanager/api/quick_actions.dart';
 import 'package:wsl2distromanager/api/rating_prompt.dart';
 import 'package:wsl2distromanager/dialogs/snippet_env_dialog.dart';
@@ -21,6 +22,7 @@ import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/dialogs/dialogs.dart';
 import 'package:wsl2distromanager/dialogs/file_transfer_dialog.dart';
 import 'package:wsl2distromanager/dialogs/guest_access_dialog.dart';
+import 'package:wsl2distromanager/dialogs/instance_note_dialog.dart';
 import 'package:wsl2distromanager/dialogs/vm_credentials_dialog.dart';
 import 'package:wsl2distromanager/dialogs/vm_resize_dialog.dart';
 import 'package:wsl2distromanager/dialogs/vm_resources_dialog.dart';
@@ -98,10 +100,20 @@ class ListItemState extends State<ListItem> {
   final FocusNode _metaFocus =
       FocusNode(skipTraversal: true, debugLabel: 'row-meta');
 
+  /// What the user wrote about this instance; read once here and again
+  /// after the note dialog saves, not on every rebuild of the 5s poll.
+  late String note = InstanceMeta.read(widget.item).note;
+
   @override
   void initState() {
     super.initState();
     widget.rows?[widget.item] = this;
+  }
+
+  /// The row's note button.
+  Future<void> editNote() async {
+    final saved = await showInstanceNoteDialog(context, widget.item);
+    if (saved != null && mounted) setState(() => note = saved);
   }
 
   @override
@@ -353,16 +365,37 @@ class ListItemState extends State<ListItem> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Listener(
-                  onPointerDown: _onNameDown,
-                  child: Tooltip(
-                    message: headerLabel(),
-                    child: Text(
-                      headerLabel(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Listener(
+                      onPointerDown: _onNameDown,
+                      child: Tooltip(
+                        message: headerLabel(),
+                        child: Text(
+                          headerLabel(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
-                  ),
+                    // One line of the note under the name; the tooltip
+                    // carries the rest.
+                    if (note.trim().isNotEmpty)
+                      Tooltip(
+                        message: note,
+                        child: Text(
+                          InstanceMeta(note: note).noteSummary,
+                          key: ValueKey('test-listitem-note-${widget.item}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12.0,
+                              color: secondaryTextColor(context)),
+                        ),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(width: 8),
@@ -395,6 +428,8 @@ class ListItemState extends State<ListItem> {
                 data: const FocusThemeData(),
                 child: Bar(
                   widget: widget,
+                  hasNote: note.trim().isNotEmpty,
+                  onEditNote: editNote,
                   isCleaning: isCleaning,
                   onCleaningChanged: (value) {
                     if (mounted) {
@@ -542,11 +577,15 @@ class Bar extends StatelessWidget {
       {super.key,
       required this.widget,
       required this.isCleaning,
-      required this.onCleaningChanged});
+      required this.onCleaningChanged,
+      this.hasNote = false,
+      this.onEditNote});
 
   final ListItem widget;
   final bool isCleaning;
   final Function(bool) onCleaningChanged;
+  final bool hasNote;
+  final VoidCallback? onEditNote;
 
   /// Open the VM's serial console log — the only record of a boot that
   /// went wrong while nobody had the console open.
@@ -650,6 +689,24 @@ class Bar extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
+              // Every backend: the note lives in the app's preferences, not
+              // in the instance.
+              if (onEditNote != null)
+                MergeSemantics(
+                  child: Tooltip(
+                    message: hasNote
+                        ? 'editnote-text'.i18n()
+                        : 'addnote-text'.i18n(),
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: IconButton(
+                        key: ValueKey('test-listitem-editnote-${widget.item}'),
+                        icon: const Icon(FluentIcons.edit_note, size: 16.0),
+                        onPressed: onEditNote,
+                      ),
+                    ),
+                  ),
+                ),
               MergeSemantics(
                 child: Tooltip(
                   message: 'saveastemplate-text'.i18n(),

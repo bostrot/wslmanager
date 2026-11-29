@@ -1415,5 +1415,11 @@
   "key-tab-text": "Tab",
   "rootfslistinghttp-text": "无法加载 TurnKey Linux 列表：%s0 返回了 HTTP %s1。请检查设置中的“%s2”。",
   "rootfslistingunreachable-text": "无法访问位于 %s0 的 TurnKey Linux 列表。请检查网络连接和设置中的“%s1”。",
-  "rootfslistingempty-text": "在 %s0 未找到镜像 (.tar.gz)。请检查设置中的“%s1”。"
+  "rootfslistingempty-text": "在 %s0 未找到镜像 (.tar.gz)。请检查设置中的“%s1”。",
+  "addnote-text": "添加备注",
+  "editnote-text": "编辑备注",
+  "notetitle-text": "%s 的备注",
+  "noteinfo-text": "仅保存在本电脑的此应用中。在设置中创建的备份会包含它。",
+  "noteplaceholder-text": "这个实例是做什么用的?",
+  "removenote-text": "删除备注"
 }

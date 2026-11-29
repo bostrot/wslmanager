@@ -1414,5 +1414,11 @@
   "key-tab-text": "Tab",
   "rootfslistinghttp-text": "TurnKey Linux listesi yüklenemedi: %s0 HTTP %s1 ile yanıt verdi. Ayarlar'da \"%s2\" alanını kontrol edin.",
   "rootfslistingunreachable-text": "%s0 adresindeki TurnKey Linux listesine ulaşılamıyor. Bağlantınızı ve Ayarlar'daki \"%s1\" alanını kontrol edin.",
-  "rootfslistingempty-text": "%s0 adresinde imaj (.tar.gz) bulunamadı. Ayarlar'da \"%s1\" alanını kontrol edin."
+  "rootfslistingempty-text": "%s0 adresinde imaj (.tar.gz) bulunamadı. Ayarlar'da \"%s1\" alanını kontrol edin.",
+  "addnote-text": "Not ekle",
+  "editnote-text": "Notu düzenle",
+  "notetitle-text": "%s için not",
+  "noteinfo-text": "Yalnızca bu bilgisayardaki bu uygulamada saklanır. Ayarlar'dan alınan yedekler notu içerir.",
+  "noteplaceholder-text": "Bu örnek ne için?",
+  "removenote-text": "Notu kaldır"
 }

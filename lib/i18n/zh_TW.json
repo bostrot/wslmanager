@@ -1415,5 +1415,11 @@
   "key-tab-text": "Tab",
   "rootfslistinghttp-text": "無法載入 TurnKey Linux 清單：%s0 回應了 HTTP %s1。請檢查設定中的「%s2」。",
   "rootfslistingunreachable-text": "無法連線到位於 %s0 的 TurnKey Linux 清單。請檢查網路連線與設定中的「%s1」。",
-  "rootfslistingempty-text": "在 %s0 找不到映像檔 (.tar.gz)。請檢查設定中的「%s1」。"
+  "rootfslistingempty-text": "在 %s0 找不到映像檔 (.tar.gz)。請檢查設定中的「%s1」。",
+  "addnote-text": "新增備註",
+  "editnote-text": "編輯備註",
+  "notetitle-text": "%s 的備註",
+  "noteinfo-text": "僅儲存在這台電腦的此應用程式中。在設定中建立的備份會包含它。",
+  "noteplaceholder-text": "這個執行個體是做什麼用的?",
+  "removenote-text": "移除備註"
 }

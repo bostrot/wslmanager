@@ -1414,5 +1414,11 @@
   "key-tab-text": "Tab",
   "rootfslistinghttp-text": "Could not load the TurnKey Linux list: %s0 answered with HTTP %s1. Check \"%s2\" in Settings.",
   "rootfslistingunreachable-text": "Could not reach the TurnKey Linux list at %s0. Check your connection and \"%s1\" in Settings.",
-  "rootfslistingempty-text": "No images (.tar.gz) found at %s0. Check \"%s1\" in Settings."
+  "rootfslistingempty-text": "No images (.tar.gz) found at %s0. Check \"%s1\" in Settings.",
+  "addnote-text": "Add note",
+  "editnote-text": "Edit note",
+  "notetitle-text": "Note for %s",
+  "noteinfo-text": "Only stored in this app on this computer. Backups made in Settings include it.",
+  "noteplaceholder-text": "What is this instance for?",
+  "removenote-text": "Remove note"
 }
