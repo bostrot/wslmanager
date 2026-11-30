@@ -33,6 +33,7 @@ import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/settings_dialog.dart';
 
+import 'i18n_helper.dart';
 import 'mocks.dart';
 
 /// A download that reports progress in steps, so a cancel can land in the
@@ -128,6 +129,8 @@ void main() {
 
     setUp(() async {
       TestWidgetsFlutterBinding.ensureInitialized();
+      // The labels are placeholder sentences now; read them in English.
+      await loadTranslations('en');
       tempDir = await Directory.systemTemp.createTemp('long_ops_test');
       SharedPreferences.setMockInitialValues({'DataPath': tempDir.path});
       await initPrefs();
@@ -140,6 +143,7 @@ void main() {
     });
 
     tearDown(() async {
+      await clearTranslations();
       distroRootfsLinks = {};
       if (await tempDir.exists()) await tempDir.delete(recursive: true);
     });

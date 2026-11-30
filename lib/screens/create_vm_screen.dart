@@ -226,12 +226,13 @@ class _CreateVmPageState extends State<CreateVmPage> {
               _downloadFraction =
                   total > 0 ? (received / total).clamp(0.0, 1.0) : null;
               _downloadLabel = total > 0
-                  ? '${'downloading-text'.i18n()} '
-                      '${(received / total * 100).toStringAsFixed(0)}% '
-                      '(${formatTransferSize(received)} / '
-                      '${formatTransferSize(total)})'
-                  : '${'downloading-text'.i18n()} '
-                      '${formatTransferSize(received)}';
+                  ? 'downloadingsized-text'.i18n([
+                      (received / total * 100).toStringAsFixed(0),
+                      formatTransferSize(received),
+                      formatTransferSize(total),
+                    ])
+                  : 'downloadingsize-text'
+                      .i18n([formatTransferSize(received)]);
             });
           },
         );
@@ -248,7 +249,7 @@ class _CreateVmPageState extends State<CreateVmPage> {
         return;
       } catch (error) {
         Notify.message(
-            '${'errordownloading-text'.i18n()} ${catalogEntry.name}: $error',
+            'downloadfailedreason-text'.i18n([catalogEntry.name, '$error']),
             severity: InfoBarSeverity.error);
         if (mounted) setState(() => _creating = false);
         return;

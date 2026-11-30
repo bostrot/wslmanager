@@ -17,10 +17,11 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-11-29 · User experience · Show each running WSL instance's IP on its Home row (click to copy), looked up when it starts; mirrored networking says "mirrored" next to the shared host address · https://github.com/bostrot/wslmanager/pull/335
 - 2026-11-29 · Feature · System tray icon (show/hide, start/stop/open instances, quit) with minimize/close to tray, "Start WSL Manager with Windows" (Run key, or the MSIX startup task for the Store build), and per-instance "Keep running" held by a `wsl --exec sleep` session · https://github.com/bostrot/wslmanager/pull/336
 - 2026-11-29 · User experience · Copy, move and save-as-template show a live progress bar (bytes, percent, speed, ETA where the total is exact, elapsed time otherwise), copy and template exports can be cancelled, and success, failure and cancel each get their own message · https://github.com/bostrot/wslmanager/pull/334
+- 2026-11-30 · Localization · Download progress, sync and download-failure notices are whole translated sentences with the name and numbers in placeholders (Japanese/Korean/Turkish word order, Turkish `%42`, "Layer" no longer English) · PR_LINK
 
 ## Lessons from reviews
 
-- None yet: #323 and #326–#329 merged without review comments, and no
+- None yet: #323 and #326–#331 merged without review comments, and no
   `daily-improvement` PR has been closed unmerged.
 
 ## Ideas backlog
@@ -37,11 +38,15 @@ One line per run of the daily improvement job: date · area · change · PR.
   and added `wslc container restart` and `wslc container cp`. The Containers
   screen already drives `wslc`; check whether restart and copy-in/out are
   exposed for it.
-- **More glued-together notices.** `sync.dart` still builds
-  `'${'downloaded-text'.i18n()} $distroName'` and
-  `'${'connectingtoip-text'.i18n()}: "$syncIP"...'`; same fix as the
-  start/stop notices, a `%s` key per sentence. A source-level guard (no
-  `'$name ${'…-text'.i18n()}'` shape in `Notify.message`) could keep them out.
+- **Remaining glued strings.** `'${'downloading-text'.i18n()}...'` in
+  `create_dialog.dart` is fine, but `settings_screen.dart`
+  (`'wslupdated-text' + result`), `provisioning_screen.dart`
+  (`'playbookstopped-text' + counts`) and `changelog_dialog.dart`
+  (`'changelog-text' + version`) still append values to a sentence. A
+  source-level guard (`'${'…-text'.i18n()} $value'` in `lib/`) could keep new
+  ones out.
+- **Locale-aware numbers.** Percentages and sizes are formatted with
+  `toStringAsFixed`, so German still reads `1.50 MB` instead of `1,50 MB`.
 - **Tidy TurnKey names.** Scraped names keep the version and a trailing
   space (`Debian 12 Turnkey Core 18.0 `), and the mirror lists Debian 11 and
   12 builds of each appliance side by side. Renaming changes the cache file
