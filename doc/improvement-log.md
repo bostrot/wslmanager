@@ -17,7 +17,7 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-11-29 · User experience · Show each running WSL instance's IP on its Home row (click to copy), looked up when it starts; mirrored networking says "mirrored" next to the shared host address · https://github.com/bostrot/wslmanager/pull/335
 - 2026-11-29 · Feature · System tray icon (show/hide, start/stop/open instances, quit) with minimize/close to tray, "Start WSL Manager with Windows" (Run key, or the MSIX startup task for the Store build), and per-instance "Keep running" held by a `wsl --exec sleep` session · https://github.com/bostrot/wslmanager/pull/336
 - 2026-11-29 · User experience · Copy, move and save-as-template show a live progress bar (bytes, percent, speed, ETA where the total is exact, elapsed time otherwise), copy and template exports can be cancelled, and success, failure and cancel each get their own message · https://github.com/bostrot/wslmanager/pull/334
-- 2026-11-30 · Localization · Download progress, sync and download-failure notices are whole translated sentences with the name and numbers in placeholders (Japanese/Korean/Turkish word order, Turkish `%42`, "Layer" no longer English) · PR_LINK
+- 2026-11-30 · Localization · Download progress, sync and download-failure notices are whole translated sentences with the name and numbers in placeholders (Japanese/Korean/Turkish word order, Turkish `%42`, "Layer" no longer English) · https://github.com/bostrot/wslmanager/pull/343
 
 ## Lessons from reviews
 
