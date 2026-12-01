@@ -267,6 +267,31 @@ void main() {
     expect(state.status, ToolStatus.stopped);
   });
 
+  // A failed stop is sticky too, but the tool is installed; its Retry
+  // reinstalled OpenCode on 2.7.0.
+  testWidgets('Retry after a failed stop checks again', (tester) async {
+    await tester.binding.setSurfaceSize(_kSurface);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await seedSettled(ToolStatus.stopped);
+    final state = service.getState(AiWorkspaceTool.openCode)!;
+    state.installPath = 'cmd://opencode';
+    state.status = ToolStatus.error;
+    state.errorMessage = 'Failed to stop OpenCode';
+    state.errorSticky = true;
+
+    await tester.pumpWidget(_page(service));
+    await tester.pump(const Duration(seconds: 1));
+    testShell.allCommands.clear();
+    testShell.stdoutData = 'stopped';
+
+    await tester.tap(find.byKey(const ValueKey('test-ai-install-openCode')));
+    await tester.pump(const Duration(seconds: 1));
+
+    final sent = testShell.allCommands.map((c) => c.join(' ')).toList();
+    expect(sent.where((c) => c.contains('opencode.ai/install')), isEmpty);
+    expect(sent.where((c) => c.contains(':4096')), isNotEmpty);
+  });
+
   // A Hermes install runs for minutes (measured: 482s cold). Without the
   // streamed line under the card the user watches a bare spinner, and a
   // wedged installer looks exactly like a working one.
