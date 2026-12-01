@@ -1044,7 +1044,7 @@
   "web-dashboard-pro-required-text": "Das Web-Dashboard ist eine Pro-Funktion.",
   "web-dashboard-toggle-text": "Web-Dashboard aktivieren",
   "web-dashboard-toggle-hint-text": "Startet einen Webserver auf Port 59134, den andere Geräte in deinem Netzwerk erreichen können. Jede Anfrage muss das Zugriffstoken enthalten, das Teil des Links unten ist.",
-  "web-dashboard-firewall-hint-text": "Beim ersten Start des Dashboards fragt Windows, ob WSL Manager Verbindungen aus deinem Netzwerk annehmen darf. Erlaube es für private Netzwerke, sonst erreichen deine anderen Geräte das Dashboard nicht.",
+  "web-dashboard-firewall-hint-text": "Beim ersten Start des Dashboards fragt Windows, ob WSL Manager Verbindungen aus dem Netzwerk annehmen darf. Erlaube es, sonst erreichen deine anderen Geräte das Dashboard nicht.",
   "web-dashboard-start-failed-text": "Das Web-Dashboard konnte nicht gestartet werden. Ist Port 59134 bereits belegt?",
   "web-dashboard-url-text": "Dashboard-Link",
   "web-dashboard-url-hint-text": "Wähle die Adresse, die das andere Gerät erreichen kann, und scanne dann den QR-Code mit dem Handy oder kopiere den Link. Das Token ist enthalten.",

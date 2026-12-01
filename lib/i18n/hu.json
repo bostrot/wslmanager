@@ -1043,7 +1043,7 @@
   "web-dashboard-pro-required-text": "A webes irányítópult Pro funkció.",
   "web-dashboard-toggle-text": "Webes irányítópult engedélyezése",
   "web-dashboard-toggle-hint-text": "Webkiszolgálót indít az 59134-es porton, amelyet a hálózatod többi eszköze elér. Minden kérésnek tartalmaznia kell az alábbi hivatkozás részét képező hozzáférési tokent.",
-  "web-dashboard-firewall-hint-text": "Az irányítópult első indításakor a Windows megkérdezi, hogy a WSL Manager fogadhat-e kapcsolatokat a hálózatodról. Engedélyezd magánhálózatokon, különben a többi eszközöd nem éri el az irányítópultot.",
+  "web-dashboard-firewall-hint-text": "Az irányítópult első indításakor a Windows megkérdezi, hogy a WSL Manager fogadhat-e kapcsolatokat a hálózatról. Engedélyezd, különben a többi eszközöd nem éri el az irányítópultot.",
   "web-dashboard-start-failed-text": "A webes irányítópult nem indítható. Foglalt már az 59134-es port?",
   "web-dashboard-url-text": "Irányítópult hivatkozása",
   "web-dashboard-url-hint-text": "Válaszd ki a másik eszköz által elérhető címet, majd olvasd be a QR-kódot telefonnal, vagy másold a hivatkozást. A token benne van.",
