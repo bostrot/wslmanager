@@ -1343,7 +1343,14 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
                               : 'install-text'.i18n(),
                           enabled: !isBusy && !isChecking,
                           busy: _busyAction[tool] == _CardAction.install,
-                          onPressed: () => _handleInstall(tool),
+                          // Retry repeats what failed. A failed install is
+                          // sticky; a status probe that timed out is not,
+                          // and retrying *that* as an install reinstalled
+                          // tools that were there all along.
+                          onPressed: state?.status == ToolStatus.error &&
+                                  !state!.errorSticky
+                              ? () => _handleDismissError(tool)
+                              : () => _handleInstall(tool),
                         ),
                       if (state?.status == ToolStatus.stopped)
                         _buildAction(

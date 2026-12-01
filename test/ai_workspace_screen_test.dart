@@ -71,7 +71,7 @@ void main() {
     Notify();
     Notify.message = (msg,
         {duration,
-         severity = InfoBarSeverity.info,
+        severity = InfoBarSeverity.info,
         loading = false,
         useWidget = false,
         leadingIcon = true,
@@ -240,6 +240,32 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
   }
+
+  // A status probe that timed out is not a failed install. Its Retry used to
+  // run the install, which on 2.7.0 started a Hermes install from a card
+  // whose only problem was a cold distro.
+  testWidgets('Retry after a failed status check checks again', (tester) async {
+    await tester.binding.setSurfaceSize(_kSurface);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await seedSettled(ToolStatus.stopped);
+    final state = service.getState(AiWorkspaceTool.openCode)!;
+    state.status = ToolStatus.error;
+    state.errorMessage = 'TimeoutException after 0:00:20.000000';
+
+    await tester.pumpWidget(_page(service));
+    await tester.pump(const Duration(seconds: 1));
+    testShell.allCommands.clear();
+    testShell.stdoutData = 'stopped';
+
+    await tester.tap(find.byKey(const ValueKey('test-ai-install-openCode')));
+    await tester.pump(const Duration(seconds: 1));
+
+    final sent = testShell.allCommands.map((c) => c.join(' ')).toList();
+    expect(sent.where((c) => c.contains('opencode.ai/install')), isEmpty);
+    expect(sent.where((c) => c.contains(':4096')), isNotEmpty,
+        reason: 'the retry runs the status probe again');
+    expect(state.status, ToolStatus.stopped);
+  });
 
   // A Hermes install runs for minutes (measured: 482s cold). Without the
   // streamed line under the card the user watches a bare spinner, and a
@@ -428,7 +454,8 @@ void main() {
     expect(find.text('ai-workspace-uninstall-confirm'), findsOneWidget);
     expect(
         find.descendant(
-            of: find.byType(ContentDialog), matching: find.text('Hermes Agent')),
+            of: find.byType(ContentDialog),
+            matching: find.text('Hermes Agent')),
         findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('test-ai-uninstall-cancel')));
@@ -451,8 +478,8 @@ void main() {
 
     expect(find.byKey(const ValueKey('test-ai-start-hermesAgent')),
         findsOneWidget);
-    expect(find.byKey(const ValueKey('test-ai-install-hermesAgent')),
-        findsNothing,
+    expect(
+        find.byKey(const ValueKey('test-ai-install-hermesAgent')), findsNothing,
         reason: 'an installed tool must not carry an Install/Installed button');
     expect(find.text('installed-text'), findsNothing);
   });
@@ -472,8 +499,8 @@ void main() {
 
     expect(find.byKey(const ValueKey('test-ai-configure-hermesAgent')),
         findsOneWidget);
-    expect(find.byKey(const ValueKey('test-ai-configure-openCode')),
-        findsNothing);
+    expect(
+        find.byKey(const ValueKey('test-ai-configure-openCode')), findsNothing);
   });
 
   testWidgets('on a running tool the dashboard is primary and Stop is not',
@@ -488,7 +515,8 @@ void main() {
     // Open Dashboard renders filled (the accent primary); Stop plain.
     expect(
         find.descendant(
-            of: find.byKey(const ValueKey('test-ai-open-dashboard-hermesAgent')),
+            of: find
+                .byKey(const ValueKey('test-ai-open-dashboard-hermesAgent')),
             matching: find.byType(FilledButton)),
         findsOneWidget);
     expect(
@@ -626,8 +654,8 @@ void main() {
     await tester.pumpWidget(_page(guided));
     await tester.pumpAndSettle();
 
-    expect(find.text(AiWorkspaceService.notProvisionedKey.i18n()),
-        findsOneWidget);
+    expect(
+        find.text(AiWorkspaceService.notProvisionedKey.i18n()), findsOneWidget);
     expect(find.text('ai-workspace-setup-now-btn'.i18n()), findsOneWidget);
     expect(find.text('retry-text'.i18n()), findsNothing);
     expect(runtime.setUpCalls, 0);
@@ -828,8 +856,9 @@ void main() {
     expect(find.text('ai-disabled-text'), findsOneWidget);
     expect(find.byKey(const ValueKey('test-ai-workspace-open-settings')),
         findsOneWidget);
-    expect(find.byKey(const ValueKey('test-ai-workspace-upgrade')),
-        findsNothing, reason: 'off is not the same as unpaid');
+    expect(
+        find.byKey(const ValueKey('test-ai-workspace-upgrade')), findsNothing,
+        reason: 'off is not the same as unpaid');
     expect(find.byKey(const ValueKey('test-ai-workspace-beta-badge')),
         findsNothing);
     expect(testShell.allCommands, isEmpty,

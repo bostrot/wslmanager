@@ -149,7 +149,7 @@ void main() {
       Notify();
       Notify.message = (msg,
           {duration,
-           severity = InfoBarSeverity.info,
+          severity = InfoBarSeverity.info,
           loading = false,
           useWidget = false,
           leadingIcon = true,
@@ -269,8 +269,8 @@ void main() {
 
         await expectLater(
           vmLike.ensureDistro(),
-          throwsA(predicate((e) =>
-              e.toString().contains('ai-workspace-vm-missing-text'))),
+          throwsA(predicate(
+              (e) => e.toString().contains('ai-workspace-vm-missing-text'))),
         );
       });
     });
@@ -288,15 +288,43 @@ void main() {
       });
 
       test('probes every tool with one wsl call each, not two', () async {
-        // 1 distro list check + 1 status call per tool, down from up to
-        // 1 + 2 per tool before the status+existence checks were combined
-        // into a single shell invocation. Counted off the enum so adding a
-        // tool does not silently relax the assertion.
+        // 1 distro list check + 1 shared boot + 1 status call per tool, down
+        // from up to 1 + 2 per tool before the status+existence checks were
+        // combined into a single shell invocation. Counted off the enum so
+        // adding a tool does not silently relax the assertion.
         testShell.stdoutData = 'ai-workspace';
         await service.init();
 
-        expect(testShell.allCommands.length,
-            1 + AiWorkspaceTool.values.length);
+        expect(testShell.allCommands.length, 2 + AiWorkspaceTool.values.length);
+      });
+    });
+
+    // OpenClaw's installer warns about a probe it shrugs off within seconds
+    // and prints the npm log that explains a failure at the very end. The
+    // card shows one line, the first, so on 2.7.0 a failed install read as
+    // that warning.
+    group('install failure message', () {
+      test('leads with the last line the installer wrote', () {
+        const stderr =
+            'Warning: timed out during installer finalization check: package Node requirement\n'
+            '\x1B[33m! npm install failed; showing last log lines\x1B[0m\n'
+            'npm error code ETIMEDOUT\n'
+            'npm error network request to https://registry.npmjs.org failed\n';
+
+        final message =
+            AiWorkspaceService.installFailureDetail(stderr, 'fallback');
+
+        expect(message.split('\n').first,
+            'npm error network request to https://registry.npmjs.org failed');
+        expect(message, contains('npm error code ETIMEDOUT'));
+        expect(message, isNot(contains('\x1B')));
+      });
+
+      test('keeps a one-line answer and the fallback as they are', () {
+        expect(AiWorkspaceService.installFailureDetail('boom', 'fallback'),
+            'boom');
+        expect(AiWorkspaceService.installFailureDetail('  \n', 'fallback'),
+            'fallback');
       });
     });
 
@@ -306,8 +334,7 @@ void main() {
       // there. Now app startup kicks this off in the background via a
       // shared instance, so the screen can skip straight to already-known
       // state — that only works if repeated calls don't redo the work.
-      test('seeds state, ensures the distro, and checks every tool',
-          () async {
+      test('seeds state, ensures the distro, and checks every tool', () async {
         testShell.stdoutData = 'ai-workspace';
 
         await service.ensureInitialized();
@@ -329,7 +356,8 @@ void main() {
         expect(testShell.allCommands.length, commandCountAfterFirstCall);
       });
 
-      test('a caller that awaits it while already in flight joins the same '
+      test(
+          'a caller that awaits it while already in flight joins the same '
           'work instead of starting a duplicate', () async {
         testShell.stdoutData = 'ai-workspace';
         testShell.artificialDelay = const Duration(milliseconds: 50);
@@ -338,15 +366,15 @@ void main() {
         final second = service.ensureInitialized();
         await Future.wait([first, second]);
 
-        // 1 distro list check + 1 status call per tool, exactly as a single
-        // caller would produce — not doubled.
-        expect(testShell.allCommands.length,
-            1 + AiWorkspaceTool.values.length);
+        // 1 distro list check + 1 boot + 1 status call per tool, exactly as
+        // a single caller would produce — not doubled.
+        expect(testShell.allCommands.length, 2 + AiWorkspaceTool.values.length);
       });
     });
 
     group('persisted status cache', () {
-      test('seedToolStates() has nothing to show before any check has ever '
+      test(
+          'seedToolStates() has nothing to show before any check has ever '
           'run', () {
         service.seedToolStates();
 
@@ -356,9 +384,9 @@ void main() {
         }
       });
 
-      test('a confirmed refreshStatus() result is cached for the next '
-          'AiWorkspaceService instance (simulating an app restart)',
-          () async {
+      test(
+          'a confirmed refreshStatus() result is cached for the next '
+          'AiWorkspaceService instance (simulating an app restart)', () async {
         testShell.stdoutData = 'ai-workspace';
         await service.init();
 
@@ -378,7 +406,8 @@ void main() {
         expect(state.checked, false);
       });
 
-      test('a cached tool still gets a real background refresh, it just '
+      test(
+          'a cached tool still gets a real background refresh, it just '
           "doesn't need to block the UI on it first", () async {
         testShell.stdoutData = 'ai-workspace';
         await service.init();
@@ -424,7 +453,8 @@ void main() {
         );
       });
 
-      test('a generic (non-distro-missing) command failure does not '
+      test(
+          'a generic (non-distro-missing) command failure does not '
           'overwrite good cached data', () async {
         testShell.stdoutData = 'ai-workspace';
         await service.init();
@@ -443,7 +473,8 @@ void main() {
         );
       });
 
-      test('install() success is cached immediately, without waiting for a '
+      test(
+          'install() success is cached immediately, without waiting for a '
           'follow-up refreshStatus()', () async {
         testShell.stdoutData = 'ai-workspace';
         await service.init();
@@ -672,7 +703,8 @@ void main() {
         await service.install(AiWorkspaceTool.hermesAgent);
 
         expect(
-          testShell.allCommands.any((cmd) => cmd.any((a) => a.contains('docker.io'))),
+          testShell.allCommands
+              .any((cmd) => cmd.any((a) => a.contains('docker.io'))),
           false,
         );
       });
@@ -743,7 +775,8 @@ void main() {
         await service.install(AiWorkspaceTool.openClaw);
 
         expect(
-          testShell.lastCommand.any((a) => a.contains('openclaw.ai/install.sh')),
+          testShell.lastCommand
+              .any((a) => a.contains('openclaw.ai/install.sh')),
           true,
         );
         expect(
@@ -757,13 +790,17 @@ void main() {
       // previously made every install of a dead URL report success while
       // installing nothing. `set -o pipefail` makes the pipeline surface
       // curl's own failure instead.
-      test('install commands are prefixed with pipefail so a dead curl '
+      test(
+          'install commands are prefixed with pipefail so a dead curl '
           'target cannot masquerade as success', () async {
         testShell.stdoutData = 'ai-workspace';
         await service.init();
 
         testShell.exitCode = 0;
-        for (final tool in [AiWorkspaceTool.hermesAgent, AiWorkspaceTool.openClaw]) {
+        for (final tool in [
+          AiWorkspaceTool.hermesAgent,
+          AiWorkspaceTool.openClaw
+        ]) {
           await service.install(tool);
           expect(
             testShell.lastCommand.any((a) => a.contains('set -o pipefail')),
@@ -815,12 +852,13 @@ void main() {
       AiWorkspaceService shortBudgetService({
         Duration silence = const Duration(milliseconds: 300),
         Duration ceiling = const Duration(seconds: 30),
-      }) => AiWorkspaceService(
-        broker: broker,
-        reachabilityChecker: (_) async => true,
-        installSilenceTimeout: silence,
-        installMaxDuration: ceiling,
-      );
+      }) =>
+          AiWorkspaceService(
+            broker: broker,
+            reachabilityChecker: (_) async => true,
+            installSilenceTimeout: silence,
+            installMaxDuration: ceiling,
+          );
 
       test('reports the installer output while it is still running', () async {
         testShell.stdoutData = 'ai-workspace';
@@ -954,9 +992,8 @@ void main() {
           child.emit('fetching sources\n');
           expect(await install, false);
 
-          final message = service
-              .getState(AiWorkspaceTool.hermesAgent)
-              ?.errorMessage;
+          final message =
+              service.getState(AiWorkspaceTool.hermesAgent)?.errorMessage;
           testShell.processFactory = null;
           testShell.stdoutData = 'missing';
           await service.refreshStatus(AiWorkspaceTool.hermesAgent);
@@ -1332,8 +1369,7 @@ void main() {
         testShell.stdoutData = 'ai-workspace';
         await service.init();
 
-        service.getState(AiWorkspaceTool.openCode)!.status =
-            ToolStatus.stopped;
+        service.getState(AiWorkspaceTool.openCode)!.status = ToolStatus.stopped;
         testShell.stdoutData = '';
         await service.start(AiWorkspaceTool.openCode);
 
@@ -1459,7 +1495,14 @@ void main() {
           final port = service.getState(tool)!.port;
           expect(command.contains('/dev/tcp/127.0.0.1/$port'), true,
               reason: '${tool.name} stop should end on its own port');
-          expect(command.trimRight().endsWith('2>/dev/null; }'), true,
+          // The port test is the last thing that runs, or — for a server
+          // stop that escalates — the branch that reports the port as still
+          // taken and fails.
+          final trimmed = command.trimRight();
+          expect(
+              trimmed.endsWith('2>/dev/null; }') ||
+                  trimmed.endsWith('>&2; false; }'),
+              true,
               reason: '${tool.name}: the port test has to be the last thing '
                   'that runs, or the exit code is somebody else\'s');
           expect(command.contains('! {'), true,
@@ -1596,8 +1639,7 @@ void main() {
         testShell.stdoutData = 'ai-workspace';
         await service.init();
 
-        service.getState(AiWorkspaceTool.openCode)!.status =
-            ToolStatus.stopped;
+        service.getState(AiWorkspaceTool.openCode)!.status = ToolStatus.stopped;
         testShell.allCommands.clear();
         await service.uninstall(AiWorkspaceTool.openCode);
 
@@ -1725,11 +1767,28 @@ void main() {
         testShell.stdoutData = 'exists';
         await service.refreshStatus(AiWorkspaceTool.openClaw);
 
-        expect(testShell.allCommands.length, 1);
+        // Status and existence in one call; the other is the boot.
+        expect(testShell.allCommands.where((c) => c.last != 'true').length, 1);
       });
 
-      test('detects a stopped Docker-backed tool via docker inspect',
-          () async {
+      // A cold distro boots inside the first command sent to it. Four probes
+      // at once each paid for that boot out of their own 20 s, and on 2.7.0
+      // three of four cards read "TimeoutException after 20s".
+      test('probes in flight share one boot, run before them', () async {
+        testShell.stdoutData = 'ai-workspace';
+        await service.init();
+        testShell.reset();
+
+        testShell.stdoutData = 'exists';
+        await Future.wait(AiWorkspaceTool.values.map(service.refreshStatus));
+
+        final commands = testShell.allCommands.map((c) => c.last).toList();
+        expect(commands.where((c) => c == 'true'), hasLength(1));
+        expect(commands.first, 'true', reason: 'the boot comes first');
+        expect(commands, hasLength(1 + AiWorkspaceTool.values.length));
+      });
+
+      test('detects a stopped Docker-backed tool via docker inspect', () async {
         testShell.stdoutData = 'ai-workspace';
         await service.init();
 
@@ -1879,8 +1938,7 @@ void main() {
         );
       });
 
-      test('checks openclaw installation via command -v, not a path',
-          () async {
+      test('checks openclaw installation via command -v, not a path', () async {
         testShell.stdoutData = 'ai-workspace';
         await service.init();
 
@@ -2007,8 +2065,7 @@ void main() {
         await service.init();
 
         testShell.exitCode = 1;
-        testShell.stdoutData =
-            'Error code: Wsl/Service/WSL_E_DISTRO_NOT_FOUND';
+        testShell.stdoutData = 'Error code: Wsl/Service/WSL_E_DISTRO_NOT_FOUND';
         await service.refreshStatus(AiWorkspaceTool.hermesAgent);
 
         expect(
@@ -2080,15 +2137,13 @@ void main() {
         await service.init();
 
         testShell.exitCode = 1;
-        testShell.stderrData =
-            'Error code: Wsl/Service/WSL_E_DISTRO_NOT_FOUND';
+        testShell.stderrData = 'Error code: Wsl/Service/WSL_E_DISTRO_NOT_FOUND';
         await service.refreshStatus(AiWorkspaceTool.openWebUi);
 
         expect(service.getState(AiWorkspaceTool.openWebUi)?.checked, true);
       });
 
-      test('marks the tool as checked even when the broker throws',
-          () async {
+      test('marks the tool as checked even when the broker throws', () async {
         testShell.stdoutData = 'ai-workspace';
         await service.init();
 
@@ -2153,7 +2208,8 @@ void main() {
         final state = service.getState(AiWorkspaceTool.openWebUi)!;
         state.status = ToolStatus.stopped;
 
-        expect(await service.getDashboardUrl(AiWorkspaceTool.openWebUi), isNull);
+        expect(
+            await service.getDashboardUrl(AiWorkspaceTool.openWebUi), isNull);
       });
 
       test('Open WebUI uses the static port without any extra WSL call',
@@ -2210,8 +2266,7 @@ void main() {
         );
       });
 
-      test('returns null when no URL is found in the command output',
-          () async {
+      test('returns null when no URL is found in the command output', () async {
         testShell.stdoutData = 'ai-workspace';
         await service.init();
 
@@ -2262,7 +2317,8 @@ void main() {
         final state = flakyThenUp.getState(AiWorkspaceTool.openWebUi)!;
         state.status = ToolStatus.running;
 
-        final url = await flakyThenUp.getDashboardUrl(AiWorkspaceTool.openWebUi);
+        final url =
+            await flakyThenUp.getDashboardUrl(AiWorkspaceTool.openWebUi);
 
         expect(url, 'http://localhost:8083');
         expect(callCount, greaterThanOrEqualTo(3));
@@ -2922,6 +2978,57 @@ void main() {
         expect(killedBy(answer), ['killed:4242']);
       });
 
+      // A server that is still listening after the TERM and its grace
+      // period is killed outright, and the port holder with it. On 2.7.0 the
+      // stop gave up after the TERM with a bare "Failed to stop OpenCode".
+      test('a stop that a TERM did not finish insists', () async {
+        final script =
+            await lifecycleScriptFor(AiWorkspaceTool.openCode, start: false);
+
+        // `ss` keeps reporting the port until something sends a KILL.
+        final answer = await _runProbeScript(
+          '_dead=\$(mktemp); rm -f \$_dead; $noSleep'
+              'pgrep() { echo 4242; }; '
+              'kill() { echo "killed:\$*"; [ "\$*" = "-9 5151" ] && touch \$_dead; }; '
+              'ss() { [ -e \$_dead ] || '
+              'echo \'LISTEN 0 512 127.0.0.1:4096 0.0.0.0:* users:(("bun",pid=5151,fd=3))\'; }; ',
+          '$script && echo STOPPED',
+        );
+
+        expect(answer.contains('STOPPED'), true);
+        expect(killedBy(answer),
+            ['killed:4242', 'killed:-9 4242', 'killed:-9 5151']);
+      });
+
+      test('a stop that cannot free the port says what holds it', () async {
+        final script =
+            await lifecycleScriptFor(AiWorkspaceTool.openCode, start: false);
+
+        final answer = await _runProbeScript(
+          '$noSleep pgrep() { :; }; kill() { :; }; '
+              'ss() { echo \'LISTEN 0 512 127.0.0.1:4096 0.0.0.0:* users:(("other",pid=7,fd=3))\'; }; ',
+          '{ $script; } 2>&1 || echo FAILED',
+        );
+
+        expect(answer.contains('FAILED'), true);
+        expect(answer, contains('port 4096 is still in use'));
+        expect(answer, contains('"other",pid=7'));
+      });
+
+      test('a server that lets go after the TERM is not killed', () async {
+        final script =
+            await lifecycleScriptFor(AiWorkspaceTool.openCode, start: false);
+
+        final answer = await _runProbeScript(
+          '$noSleep pgrep() { echo 4242; }; kill() { echo "killed:\$*"; }; '
+              'ss() { :; }; ',
+          '$script && echo STOPPED',
+        );
+
+        expect(answer.contains('STOPPED'), true);
+        expect(killedBy(answer), ['killed:4242']);
+      });
+
       // Third tool, same trap: the start command names `opencode`
       // unbracketed three more times after the kill (`setsid opencode web`
       // and the log path), so a `pkill -f` here would take the shell down
@@ -2954,8 +3061,7 @@ void main() {
           () async {
         testShell.stdoutData = 'ai-workspace';
         await service.init();
-        service.getState(AiWorkspaceTool.openCode)!.status =
-            ToolStatus.stopped;
+        service.getState(AiWorkspaceTool.openCode)!.status = ToolStatus.stopped;
         testShell.stdoutData = '';
         await service.uninstall(AiWorkspaceTool.openCode);
         final script = testShell.allCommands
