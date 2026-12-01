@@ -1044,6 +1044,7 @@
   "web-dashboard-pro-required-text": "網頁儀表板是 Pro 功能。",
   "web-dashboard-toggle-text": "啟用網頁儀表板",
   "web-dashboard-toggle-hint-text": "在連接埠 59134 上啟動一個網路中其他裝置可以連線的 Web 伺服器。每個請求都必須帶有下方連結中所包含的存取權杖。",
+  "web-dashboard-firewall-hint-text": "儀表板第一次啟動時，Windows 會詢問是否允許 WSL Manager 接受來自網路的連線。請允許，否則您的其他裝置無法連線到儀表板。",
   "web-dashboard-start-failed-text": "無法啟動網頁儀表板。連接埠 59134 是否已被佔用？",
   "web-dashboard-url-text": "儀表板連結",
   "web-dashboard-url-hint-text": "選擇另一台裝置可以連線的位址，然後用手機掃描 QR 碼或複製連結。權杖已包含在內。",

@@ -1043,6 +1043,7 @@
   "web-dashboard-pro-required-text": "Web panosu bir Pro özelliğidir.",
   "web-dashboard-toggle-text": "Web panosunu etkinleştir",
   "web-dashboard-toggle-hint-text": "Ağınızdaki diğer cihazların erişebileceği bir web sunucusunu 59134 numaralı bağlantı noktasında başlatır. Her istek, aşağıdaki bağlantının parçası olan erişim belirtecini taşımalıdır.",
+  "web-dashboard-firewall-hint-text": "Pano ilk kez başlatıldığında Windows, WSL Manager'ın ağdan gelen bağlantıları kabul edip edemeyeceğini sorar. İzin verin; aksi halde diğer cihazlarınız panoya erişemez.",
   "web-dashboard-start-failed-text": "Web panosu başlatılamadı. 59134 numaralı bağlantı noktası zaten kullanımda mı?",
   "web-dashboard-url-text": "Pano bağlantısı",
   "web-dashboard-url-hint-text": "Diğer cihazın erişebileceği adresi seçin, ardından QR kodunu telefonunuzla tarayın veya bağlantıyı kopyalayın. Belirteç dahildir.",

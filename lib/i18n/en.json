@@ -1043,6 +1043,7 @@
   "web-dashboard-pro-required-text": "The web dashboard is a Pro feature.",
   "web-dashboard-toggle-text": "Enable web dashboard",
   "web-dashboard-toggle-hint-text": "Starts a web server on port 59134 that other devices on your network can reach. Every request must carry the access token that is part of the link below.",
+  "web-dashboard-firewall-hint-text": "The first time the dashboard starts, Windows asks whether WSL Manager may accept connections from the network. Allow it, or your other devices cannot reach the dashboard.",
   "web-dashboard-start-failed-text": "The web dashboard could not be started. Is port 59134 already in use?",
   "web-dashboard-url-text": "Dashboard link",
   "web-dashboard-url-hint-text": "Pick the address the other device can reach, then scan the QR code with your phone or copy the link. The token is included.",

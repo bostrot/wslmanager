@@ -1043,6 +1043,7 @@
   "web-dashboard-pro-required-text": "El panel web es una función Pro.",
   "web-dashboard-toggle-text": "Activar panel web",
   "web-dashboard-toggle-hint-text": "Inicia un servidor web en el puerto 59134 al que pueden acceder otros dispositivos de tu red. Cada solicitud debe incluir el token de acceso que forma parte del enlace de abajo.",
+  "web-dashboard-firewall-hint-text": "La primera vez que se inicia el panel, Windows pregunta si WSL Manager puede aceptar conexiones de la red. Permítelo o tus otros dispositivos no podrán acceder al panel.",
   "web-dashboard-start-failed-text": "No se pudo iniciar el panel web. ¿Está el puerto 59134 ya en uso?",
   "web-dashboard-url-text": "Enlace del panel",
   "web-dashboard-url-hint-text": "Elige la dirección a la que puede acceder el otro dispositivo y escanea el código QR con el móvil o copia el enlace. El token va incluido.",

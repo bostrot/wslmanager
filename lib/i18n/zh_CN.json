@@ -1044,6 +1044,7 @@
   "web-dashboard-pro-required-text": "网页仪表盘是 Pro 功能。",
   "web-dashboard-toggle-text": "启用网页仪表盘",
   "web-dashboard-toggle-hint-text": "在端口 59134 上启动一个网络中其他设备可以访问的 Web 服务器。每个请求都必须携带下方链接中包含的访问令牌。",
+  "web-dashboard-firewall-hint-text": "仪表板首次启动时，Windows 会询问是否允许 WSL Manager 接受来自网络的连接。请允许，否则你的其他设备无法访问仪表板。",
   "web-dashboard-start-failed-text": "无法启动网页仪表盘。端口 59134 是否已被占用？",
   "web-dashboard-url-text": "仪表盘链接",
   "web-dashboard-url-hint-text": "选择另一台设备可以访问的地址，然后用手机扫描二维码或复制链接。令牌已包含在内。",

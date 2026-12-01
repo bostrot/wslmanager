@@ -2,10 +2,10 @@
 // runs inside the dedicated [kAiWorkspaceDistro] Ubuntu distro.
 
 import 'dart:async';
-import 'dart:io'
-    show InternetAddress, Process, ServerSocket, SocketException;
+import 'dart:io' show InternetAddress, Process, ServerSocket, SocketException;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:localization/localization.dart';
 
 import '../../components/helpers.dart';
@@ -91,9 +91,12 @@ String _waitForPort(int port) =>
 /// listening on 9119. The port is the same authority [_listeningStatusCheck]
 /// already uses to decide the card's status, so a stop that does not free it
 /// has not stopped anything.
-String _waitForPortClosed(int port) =>
-    'for _i in $_kWaitIterations; do ${_listeningTest(port)} || break; '
+String _waitForPortClosed(int port, {String iterations = _kWaitIterations}) =>
+    'for _i in $iterations; do ${_listeningTest(port)} || break; '
     'sleep 1; done; ! ${_listeningTest(port)}';
+
+/// How long a TERM gets before [_stopServer] insists.
+const String _kGraceIterations = '1 2 3 4 5 6 7 8 9 10';
 
 /// `pgrep -f` patterns for the two long-running services. The leading bracket
 /// is the classic self-match guard — `[h]ermes` is eight literal characters
@@ -137,10 +140,40 @@ const String _kOpenCodePattern = '[o]pencode';
 /// trailing `true` preserves the `|| true` exit status the callers relied on.
 ///
 /// Single quotes only: `runInShell: false` means a `"` reaches bash literally.
-String _killByPattern(String pattern) =>
+String _killByPattern(String pattern, {bool force = false}) =>
     'for _p in \$(pgrep -f \'$pattern\'); do '
-    '[ \$_p = \$\$ ] || [ \$_p = \$PPID ] || kill \$_p; '
+    '[ \$_p = \$\$ ] || [ \$_p = \$PPID ] || kill ${force ? '-9 ' : ''}\$_p; '
     'done 2>/dev/null; true';
+
+/// Kills, by pid, whatever is still listening on [port]. `ss -p` names the
+/// holder whatever its command line says, which a pattern cannot: a child
+/// that inherited the server's socket keeps the port open after the server
+/// itself is gone.
+String _killPortHolders(int port) =>
+    'for _p in \$(ss -ltnpH 2>/dev/null | grep -E \':$port([^0-9]|\$)\' '
+    '| grep -oE \'pid=[0-9]+\' | cut -d= -f2); do kill -9 \$_p; done '
+    '2>/dev/null; true';
+
+/// The end of every stop of a server on [port], after the tool's own polite
+/// shutdown: TERM by [pattern] and ten seconds to let go, then KILL by
+/// pattern and by port holder and another twenty, and if the port is still
+/// taken, say by what.
+///
+/// A TERM and a twenty-second wait was the whole stop before, and a server
+/// that took longer over its shutdown, or a process holding its socket,
+/// failed it with nothing but "Failed to stop OpenCode" (seen on 2.7.0 while
+/// recording the promo video). The port stays the only judge: the KILL only
+/// runs when the port is still open.
+String _stopServer(String pattern, int port) => '${_killByPattern(pattern)}; '
+    '${_waitForPortClosed(port, iterations: _kGraceIterations)} || { '
+    '${_killByPattern(pattern, force: true)}; ${_killPortHolders(port)}; '
+    '${_waitForPortClosed(port)}; } || { '
+    'printf \'port %s is still in use: \' $port >&2; '
+    'ss -ltnpH 2>/dev/null | grep -E \':$port([^0-9]|\$)\' >&2; false; }';
+
+/// How long the environment may take to boot before the status probes run.
+/// Generous on purpose: it only ever waits as long as the boot takes.
+const Duration _kBootTimeout = Duration(seconds: 90);
 
 /// Supported AI workspace tools.
 enum AiWorkspaceTool { hermesAgent, openClaw, openWebUi, openCode }
@@ -332,8 +365,7 @@ final Map<AiWorkspaceTool, ToolConfig> _toolConfigs = {
     // backstop for a server it has lost track of, and the port test is the
     // only thing that actually decides the exit code.
     stopCommand: 'hermes serve --stop >/dev/null 2>&1; '
-        '${_killByPattern(_kHermesPattern)}; '
-        '${_waitForPortClosed(_kHermesPort)}',
+        '${_stopServer(_kHermesPattern, _kHermesPort)}',
     // A live process proves nothing — see [_listeningTest].
     statusCheck: _listeningStatusCheck(_kHermesPort),
     port: _kHermesPort,
@@ -346,8 +378,13 @@ final Map<AiWorkspaceTool, ToolConfig> _toolConfigs = {
   ),
   AiWorkspaceTool.openClaw: ToolConfig(
     name: 'OpenClaw',
-    installCommand:
-        'curl -fsSL https://openclaw.ai/install.sh | bash -s -- --no-onboard --no-prompt',
+    // The installer asks the npm registry which Node the package needs and
+    // gives the answer five seconds (`OPENCLAW_INSTALL_PROBE_TIMEOUT_SECONDS`)
+    // before it guesses; a cold distro's first registry request routinely
+    // takes longer, and the guess is what it then installs Node for.
+    installCommand: 'curl -fsSL https://openclaw.ai/install.sh | '
+        'OPENCLAW_INSTALL_PROBE_TIMEOUT_SECONDS=30 '
+        'bash -s -- --no-onboard --no-prompt',
     // The gateway runs in a session of its own, like Hermes and OpenCode, not
     // as the systemd user unit `openclaw gateway restart` restarts. The
     // install is `--no-onboard`, so that unit never exists. On a fresh macOS
@@ -384,8 +421,7 @@ final Map<AiWorkspaceTool, ToolConfig> _toolConfigs = {
         'disown; ${_waitForPort(_kOpenClawPort)}${_listeningTest(_kOpenClawPort)}',
     // The port-closed check, not the exit code, is what says it stopped.
     stopCommand: 'openclaw gateway stop >/dev/null 2>&1; '
-        '${_killByPattern(_kOpenClawPattern)}; '
-        '${_waitForPortClosed(_kOpenClawPort)}',
+        '${_stopServer(_kOpenClawPattern, _kOpenClawPort)}',
     // A live process proves nothing — it routinely runs without ever binding.
     statusCheck: _listeningStatusCheck(_kOpenClawPort),
     port: _kOpenClawPort,
@@ -483,8 +519,7 @@ final Map<AiWorkspaceTool, ToolConfig> _toolConfigs = {
     // No CLI shutdown verb of its own — `opencode web` runs until it is
     // signalled — so the kill is the whole stop, and the port-closed check is
     // what decides the exit code.
-    stopCommand: '${_killByPattern(_kOpenCodePattern)}; '
-        '${_waitForPortClosed(_kOpenCodePort)}',
+    stopCommand: _stopServer(_kOpenCodePattern, _kOpenCodePort),
     // A live process proves nothing — see [_listeningTest].
     statusCheck: _listeningStatusCheck(_kOpenCodePort),
     port: _kOpenCodePort,
@@ -594,8 +629,7 @@ typedef LocalPortPicker = Future<int> Function(int preferred);
 Future<int> _defaultPickLocalPort(int preferred) async {
   for (final port in [preferred, 0]) {
     try {
-      final probe =
-          await ServerSocket.bind(InternetAddress.loopbackIPv4, port);
+      final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, port);
       final picked = probe.port;
       await probe.close();
       return picked;
@@ -649,6 +683,9 @@ class AiWorkspaceService {
   final Map<AiWorkspaceTool, ToolState> _toolStates = {};
   final DashboardReachabilityChecker _isReachable;
   bool _distroReady = false;
+
+  /// The boot every probe waiting on it shares; see [_ensureBooted].
+  Future<void>? _booting;
   bool _dockerReady = false;
 
   // Installs outlive the screen that started them. Tracking them here — not
@@ -846,8 +883,8 @@ class AiWorkspaceService {
         '$_kDockerWaitLoop'
         'docker info >/dev/null 2>&1';
 
-    final result = await _broker.run(
-        _req(setupCommand, timeout: const Duration(minutes: 5)));
+    final result = await _broker
+        .run(_req(setupCommand, timeout: const Duration(minutes: 5)));
 
     if (!result.isSuccess) {
       throw Exception(
@@ -944,6 +981,31 @@ class AiWorkspaceService {
   static String _failureDetail(String? stderr, String fallback) {
     final detail = (stderr ?? '').trim();
     return detail.isEmpty ? fallback : detail;
+  }
+
+  /// [_failureDetail] for an installer, with its *last* line first.
+  ///
+  /// The card shows one line of the message, the first. An installer warns
+  /// early and fails late: OpenClaw's prints "timed out during installer
+  /// finalization check: package Node requirement" within seconds — a probe
+  /// it shrugs off — and the npm log that says why it failed only at the
+  /// end, so on 2.7.0 a failed install was reported as that warning. The rest
+  /// of the tail follows the last line, colours stripped.
+  @visibleForTesting
+  static String installFailureDetail(String? stderr, String fallback) =>
+      _installFailureDetail(stderr, fallback);
+
+  static String _installFailureDetail(String? stderr, String fallback) {
+    final detail =
+        (stderr ?? '').replaceAll(RegExp(r'\x1B\[[0-9;]*[A-Za-z]'), '').trim();
+    if (detail.isEmpty) return fallback;
+    final lines = detail
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+    if (lines.length < 2) return detail;
+    return '${lines.last}\n\n$detail';
   }
 
   void _recordActionFailure(AiWorkspaceTool tool, String? message) {
@@ -1052,7 +1114,8 @@ class AiWorkspaceService {
         // card goes back to whatever it knew before the attempt.
         clearError(tool);
         _toolStates[tool]?.status = ToolStatus.notInstalled;
-        Notify.message('ai-workspace-install-cancelled-text'.i18n([config.name]),
+        Notify.message(
+            'ai-workspace-install-cancelled-text'.i18n([config.name]),
             severity: InfoBarSeverity.warning);
         return false;
       }
@@ -1079,7 +1142,7 @@ class AiWorkspaceService {
       } else {
         _recordActionFailure(
           tool,
-          _failureDetail(result.stderr,
+          _installFailureDetail(result.stderr,
               'ai-workspace-install-failed-text'.i18n([config.name])),
         );
         Notify.message('ai-workspace-install-failed-text'.i18n([config.name]),
@@ -1284,8 +1347,8 @@ class AiWorkspaceService {
     Notify.message('ai-workspace-starting-text'.i18n([config.name]),
         loading: true);
 
-    final request = _req(config.startCommand,
-        timeout: const Duration(minutes: 2));
+    final request =
+        _req(config.startCommand, timeout: const Duration(minutes: 2));
 
     try {
       final result = await _broker.run(request);
@@ -1340,8 +1403,8 @@ class AiWorkspaceService {
     clearError(tool);
     await ensureDistro();
     final config = _toolConfigs[tool]!;
-    final request = _req(config.stopCommand,
-        timeout: const Duration(minutes: 2));
+    final request =
+        _req(config.stopCommand, timeout: const Duration(minutes: 2));
 
     try {
       final result = await _broker.run(request);
@@ -1443,8 +1506,7 @@ class AiWorkspaceService {
       uninstallCmd = 'rm -rf ${config.defaultInstallPath}';
     }
 
-    final request = _req(uninstallCmd,
-        timeout: const Duration(minutes: 2));
+    final request = _req(uninstallCmd, timeout: const Duration(minutes: 2));
 
     try {
       final result = await _broker.run(request);
@@ -1480,6 +1542,22 @@ class AiWorkspaceService {
     return '[ -d $installPath ] && echo exists || echo missing';
   }
 
+  /// Brings the environment up before a probe runs in it.
+  ///
+  /// A stopped distro boots inside the first command sent to it, and that
+  /// boot counted against the probe's own budget. Measured 2026-12-01 on the
+  /// Windows VM: 8-15 s for one cold call to a distro that boots systemd, and
+  /// the first visit to the page sends four at once next to the app's own
+  /// startup traffic, so three of four cards read "TimeoutException after
+  /// 20s" and a Retry, against a now warm distro, worked. One boot with room
+  /// to spare, shared by every probe in flight, leaves each probe its 20 s
+  /// for the check itself. Against a running environment it costs one
+  /// no-op round trip.
+  Future<void> _ensureBooted() => _booting ??= _broker
+      .run(_req('true', timeout: _kBootTimeout))
+      .then<void>((_) {}, onError: (_) {})
+      .whenComplete(() => _booting = null);
+
   Future<void> refreshStatus(AiWorkspaceTool tool) async {
     // An install in flight is the authority on this tool's state. Probing
     // mid-install reports "missing" and would persist notInstalled over a
@@ -1498,6 +1576,7 @@ class AiWorkspaceService {
     }
 
     await ensureDistro();
+    await _ensureBooted();
     final config = _toolConfigs[tool]!;
     final isDockerBacked = config.defaultInstallPath.startsWith('docker://');
 
@@ -1637,9 +1716,7 @@ class AiWorkspaceService {
   /// what they bound. It is the right answer only when the environment shares
   /// a loopback with this app.
   static bool _isLoopbackHost(String host) =>
-      host == 'localhost' ||
-      host == '::1' ||
-      host.startsWith('127.');
+      host == 'localhost' || host == '::1' || host.startsWith('127.');
 
   /// The forward that carries [url]'s port out of the workspace, opened on
   /// first use. Null when [url] is dialable from here as it is: under WSL,
@@ -1764,8 +1841,8 @@ class AiWorkspaceService {
     // `$(...)` had to survive Dart's Windows argument escaping on the way into
     // wsl.exe; they did not, and the failure was silent. Keeping the shell
     // side to a bare command removes that whole class of bug.
-    final request = _req(config.dashboardCommand!,
-        timeout: const Duration(seconds: 40));
+    final request =
+        _req(config.dashboardCommand!, timeout: const Duration(seconds: 40));
 
     try {
       final result = await _broker.run(request);
@@ -1774,8 +1851,7 @@ class AiWorkspaceService {
       if (url == null) return null;
       // A GATEWAY_TOKEN marker line (OpenClaw) carries the auth the URL
       // itself lacks; the control UI reads it from the `token` fragment.
-      final token =
-          RegExp(r'GATEWAY_TOKEN:(\S+)').firstMatch(output)?.group(1);
+      final token = RegExp(r'GATEWAY_TOKEN:(\S+)').firstMatch(output)?.group(1);
       if (token != null && token.isNotEmpty && !url.contains('token')) {
         return '$url#token=$token';
       }

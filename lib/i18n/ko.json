@@ -1043,6 +1043,7 @@
   "web-dashboard-pro-required-text": "웹 대시보드는 Pro 기능입니다.",
   "web-dashboard-toggle-text": "웹 대시보드 사용",
   "web-dashboard-toggle-hint-text": "네트워크의 다른 기기가 접근할 수 있는 웹 서버를 59134 포트에서 시작합니다. 모든 요청에는 아래 링크에 포함된 액세스 토큰이 있어야 합니다.",
+  "web-dashboard-firewall-hint-text": "대시보드를 처음 시작하면 Windows가 WSL Manager가 네트워크의 연결을 받아도 되는지 묻습니다. 허용하지 않으면 다른 기기에서 대시보드에 접속할 수 없습니다.",
   "web-dashboard-start-failed-text": "웹 대시보드를 시작할 수 없습니다. 59134 포트가 이미 사용 중인가요?",
   "web-dashboard-url-text": "대시보드 링크",
   "web-dashboard-url-hint-text": "다른 기기가 접근할 수 있는 주소를 고른 뒤 휴대폰으로 QR 코드를 스캔하거나 링크를 복사하세요. 토큰이 포함되어 있습니다.",

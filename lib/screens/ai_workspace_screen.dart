@@ -128,8 +128,8 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
       // once and is refreshed below without blocking the UI.
       _checkingTools
         ..clear()
-        ..addAll(AiWorkspaceTool.values.where(
-            (tool) => _service.getState(tool)?.hasKnownStatus != true));
+        ..addAll(AiWorkspaceTool.values
+            .where((tool) => _service.getState(tool)?.hasKnownStatus != true));
       _initService();
     } else {
       // Skip touching WSL entirely for non-Pro users and for users who
@@ -496,13 +496,15 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
               backgroundColor: ButtonState.all(Colors.red),
               foregroundColor: ButtonState.all(Colors.white),
             ),
-            onPressed: () => Navigator.of(dialogContext, rootNavigator: true).pop(true),
+            onPressed: () =>
+                Navigator.of(dialogContext, rootNavigator: true).pop(true),
             child: Text('ai-workspace-uninstall-btn'.i18n()),
           ),
           Button(
             key: const ValueKey('test-ai-uninstall-cancel'),
             autofocus: true,
-            onPressed: () => Navigator.of(dialogContext, rootNavigator: true).pop(false),
+            onPressed: () =>
+                Navigator.of(dialogContext, rootNavigator: true).pop(false),
             child: Text('cancel-text'.i18n()),
           ),
         ],
@@ -523,11 +525,13 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
         if (success) {
           // One key with a placeholder — word order was baked into Dart
           // concatenation, so no locale could move the subject (audit PS-29).
-          Notify.message('ai-workspace-uninstall-success'.i18n([_toolName(tool)]),
+          Notify.message(
+              'ai-workspace-uninstall-success'.i18n([_toolName(tool)]),
               severity: InfoBarSeverity.success);
         } else {
           final state = _service.getState(tool);
-          Notify.message(state?.errorMessage ?? 'ai-workspace-uninstall-failed'.i18n());
+          Notify.message(
+              state?.errorMessage ?? 'ai-workspace-uninstall-failed'.i18n());
         }
       }
     } finally {
@@ -648,10 +652,14 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
 
   String _toolName(AiWorkspaceTool tool) {
     switch (tool) {
-      case AiWorkspaceTool.hermesAgent: return 'Hermes Agent';
-      case AiWorkspaceTool.openClaw: return 'OpenClaw';
-      case AiWorkspaceTool.openWebUi: return 'Open WebUI';
-      case AiWorkspaceTool.openCode: return 'OpenCode';
+      case AiWorkspaceTool.hermesAgent:
+        return 'Hermes Agent';
+      case AiWorkspaceTool.openClaw:
+        return 'OpenClaw';
+      case AiWorkspaceTool.openWebUi:
+        return 'Open WebUI';
+      case AiWorkspaceTool.openCode:
+        return 'OpenCode';
     }
   }
 
@@ -847,8 +855,8 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
           const SizedBox(width: 12),
           Button(
             key: const ValueKey('test-workspace-mounts'),
-            onPressed: () => showVolumeMountsDialog(kAiWorkspaceDistro,
-                context: context),
+            onPressed: () =>
+                showVolumeMountsDialog(kAiWorkspaceDistro, context: context),
             child: Text('ai-workspace-mounts-btn'.i18n()),
           ),
         ],
@@ -927,8 +935,8 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
           ),
           const SizedBox(height: 6),
           Text('sandbox-subtitle-text'.i18n(),
-              style: TextStyle(
-                  fontSize: 12, color: secondaryTextColor(context))),
+              style:
+                  TextStyle(fontSize: 12, color: secondaryTextColor(context))),
           const SizedBox(height: 12),
           if (_sandboxes.isEmpty && !SandboxService.isCreating)
             Text('sandbox-none-text'.i18n(),
@@ -941,8 +949,7 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
                   const Icon(FluentIcons.cube_shape, size: 14),
                   const SizedBox(width: 8),
                   Expanded(
-                      child: Text(distro,
-                          overflow: TextOverflow.ellipsis)),
+                      child: Text(distro, overflow: TextOverflow.ellipsis)),
                   Button(
                     key: ValueKey('test-sandbox-chat-$distro'),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -976,7 +983,9 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
           if (SandboxService.isCreating)
             Row(
               children: [
-                Expanded(child: _buildInlineStatus(_sandboxStatusLabel(), fill: true)),
+                Expanded(
+                    child:
+                        _buildInlineStatus(_sandboxStatusLabel(), fill: true)),
                 Button(
                   key: const ValueKey('test-sandbox-cancel'),
                   onPressed: SandboxService.cancelCreation,
@@ -1171,8 +1180,7 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
     // the dot stayed grey, directly above a live spinner (audit PS-19): the
     // one element whose job is to say what state the tool is in said the
     // wrong thing for the entire operation.
-    final statusColors =
-        _statusColors(state?.status, installing: isInstalling);
+    final statusColors = _statusColors(state?.status, installing: isInstalling);
     final isBusy = _busyTools.contains(tool) || isInstalling;
     // `error` means the last attempt failed, not that the tool is present —
     // a retry has to stay reachable.
@@ -1280,7 +1288,8 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
                   // line on its own is unreadable (audit PS-18).
                   const SizedBox(width: 8),
                   Text(
-                    formatElapsed(_service.installElapsed(tool) ?? Duration.zero),
+                    formatElapsed(
+                        _service.installElapsed(tool) ?? Duration.zero),
                     key: ValueKey('test-ai-install-elapsed-${tool.name}'),
                     style: TextStyle(
                         fontSize: 12, color: secondaryTextColor(context)),
@@ -1343,7 +1352,17 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
                               : 'install-text'.i18n(),
                           enabled: !isBusy && !isChecking,
                           busy: _busyAction[tool] == _CardAction.install,
-                          onPressed: () => _handleInstall(tool),
+                          // Retry installs only after an install failed on
+                          // a tool that is not there. Anything else — a
+                          // status probe that timed out, a stop or start of
+                          // an installed tool — is checked again instead:
+                          // retrying those as an install reinstalled tools
+                          // that were there all along.
+                          onPressed: state?.status == ToolStatus.error &&
+                                  (!state!.errorSticky ||
+                                      state.installPath != null)
+                              ? () => _handleDismissError(tool)
+                              : () => _handleInstall(tool),
                         ),
                       if (state?.status == ToolStatus.stopped)
                         _buildAction(
@@ -1365,8 +1384,8 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
                               ? 'ai-workspace-startingup-hint-text'.i18n()
                               : null,
                           BusyButton(
-                            key: ValueKey(
-                                'test-ai-open-dashboard-${tool.name}'),
+                            key:
+                                ValueKey('test-ai-open-dashboard-${tool.name}'),
                             filled: true,
                             label: 'ai-workspace-open-dashboard-text'.i18n(),
                             busy: _busyAction[tool] == _CardAction.dashboard,
@@ -1488,8 +1507,7 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
     _StatusColors of(AccentColor base, Color darkFg) => _StatusColors(
           foreground: dark ? darkFg : base.darkest,
           tint: base.normal.withValues(alpha: 0.15),
-          dot: base.defaultBrushFor(
-              dark ? Brightness.dark : Brightness.light),
+          dot: base.defaultBrushFor(dark ? Brightness.dark : Brightness.light),
         );
     if (installing || status == ToolStatus.starting) {
       return of(Colors.blue, Colors.blue.lightest);
