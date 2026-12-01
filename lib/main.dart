@@ -151,6 +151,7 @@ void main(List<String> args) async {
 
   // Init license manager
   await LicenseManager().init();
+  LicenseManager().startPeriodicChecks();
 
   // The notification-area icon, and the instances pinned to keep running —
   // which are started now, so "start with Windows" also brings them up.

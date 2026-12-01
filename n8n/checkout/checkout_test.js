@@ -191,7 +191,7 @@ test('the Team email says seats, renewal and until when; the others are unchange
   const mail = compose({ license_key: 'wslm-a', plan: 'team', seats: 3, email: 'lead@example.com', session_id: 'cs_1', expires: '2027-10-15T00:00:00.000Z' });
   assert.equal(mail.subject, 'Your WSL Manager Team licence key');
   assert.match(mail.html, /3 seats, renewing every year \(the current period runs until 2027-10-15\)/);
-  assert.match(mail.html, /newest activation wins/);
+  assert.match(mail.html, /each seat works on up to three devices/);
   assert.match(mail.text, /\(3 seats, renews yearly, current period until 2027-10-15\)/);
   assert.equal(mail.skip, false);
   assert.doesNotMatch(mail.html, /perpetual/);
@@ -211,7 +211,7 @@ test('the Team email says seats, renewal and until when; the others are unchange
 
 function runNode(file, { input, nodes }) {
   const src = fs.readFileSync(path.join(__dirname, file), 'utf8');
-  const $input = { first: () => ({ json: input[0] }), all: () => input.map((json) => ({ json })) };
+  const $input = { first: () => ({ json: input[0] }), item: { json: input[0] }, all: () => input.map((json) => ({ json })) };
   const $ = (name) => {
     if (!(name in nodes)) throw new Error(`node ${name} has not run`);
     return { item: { json: nodes[name] }, first: () => ({ json: nodes[name] }) };
@@ -229,6 +229,12 @@ test('Build licence runs inside n8n for a session and for a manual request', () 
   // The manual branch returns before the Stripe lookup: that node never ran.
   const [manual] = runNode('build_licence.js', { input: [{ source: 'manual', email: 'a@b.c', plan: 'team', seats: 3 }], nodes: {} });
   assert.equal(manual.json.plan, 'team');
+});
+
+test('Compose licence email runs inside n8n and signs the device link for the saved row', () => {
+  const licence = { license_key: 'wslm-a', plan: 'pro', seats: 1, email: 'a@b.c', session_id: 'cs_9', expires: build.NEVER };
+  const [mail] = runNode('compose_email.js', { input: [Object.assign({ id: 42 }, licence)], nodes: { 'Build licence': licence } });
+  assert.match(mail.json.text, /Manage your devices: https:\/\/wslmanager\.com\/devices\/\?t=42\.0\.[0-9a-f]{32}$/m);
 });
 
 test('Team change runs inside n8n over the rows the table returned', () => {

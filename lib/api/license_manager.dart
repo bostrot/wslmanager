@@ -20,19 +20,20 @@
 // is validated once against the licence service and then cached, so the app
 // keeps working offline.
 //
-// A key comes with seats — one for Pro — and the service hands them to
-// installs, newest activation first. Every request names this install with a
-// random id made here (see [_deviceId]) and says whether the user typed the
-// key in or the app is re-checking it in the background; a re-check from an
-// install that lost its seat comes back invalid, which is how a key shared
-// between two PCs keeps bouncing between them.
+// A key works on three devices per seat (Pro has one seat). Every request
+// names this install by a salted hash of a random id kept in secure storage
+// (lib/api/install_id.dart) and says whether the user typed the key in or the
+// app is re-checking it. A device already on the key always passes; a fourth
+// is refused with the list of the other three, so the user can deactivate
+// one, here or on wslmanager.com/devices. The key is re-checked at every
+// start and then weekly, and keeps working offline for [offlineGrace]; past
+// that Pro pauses — nothing is lost — until the service is reached again.
 //
 // Neither path is protection. The repo is open source; both are a nudge.
 
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:ffi/ffi.dart';
@@ -41,6 +42,7 @@ import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:win32/win32.dart';
 // compareVersions only; the grandfather rule reads the version this install
 // last ran, and there is no second implementation of that ordering.
+import 'package:wsl2distromanager/api/install_id.dart';
 import 'package:wsl2distromanager/api/store_acquisition.dart';
 import 'package:wsl2distromanager/api/updater.dart' show compareVersions;
 import 'package:wsl2distromanager/components/constants.dart';
@@ -60,6 +62,79 @@ enum LicenseActivation {
   /// The service could not be reached. The key is not rejected — a laptop on
   /// a plane must not lose Pro — but nothing is stored either.
   network,
+
+  /// The key is fine, but already active on as many devices as it allows.
+  /// [LicenseManager.listDevices] with the same key shows which.
+  deviceLimit,
+
+  /// This device was removed from the key's device list.
+  deactivated,
+}
+
+/// Why a stored key is not unlocking Pro, for the licence screen to say.
+enum LicenseKeyIssue {
+  none,
+
+  /// Not checked in for longer than [LicenseManager.offlineGrace]. Pro is
+  /// paused, not revoked: the next successful check brings it back.
+  paused,
+
+  /// The re-check found the key at its device limit without this device.
+  deviceLimit,
+
+  /// This device was deactivated, in the app on another device or on the web.
+  deactivated,
+
+  /// The service rejected the key (refunded, expired, unknown).
+  invalid,
+}
+
+/// One device a licence key is active on, as the service reports it.
+class LicenseDevice {
+  const LicenseDevice({
+    required this.id,
+    this.name,
+    this.platform,
+    this.firstSeen,
+    this.lastSeen,
+    this.current = false,
+  });
+
+  final String id;
+  final String? name;
+  final String? platform;
+  final DateTime? firstSeen;
+  final DateTime? lastSeen;
+
+  /// Whether this is the device the app is running on.
+  final bool current;
+
+  factory LicenseDevice.fromJson(Map<dynamic, dynamic> json) => LicenseDevice(
+        id: '${json['id']}',
+        name: json['name'] is String ? json['name'] as String : null,
+        platform: json['platform'] is String ? json['platform'] as String : null,
+        firstSeen: DateTime.tryParse('${json['first_seen']}'),
+        lastSeen: DateTime.tryParse('${json['last_seen']}'),
+        current: json['current'] == true,
+      );
+}
+
+/// A key's device list, or why it could not be had.
+class LicenseDeviceList {
+  const LicenseDeviceList({
+    this.devices = const [],
+    this.limit = 0,
+    this.error,
+  });
+
+  final List<LicenseDevice> devices;
+  final int limit;
+
+  /// Null on success; the service's reason (`unknown_key`, `rate_limited`,
+  /// …) or `network` otherwise.
+  final String? error;
+
+  bool get ok => error == null;
 }
 
 /// GetCurrentPackageFullName's "this process has no package identity" code
@@ -138,12 +213,12 @@ class LicenseManager extends ChangeNotifier {
   LicenseManager._internal();
 
   /// How long a cached validation is trusted before the app quietly asks the
-  /// service again.
-  static const Duration revalidateAfter = Duration(days: 14);
+  /// service again. It is also asked once at every start.
+  static const Duration revalidateAfter = Duration(days: 7);
 
   /// How long a cached validation keeps working when the service cannot be
-  /// reached at all. Past this, the key has to check in again.
-  static const Duration offlineGrace = Duration(days: 60);
+  /// reached at all. Past this, Pro pauses until the key checks in again.
+  static const Duration offlineGrace = Duration(days: 14);
 
   bool _storePackaged = false;
   bool _storeLicensed = false;
@@ -152,6 +227,13 @@ class LicenseManager extends ChangeNotifier {
   int _licenseSeats = 0;
   LicensePlan _keyPlan = LicensePlan.none;
   bool _keyLicensed = false;
+  LicenseKeyIssue _keyIssue = LicenseKeyIssue.none;
+  int _deviceLimit = 0;
+  int _devicesUsed = 0;
+
+  /// Whether this process has re-checked the stored key yet.
+  bool _checkedThisRun = false;
+  Timer? _periodicCheck;
 
   /// Whether this process runs as a Store-installed (MSIX-packaged) app.
   ///
@@ -174,6 +256,26 @@ class LicenseManager extends ChangeNotifier {
 
   /// Seats on a commercial licence; 0 when not applicable.
   int get licenseSeats => _licenseSeats;
+
+  /// Why the stored key is not unlocking Pro, if it is not.
+  LicenseKeyIssue get keyIssue => _keyIssue;
+
+  /// Devices the key may be active on, as of the last answer; 0 if unknown.
+  int get deviceLimit => _deviceLimit;
+
+  /// Devices the key was active on at the last answer.
+  int get devicesUsed => _devicesUsed;
+
+  /// Test seam for where the install id lives. Reset to null in tearDown.
+  @visibleForTesting
+  static InstallIdStore? installIdStoreOverride;
+
+  /// Unit tests must never touch the real Keychain or %APPDATA%.
+  InstallIdStore get _installIdStore =>
+      installIdStoreOverride ??
+      (Platform.environment.containsKey('FLUTTER_TEST')
+          ? PrefsInstallIdStore()
+          : InstallIdStore.platform());
 
   /// Test seam — the real check asks about the test runner's process, which
   /// is never packaged. Reset to null in tearDown.
@@ -279,10 +381,12 @@ class LicenseManager extends ChangeNotifier {
 
     notifyListeners();
 
-    // A stored key that has not checked in for a while re-validates in the
-    // background: the answer must not hold up app startup, and a revoked or
-    // refunded licence should still stop working eventually.
-    if (_licenseKey != null && _isStale) {
+    // A stored key re-validates in the background once per run, and again
+    // whenever it has gone stale: the answer must not hold up app startup,
+    // and a revoked licence or a deactivated device should still stop
+    // working eventually.
+    if (_licenseKey != null && (!_checkedThisRun || _isStale)) {
+      _checkedThisRun = true;
       unawaited(revalidate());
     }
 
@@ -291,6 +395,16 @@ class LicenseManager extends ChangeNotifier {
     // to the network, so it is asked in the background and Pro switches on
     // when it arrives rather than holding up startup.
     unawaited(restoreFromStore());
+  }
+
+  /// Re-checks the stored key whenever it goes stale while the app keeps
+  /// running — the weekly half of "at start and then weekly". Called once
+  /// from main(); never from tests, whose fake clocks would be left with a
+  /// pending timer.
+  void startPeriodicChecks() {
+    _periodicCheck ??= Timer.periodic(const Duration(hours: 6), (_) {
+      if (_licenseKey != null && _isStale) unawaited(revalidate());
+    });
   }
 
   /// Whether there is anything to ask the Store: a Store copy, after the
@@ -388,6 +502,9 @@ class LicenseManager extends ChangeNotifier {
       _licenseSeats = 0;
       _keyPlan = LicensePlan.none;
       _keyLicensed = false;
+      _keyIssue = LicenseKeyIssue.none;
+      _deviceLimit = 0;
+      _devicesUsed = 0;
       return;
     }
 
@@ -396,8 +513,27 @@ class LicenseManager extends ChangeNotifier {
     _licenseSeats = prefs.getInt('WebLicenseSeats') ?? 0;
     _keyPlan = _planFromName(prefs.getString('WebLicensePlan'));
 
+    _deviceLimit = prefs.getInt('WebLicenseDeviceLimit') ?? 0;
+    _devicesUsed = prefs.getInt('WebLicenseDevicesUsed') ?? 0;
+
     final valid = prefs.getBool('WebLicenseValid') ?? false;
     _keyLicensed = valid && !_isBeyondGrace;
+    _keyIssue = _keyLicensed
+        ? LicenseKeyIssue.none
+        : valid
+            ? LicenseKeyIssue.paused
+            : _issueFromName(prefs.getString('WebLicenseIssue'));
+  }
+
+  static LicenseKeyIssue _issueFromName(String? name) {
+    switch (name) {
+      case 'device_limit':
+        return LicenseKeyIssue.deviceLimit;
+      case 'deactivated':
+        return LicenseKeyIssue.deactivated;
+      default:
+        return LicenseKeyIssue.invalid;
+    }
   }
 
   DateTime? get _checkedAt {
@@ -433,8 +569,9 @@ class LicenseManager extends ChangeNotifier {
   }
 
   /// Validates [key] against the licence service and, if it checks out,
-  /// stores it as this install's entitlement. A typed-in key takes a seat,
-  /// displacing the install that has held one the longest if none is free.
+  /// stores it as this install's entitlement. Takes one of the key's device
+  /// slots; with none free the answer is [LicenseActivation.deviceLimit] and
+  /// nothing is stored.
   Future<LicenseActivation> activate(String key) =>
       _check(key, action: 'activate');
 
@@ -442,14 +579,18 @@ class LicenseManager extends ChangeNotifier {
     final trimmed = key.trim().toUpperCase();
     if (trimmed.isEmpty) return LicenseActivation.invalid;
 
+    final device = await _device();
     final Response<dynamic> response;
     try {
       response = await _dio.get(
         licenseValidateUrl,
         queryParameters: {
           'license': trimmed,
-          'device': await _deviceId(),
+          'device': device.hash,
           'action': action,
+          'platform': devicePlatform(),
+          'name': await currentDeviceLabel(),
+          if (device.previous != null) 'previous': device.previous,
         },
         options: Options(
           // The service answers 200 for both verdicts; anything else is a
@@ -466,11 +607,25 @@ class LicenseManager extends ChangeNotifier {
 
     final data = response.data;
     if (data is! Map) return LicenseActivation.network;
-    if (data['valid'] != true) return LicenseActivation.invalid;
+    if (data['valid'] != true) {
+      await _rememberDeviceCounts(data);
+      switch (data['reason']) {
+        // Being told to slow down says nothing about the key.
+        case 'rate_limited':
+          return LicenseActivation.network;
+        case 'device_limit':
+          return LicenseActivation.deviceLimit;
+        case 'deactivated':
+          return LicenseActivation.deactivated;
+        default:
+          return LicenseActivation.invalid;
+      }
+    }
 
     final seats = data['seats'];
     await prefs.setString('WebLicenseKey', trimmed);
     await prefs.setBool('WebLicenseValid', true);
+    await prefs.remove('WebLicenseIssue');
     await prefs.setString('WebLicensePlan', '${data['plan'] ?? 'pro'}');
     await prefs.setInt(
         'WebLicenseCheckedAt', DateTime.now().millisecondsSinceEpoch);
@@ -482,29 +637,119 @@ class LicenseManager extends ChangeNotifier {
     } else if (seats is String && int.tryParse(seats) != null) {
       await prefs.setInt('WebLicenseSeats', int.parse(seats));
     }
+    await _rememberDeviceCounts(data);
+    // The service has the hashed id now; the raw one is not needed again.
+    if (device.previous != null) await prefs.remove(legacyDeviceIdPref);
 
     _loadStoredLicense();
     notifyListeners();
     return LicenseActivation.success;
   }
 
-  /// Re-checks the stored key. A rejection drops the entitlement; an
-  /// unreachable service leaves it exactly as it was.
+  Future<void> _rememberDeviceCounts(Map<dynamic, dynamic> data) async {
+    final limit = data['device_limit'];
+    final used = data['devices_used'];
+    if (limit is int) await prefs.setInt('WebLicenseDeviceLimit', limit);
+    if (used is int) await prefs.setInt('WebLicenseDevicesUsed', used);
+    if (limit is int) _deviceLimit = limit;
+    if (used is int) _devicesUsed = used;
+  }
+
+  /// Re-checks the stored key. A rejection drops the entitlement — and says
+  /// why, through [keyIssue] — while an unreachable service leaves it
+  /// exactly as it was.
   ///
-  /// Sent as a re-check, not an activation, so it never takes a seat from
-  /// another install: if this one has lost its seat, the answer is invalid
-  /// and Pro switches off here until the user enters the key again.
+  /// Sent as a re-check, not an activation: a device that was deactivated is
+  /// told so and stays out until the user enters the key again.
   Future<LicenseActivation> revalidate() async {
     final key = _licenseKey;
     if (key == null) return LicenseActivation.invalid;
 
     final result = await _check(key, action: 'revalidate');
-    if (result == LicenseActivation.invalid) {
+    if (result == LicenseActivation.invalid ||
+        result == LicenseActivation.deviceLimit ||
+        result == LicenseActivation.deactivated) {
       await prefs.setBool('WebLicenseValid', false);
+      await prefs.setString(
+          'WebLicenseIssue',
+          result == LicenseActivation.deviceLimit
+              ? 'device_limit'
+              : result == LicenseActivation.deactivated
+                  ? 'deactivated'
+                  : 'invalid');
       _loadStoredLicense();
       notifyListeners();
     }
     return result;
+  }
+
+  /// The devices [key] (default: the stored one) is active on.
+  Future<LicenseDeviceList> listDevices({String? key}) =>
+      _devicesCall({'action': 'list'}, key: key);
+
+  /// Frees the slot [deviceId] holds. Deactivating this device also forgets
+  /// the licence here, the same as entering it on another machine and
+  /// removing this one from there.
+  Future<LicenseDeviceList> deactivateDevice(String deviceId,
+      {String? key}) async {
+    final result = await _devicesCall(
+        {'action': 'deactivate', 'target': deviceId},
+        key: key);
+    if (result.ok && deviceId == (await _device()).hash && key == null) {
+      await prefs.setBool('WebLicenseValid', false);
+      await prefs.setString('WebLicenseIssue', 'deactivated');
+      _loadStoredLicense();
+      notifyListeners();
+    }
+    return result;
+  }
+
+  /// Gives [deviceId] a name of the user's choosing.
+  Future<LicenseDeviceList> renameDevice(String deviceId, String name,
+          {String? key}) =>
+      _devicesCall({'action': 'rename', 'target': deviceId, 'name': name},
+          key: key);
+
+  Future<LicenseDeviceList> _devicesCall(Map<String, Object?> body,
+      {String? key}) async {
+    final license = (key ?? _licenseKey)?.trim().toUpperCase();
+    if (license == null || license.isEmpty) {
+      return const LicenseDeviceList(error: 'unknown_key');
+    }
+    try {
+      final response = await _dio.post(
+        licenseDevicesUrl,
+        data: {
+          ...body,
+          'license': license,
+          'device': (await _device()).hash,
+        },
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+          receiveTimeout: const Duration(seconds: 15),
+          sendTimeout: const Duration(seconds: 15),
+        ),
+      );
+      final data = response.data;
+      if (data is! Map) return const LicenseDeviceList(error: 'network');
+      if (data['ok'] != true) {
+        return LicenseDeviceList(error: '${data['reason'] ?? 'invalid'}');
+      }
+      final devices = (data['devices'] is List ? data['devices'] as List : [])
+          .whereType<Map>()
+          .map(LicenseDevice.fromJson)
+          .toList();
+      final limit = data['device_limit'] is int ? data['device_limit'] as int : 0;
+      if (key == null && license == _licenseKey) {
+        await _rememberDeviceCounts(
+            {'device_limit': limit, 'devices_used': devices.length});
+        notifyListeners();
+      }
+      return LicenseDeviceList(devices: devices, limit: limit);
+    } catch (e) {
+      if (kDebugMode) debugPrint('Licence devices failed: $e');
+      return const LicenseDeviceList(error: 'network');
+    }
   }
 
   /// Forgets the stored licence — "sign out" for a machine being handed on.
@@ -518,40 +763,36 @@ class LicenseManager extends ChangeNotifier {
     for (final key in [
       'WebLicenseKey',
       'WebLicenseValid',
+      'WebLicenseIssue',
       'WebLicensePlan',
       'WebLicenseEmail',
       'WebLicenseSeats',
       'WebLicenseCheckedAt',
-      'WebLicenseDevice',
+      'WebLicenseDeviceLimit',
+      'WebLicenseDevicesUsed',
+      legacyDeviceIdPref,
     ]) {
       await prefs.remove(key);
     }
+    await _installIdStore.delete();
     _loadStoredLicense();
     notifyListeners();
   }
 
-  /// Names this install to the licence service so a seat can follow it.
-  ///
-  /// A random id, made here the first time it is needed and kept in prefs —
-  /// not a machine GUID, serial or MAC, so nothing that identifies the
-  /// hardware or its owner leaves the PC. Wiping prefs or reinstalling makes
-  /// a fresh one, and a fresh one simply activates, the same as a new PC.
-  Future<String> _deviceId() async {
-    final stored = prefs.getString('WebLicenseDevice');
-    if (stored != null && stored.isNotEmpty) return stored;
-    final id = _randomUuid();
-    await prefs.setString('WebLicenseDevice', id);
-    return id;
-  }
-
-  /// A version-4 UUID from the platform's secure random source.
-  static String _randomUuid() {
-    final bytes = List<int>.generate(16, (_) => Random.secure().nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  /// Names this install to the licence service: a salted hash of a random
+  /// id kept in secure storage (see lib/api/install_id.dart), and — while an
+  /// install from before 2.8 still has the raw id it used to send — that id
+  /// as [previous], so the service can carry its entry over.
+  Future<_DeviceId> _device() async {
+    final store = _installIdStore;
+    final legacy = prefs.getString(legacyDeviceIdPref);
+    final hasLegacy = legacy != null && legacy.isNotEmpty;
+    var id = await store.read();
+    if (id == null || id.isEmpty) {
+      id = hasLegacy ? legacy : randomInstallId();
+      await store.write(id);
+    }
+    return _DeviceId(deviceHash(id), hasLegacy ? legacy : null);
   }
 
   bool _detectStoreInstall() {
@@ -595,4 +836,11 @@ class LicenseManager extends ChangeNotifier {
         return 'plan-free';
     }
   }
+}
+
+class _DeviceId {
+  const _DeviceId(this.hash, this.previous);
+
+  final String hash;
+  final String? previous;
 }

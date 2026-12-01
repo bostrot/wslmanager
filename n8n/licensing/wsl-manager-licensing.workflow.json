@@ -883,7 +883,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Seat check for `GET /webhook/wsl-manager/validate`.\n//\n// This file is the body of the \"Seat check\" Code node in\n// wsl-manager-licensing.workflow.json, verbatim — seat_check_test.js fails if\n// the two drift. It also loads as a CommonJS module so the decision logic can\n// be tested with plain `node --test`.\n//\n// A licence has `seats` (1 for Pro). Each device that activates takes a seat;\n// when they are all taken the newest activation wins and the device it\n// displaced is told `seat_taken` the next time it re-validates. So a key\n// shared between two PCs keeps bouncing — whoever entered it last has Pro,\n// the other one is asked to enter it again — while a customer who moves to a\n// new PC just activates there and is never asked anything.\n//\n// The app tells activation and re-validation apart with `action=activate` /\n// `action=revalidate` and names the PC with `device=<stable id>`. A request\n// carrying neither is an app that predates seats: it stays valid exactly as\n// before, and only its address is noted in `devices` so sharing is at least\n// visible in the table. Requests that do name a device store just that id.\n\n// A seat holder that has not checked in for this long has left: its seat is\n// free again. The app re-validates every 14 days and keeps working offline\n// for 60, so anything alive is seen well inside this window.\nconst SEAT_WINDOW_DAYS = 90;\n\n// Devices unseen for this long are dropped from the row altogether.\nconst KEEP_DAYS = 180;\n\n// Caps so the `devices` column cannot grow without bound.\nconst MAX_LEGACY_ENTRIES = 20;\nconst MAX_ENTRIES = 50;\n\nconst DAY_MS = 24 * 60 * 60 * 1000;\n\nfunction parseDevices(raw) {\n  if (Array.isArray(raw)) return raw.filter((d) => d && typeof d.id === 'string');\n  if (typeof raw !== 'string' || !raw.trim()) return [];\n  try {\n    const parsed = JSON.parse(raw);\n    return Array.isArray(parsed)\n      ? parsed.filter((d) => d && typeof d.id === 'string')\n      : [];\n  } catch (e) {\n    return [];\n  }\n}\n\nfunction clientIp(headers) {\n  const h = headers || {};\n  const forwarded = String(h['x-forwarded-for'] || '').split(',')[0].trim();\n  return String(h['cf-connecting-ip'] || h['x-real-ip'] || forwarded || 'unknown');\n}\n\n// Whatever the app sends, stored as at most 64 safe characters.\nfunction normalizeDeviceId(value) {\n  if (typeof value !== 'string') return null;\n  const id = value.trim();\n  if (!id || id.length > 64 || !/^[A-Za-z0-9._:-]+$/.test(id)) return null;\n  return id;\n}\n\nfunction seatCount(row) {\n  const n = Math.floor(Number(row.seats));\n  return Number.isFinite(n) && n >= 1 ? n : 1;\n}\n\nfunction isActive(row) {\n  return row.active === true || row.active === 'true';\n}\n\n// Mirrors the old validator: a missing or unreadable date reads as expired,\n// never as \"never expires\".\nfunction isExpired(row, now) {\n  const exp = Date.parse(row.expires);\n  return Number.isNaN(exp) || now.getTime() >= exp;\n}\n\nfunction time(value) {\n  const t = Date.parse(value);\n  return Number.isNaN(t) ? 0 : t;\n}\n\n// The `seats` most recently activated devices that are still around.\nfunction seatHolders(entries, seats, now) {\n  const cutoff = now.getTime() - SEAT_WINDOW_DAYS * DAY_MS;\n  return entries\n    .filter((e) => e.kind === 'device' && time(e.last_seen) >= cutoff)\n    .sort((a, b) => time(b.activated_at) - time(a.activated_at)\n      || time(b.last_seen) - time(a.last_seen))\n    .slice(0, seats);\n}\n\nfunction prune(entries, holders, now) {\n  const keepAfter = now.getTime() - KEEP_DAYS * DAY_MS;\n  const holderIds = new Set(holders.map((h) => h.id));\n  const byRecency = (a, b) => time(b.last_seen) - time(a.last_seen);\n\n  const devices = entries\n    .filter((e) => e.kind === 'device')\n    .filter((e) => holderIds.has(e.id) || time(e.last_seen) >= keepAfter);\n  const legacy = entries\n    .filter((e) => e.kind !== 'device')\n    .filter((e) => time(e.last_seen) >= keepAfter)\n    .sort(byRecency)\n    .slice(0, MAX_LEGACY_ENTRIES);\n\n  const kept = devices.concat(legacy);\n  if (kept.length <= MAX_ENTRIES) return kept;\n  const spare = kept\n    .filter((e) => !holderIds.has(e.id))\n    .sort(byRecency)\n    .slice(0, Math.max(0, MAX_ENTRIES - holderIds.size));\n  return kept.filter((e) => holderIds.has(e.id) || spare.includes(e));\n}\n\nfunction validResponse(row, extra) {\n  return Object.assign({\n    valid: true,\n    plan: row.plan || 'pro',\n    expires_at: row.expires || null,\n    is_trial: row.is_trial === true || row.is_trial === 'true',\n    seats: seatCount(row),\n    email: typeof row.email === 'string' ? row.email : null,\n  }, extra);\n}\n\nfunction invalid(reason, message) {\n  return {\n    valid: false,\n    reason: reason,\n    response: { valid: false, reason: reason, message: message },\n    devices: null,\n  };\n}\n\n// Pure: same inputs, same answer. `devices` in the result is the new value\n// for the row's `devices` column, or null when nothing needs writing.\nfunction decide(input) {\n  const row = input.row || {};\n  const query = input.query || {};\n  const headers = input.headers || {};\n  const now = input.now || new Date();\n  const nowIso = now.toISOString();\n\n  if (!row.license_key) {\n    return invalid('unknown_key', 'No licence with this key.');\n  }\n  if (!isActive(row)) {\n    return invalid('inactive', 'This licence has been deactivated.');\n  }\n  if (isExpired(row, now)) {\n    return invalid('expired', 'This licence has expired.');\n  }\n\n  const seats = seatCount(row);\n  const entries = parseDevices(row.devices);\n  const ip = clientIp(headers);\n  const ua = String(headers['user-agent'] || '');\n  const deviceId = normalizeDeviceId(query.device);\n\n  if (!deviceId) {\n    // Pre-seat app: valid as always; note where the request came from.\n    const id = 'ip:' + ip;\n    let entry = entries.find((e) => e.id === id);\n    if (!entry) {\n      entry = { id: id, kind: 'legacy', first_seen: nowIso, hits: 0 };\n      entries.push(entry);\n    }\n    entry.kind = 'legacy';\n    entry.ip = ip;\n    entry.ua = ua;\n    entry.last_seen = nowIso;\n    entry.hits = (Number(entry.hits) || 0) + 1;\n    const holders = seatHolders(entries, seats, now);\n    return {\n      valid: true,\n      reason: 'legacy',\n      response: validResponse(row, { seats_used: holders.length, enforced: false }),\n      devices: prune(entries, holders, now),\n    };\n  }\n\n  let entry = entries.find((e) => e.kind === 'device' && e.id === deviceId);\n  const known = !!entry;\n  // A device this row has never seen is activating, whatever it says: the\n  // app on it has the key, and denying would strand a PC that lost its\n  // record but not its licence.\n  const action = known && query.action === 'revalidate' ? 'revalidate' : 'activate';\n\n  // Device entries carry the app's random per-install id and timestamps,\n  // nothing else: no address, no user agent. The id is all the seat logic\n  // needs, and the row should not become a log of where people were.\n  if (!entry) {\n    entry = { id: deviceId, kind: 'device', first_seen: nowIso };\n    entries.push(entry);\n  }\n  entry.last_seen = nowIso;\n  if (action === 'activate') {\n    entry.activated_at = nowIso;\n    delete entry.denied_at;\n  }\n\n  const holders = seatHolders(entries, seats, now);\n  const holds = holders.some((h) => h.id === deviceId);\n  if (!holds) {\n    entry.denied_at = nowIso;\n    const result = invalid(\n      'seat_taken',\n      'This licence is in use on another PC. Enter the key again here to move it.'\n    );\n    result.response.seats = seats;\n    result.response.seats_used = holders.length;\n    result.devices = prune(entries, holders, now);\n    return result;\n  }\n\n  return {\n    valid: true,\n    reason: action,\n    response: validResponse(row, {\n      seats_used: holders.length,\n      device: deviceId,\n      enforced: true,\n    }),\n    devices: prune(entries, holders, now),\n  };\n}\n\n// --- n8n Code node entry point -------------------------------------------\n// Present only inside n8n; under `node` this falls through to the export.\nif (typeof $input !== 'undefined') {\n  const hook = $('Validate License').first().json || {};\n  const row = $input.first().json || {};\n  const out = decide({ row: row, query: hook.query || {}, headers: hook.headers || {} });\n  return [{\n    json: {\n      response: out.response,\n      verdict: out.reason,\n      write: !!out.devices,\n      row_id: row.id === undefined ? null : row.id,\n      devices: out.devices ? JSON.stringify(out.devices) : null,\n    },\n  }];\n}\n\nmodule.exports = {\n  decide,\n  parseDevices,\n  clientIp,\n  normalizeDeviceId,\n  seatHolders,\n  SEAT_WINDOW_DAYS,\n  KEEP_DAYS,\n  MAX_LEGACY_ENTRIES,\n  MAX_ENTRIES,\n};\n"
+        "jsCode": "// Device check for `GET /webhook/wsl-manager/validate`.\n//\n// This file is the body of the \"Seat check\" Code node in\n// wsl-manager-licensing.workflow.json, verbatim — seat_check_test.js fails if\n// the two drift. It also loads as a CommonJS module so the decision logic can\n// be tested with plain `node --test`.\n//\n// A key may be active on DEVICES_PER_SEAT devices per seat (3 for Pro). A\n// device the row already knows always gets in; a new one gets in while there\n// is room, and is refused with `device_limit` once there is not — nothing is\n// displaced. Room is made by deactivating a device (in the app, or on the\n// web page the licence email links to; see devices.js), or by a device going\n// unseen for STALE_DAYS, which frees it on its own.\n//\n// Grandfathering falls out of the same rule: a key that already had more\n// devices than the limit when this shipped keeps every one of them, and only\n// a new device is refused.\n//\n// The app names the device with `device=<sha256 hex>` (a salted hash of a\n// random install id, nothing about the hardware or the person) and says\n// whether the user typed the key in (`action=activate`) or the app is\n// re-checking (`action=revalidate`). `platform` and `name` label the device\n// for the device list; `previous` is the id an older build sent, so the row\n// keeps one entry for the install instead of two. A request carrying no\n// device is an app that predates device ids: it stays valid exactly as\n// before, and only its address is noted.\n\n// Devices each seat may be active on.\nconst DEVICES_PER_SEAT = 3;\n\n// A device unseen for this long has gone: its slot is free again, and the\n// entry is dropped. The app re-checks weekly, so anything alive is seen well\n// inside this window.\nconst STALE_DAYS = 180;\n\n// Caps so the `devices` column cannot grow without bound.\nconst MAX_LEGACY_ENTRIES = 20;\nconst MAX_ENTRIES = 50;\n\n// Requests per hour. Generous: the app asks at start and then weekly, so\n// these only bite on something hammering the endpoint.\nconst RATE_PER_KEY = 60;\nconst RATE_PER_IP = 120;\nconst RATE_WINDOW_MS = 60 * 60 * 1000;\n\nconst DAY_MS = 24 * 60 * 60 * 1000;\n\nconst PLATFORMS = ['windows', 'macos', 'linux'];\n\nfunction parseDevices(raw) {\n  if (Array.isArray(raw)) return raw.filter((d) => d && typeof d.id === 'string');\n  if (typeof raw !== 'string' || !raw.trim()) return [];\n  try {\n    const parsed = JSON.parse(raw);\n    return Array.isArray(parsed)\n      ? parsed.filter((d) => d && typeof d.id === 'string')\n      : [];\n  } catch (e) {\n    return [];\n  }\n}\n\nfunction clientIp(headers) {\n  const h = headers || {};\n  const forwarded = String(h['x-forwarded-for'] || '').split(',')[0].trim();\n  return String(h['cf-connecting-ip'] || h['x-real-ip'] || forwarded || 'unknown');\n}\n\n// Whatever the app sends, stored as at most 64 safe characters.\nfunction normalizeDeviceId(value) {\n  if (typeof value !== 'string') return null;\n  const id = value.trim();\n  if (!id || id.length > 64 || !/^[A-Za-z0-9._:-]+$/.test(id)) return null;\n  return id;\n}\n\nfunction normalizePlatform(value) {\n  const p = String(value || '').trim().toLowerCase();\n  return PLATFORMS.includes(p) ? p : null;\n}\n\n// A label for the device list: printable, single line, at most 40 characters.\nfunction normalizeName(value) {\n  if (typeof value !== 'string') return null;\n  const name = value.replace(/[\\u0000-\\u001f\\u007f<>]/g, ' ').replace(/\\s+/g, ' ').trim();\n  return name ? name.slice(0, 40) : null;\n}\n\nfunction seatCount(row) {\n  const n = Math.floor(Number(row.seats));\n  return Number.isFinite(n) && n >= 1 ? n : 1;\n}\n\nfunction deviceLimit(row) {\n  return seatCount(row) * DEVICES_PER_SEAT;\n}\n\nfunction isActive(row) {\n  return row.active === true || row.active === 'true';\n}\n\n// Mirrors the old validator: a missing or unreadable date reads as expired,\n// never as \"never expires\".\nfunction isExpired(row, now) {\n  const exp = Date.parse(row.expires);\n  return Number.isNaN(exp) || now.getTime() >= exp;\n}\n\nfunction time(value) {\n  const t = Date.parse(value);\n  return Number.isNaN(t) ? 0 : t;\n}\n\nfunction isFresh(entry, now) {\n  return time(entry.last_seen) >= now.getTime() - STALE_DAYS * DAY_MS;\n}\n\n// The devices that count against the limit: seen recently, not deactivated.\nfunction activeDevices(entries, now) {\n  return entries.filter((e) => e.kind === 'device' && !e.deactivated_at && isFresh(e, now));\n}\n\nfunction prune(entries, now) {\n  const byRecency = (a, b) => time(b.last_seen) - time(a.last_seen);\n  const devices = entries\n    .filter((e) => e.kind === 'device' && isFresh(e, now))\n    .sort(byRecency);\n  const legacy = entries\n    .filter((e) => e.kind !== 'device' && isFresh(e, now))\n    .sort(byRecency)\n    .slice(0, MAX_LEGACY_ENTRIES);\n  // Over the cap, deactivated entries go first, then the least recently seen.\n  const kept = devices.filter((e) => !e.deactivated_at)\n    .concat(devices.filter((e) => e.deactivated_at))\n    .slice(0, MAX_ENTRIES - legacy.length);\n  return kept.concat(legacy);\n}\n\n// Fixed-window counters in the workflow's static data. Returns false when\n// `bucket` has had `limit` hits in the current window. Old windows are\n// dropped as they are passed, so the object stays small.\nfunction rateLimited(state, bucket, limit, now) {\n  if (!state || typeof state !== 'object') return false;\n  const window = Math.floor(now.getTime() / RATE_WINDOW_MS);\n  if (state.window !== window) {\n    state.window = window;\n    state.hits = {};\n  }\n  if (!state.hits || typeof state.hits !== 'object') state.hits = {};\n  const hits = (state.hits[bucket] || 0) + 1;\n  state.hits[bucket] = hits;\n  return hits > limit;\n}\n\nfunction validResponse(row, extra) {\n  return Object.assign({\n    valid: true,\n    plan: row.plan || 'pro',\n    expires_at: row.expires || null,\n    is_trial: row.is_trial === true || row.is_trial === 'true',\n    seats: seatCount(row),\n    email: typeof row.email === 'string' ? row.email : null,\n  }, extra);\n}\n\nfunction invalid(reason, message, extra) {\n  return {\n    valid: false,\n    reason: reason,\n    response: Object.assign({ valid: false, reason: reason, message: message }, extra),\n    devices: null,\n  };\n}\n\n// Pure but for `input.limits`, the rate-limit counters, which it updates.\n// `devices` in the result is the new value for the row's `devices` column,\n// or null when nothing needs writing.\nfunction decide(input) {\n  const row = input.row || {};\n  const query = input.query || {};\n  const headers = input.headers || {};\n  const now = input.now || new Date();\n  const nowIso = now.toISOString();\n  const ip = clientIp(headers);\n\n  // Counted before the key is looked at, so guessing keys is limited too.\n  if (rateLimited(input.limits, 'ip:' + ip, RATE_PER_IP, now)) {\n    return invalid('rate_limited', 'Too many requests. Try again in an hour.');\n  }\n  if (!row.license_key) {\n    return invalid('unknown_key', 'No licence with this key.');\n  }\n  if (rateLimited(input.limits, 'key:' + row.license_key, RATE_PER_KEY, now)) {\n    return invalid('rate_limited', 'Too many requests. Try again in an hour.');\n  }\n  if (!isActive(row)) {\n    return invalid('inactive', 'This licence has been deactivated.');\n  }\n  if (isExpired(row, now)) {\n    return invalid('expired', 'This licence has expired.');\n  }\n\n  const limit = deviceLimit(row);\n  const entries = parseDevices(row.devices);\n  const ua = String(headers['user-agent'] || '');\n  const deviceId = normalizeDeviceId(query.device);\n\n  if (!deviceId) {\n    // Pre-device-id app: valid as always; note where the request came from.\n    const id = 'ip:' + ip;\n    let entry = entries.find((e) => e.id === id);\n    if (!entry) {\n      entry = { id: id, kind: 'legacy', first_seen: nowIso, hits: 0 };\n      entries.push(entry);\n    }\n    entry.kind = 'legacy';\n    entry.ip = ip;\n    entry.ua = ua;\n    entry.last_seen = nowIso;\n    entry.hits = (Number(entry.hits) || 0) + 1;\n    return {\n      valid: true,\n      reason: 'legacy',\n      response: validResponse(row, {\n        devices_used: activeDevices(entries, now).length,\n        device_limit: limit,\n        enforced: false,\n      }),\n      devices: prune(entries, now),\n    };\n  }\n\n  // An install that used to send its raw id now sends a hash of it. Carry\n  // the old entry over rather than counting the install twice.\n  const previous = normalizeDeviceId(query.previous);\n  if (previous && previous !== deviceId\n      && !entries.some((e) => e.kind === 'device' && e.id === deviceId)) {\n    const old = entries.find((e) => e.kind === 'device' && e.id === previous);\n    if (old) old.id = deviceId;\n  }\n\n  let entry = entries.find((e) => e.kind === 'device' && e.id === deviceId);\n  const action = query.action === 'revalidate' ? 'revalidate' : 'activate';\n\n  if (entry && entry.deactivated_at && action === 'revalidate') {\n    // Removed from the device list. Not re-admitted behind the user's back:\n    // they have to enter the key again, which is an activation.\n    return invalid('deactivated',\n      'This device was removed from the licence. Enter the key again to use it here.',\n      { devices_used: activeDevices(entries, now).length, device_limit: limit });\n  }\n\n  // A stale entry left the active set on its own; coming back, it is a new\n  // device as far as the limit goes.\n  const counted = entry && !entry.deactivated_at && isFresh(entry, now);\n  if (!counted) {\n    const used = activeDevices(entries, now).length;\n    if (used >= limit) {\n      return invalid('device_limit',\n        `This licence is already active on ${used} devices, the most it allows. `\n          + 'Deactivate one in the app or at wslmanager.com/devices to use it here.',\n        { devices_used: used, device_limit: limit });\n    }\n  }\n\n  // Device entries carry the hashed id, a coarse platform, a label and\n  // timestamps: no address, no user agent. The row should not become a log\n  // of where people were.\n  if (!entry) {\n    entry = { id: deviceId, kind: 'device', first_seen: nowIso };\n    entries.push(entry);\n  }\n  if (!counted) {\n    entry.activated_at = nowIso;\n    delete entry.deactivated_at;\n  }\n  entry.last_seen = nowIso;\n  const platform = normalizePlatform(query.platform);\n  if (platform) entry.platform = platform;\n  // The app's label only fills a blank: a name the user edited stays.\n  const name = normalizeName(query.name);\n  if (name && !entry.name) entry.name = name;\n\n  return {\n    valid: true,\n    reason: counted ? 'known' : 'activated',\n    response: validResponse(row, {\n      devices_used: activeDevices(entries, now).length,\n      device_limit: limit,\n      device: deviceId,\n      enforced: true,\n    }),\n    devices: prune(entries, now),\n  };\n}\n\n// --- n8n Code node entry point -------------------------------------------\n// Present only inside n8n; under `node` this falls through to the export.\nif (typeof $input !== 'undefined') {\n  const hook = $('Validate License').first().json || {};\n  const row = $input.first().json || {};\n  const store = $getWorkflowStaticData('global');\n  if (!store.validateLimits) store.validateLimits = {};\n  const out = decide({\n    row: row,\n    query: hook.query || {},\n    headers: hook.headers || {},\n    limits: store.validateLimits,\n  });\n  return [{\n    json: {\n      response: out.response,\n      verdict: out.reason,\n      write: !!out.devices,\n      row_id: row.id === undefined ? null : row.id,\n      devices: out.devices ? JSON.stringify(out.devices) : null,\n    },\n  }];\n}\n\nmodule.exports = {\n  decide,\n  parseDevices,\n  activeDevices,\n  clientIp,\n  normalizeDeviceId,\n  normalizeName,\n  rateLimited,\n  deviceLimit,\n  DEVICES_PER_SEAT,\n  STALE_DAYS,\n  MAX_LEGACY_ENTRIES,\n  MAX_ENTRIES,\n  RATE_PER_KEY,\n  RATE_PER_IP,\n};\n"
       },
       "id": "5b1f94b0-a818-4968-bd5b-690d0ce887e6",
       "name": "Seat check",
@@ -993,6 +993,411 @@
         272,
         76
       ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wsl-manager/devices",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -832,
+        520
+      ],
+      "id": "ccf523e9-fc11-57fe-aacb-76cfd0426daf",
+      "name": "Devices",
+      "webhookId": "fa690cfc-ca9f-55f2-9000-928597e148aa"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Device list for `POST /webhook/wsl-manager/devices`.\n//\n// This file is the body of the \"Devices decide\" Code node in\n// wsl-manager-licensing.workflow.json, verbatim — devices_test.js fails if\n// the two drift.\n//\n// Two callers, two ways in:\n//\n//  * The app, with the licence key itself (`{license, device, action}`). The\n//    key is the credential: whoever has it could activate anyway.\n//  * The web page the licence email links to, with a signed token\n//    (`{token, action}`) — see signToken(). The token names the row by id\n//    and is an HMAC keyed with the licence key, so it reveals nothing about\n//    the key, cannot be forged without it, and stops working if the key is\n//    ever replaced. A token from the licence email does not expire (it is\n//    no more powerful than the key printed next to it); one sent from the\n//    \"email me a link\" form does, after LINK_TTL_MS.\n//\n// Actions: `list`, `deactivate` (`target` = device id) and `rename`\n// (`target`, `name`). The body arrives as JSON, or as a JSON string when the\n// web page posts it as text/plain to stay a CORS \"simple request\".\n\nconst STALE_DAYS = 180;\nconst DAY_MS = 24 * 60 * 60 * 1000;\nconst DEVICES_PER_SEAT = 3;\nconst LINK_TTL_MS = 60 * 60 * 1000;\n\nconst RATE_PER_KEY = 60;\nconst RATE_PER_IP = 120;\nconst RATE_WINDOW_MS = 60 * 60 * 1000;\n\n// --- SHA-256 / HMAC, because a Code node cannot require('crypto') here ------\nconst K256 = [\n  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,\n  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,\n  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,\n  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,\n  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,\n];\n\nfunction utf8(str) {\n  const out = [];\n  for (const ch of String(str)) {\n    const c = ch.codePointAt(0);\n    if (c < 0x80) out.push(c);\n    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));\n    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n  }\n  return out;\n}\n\nfunction sha256(bytes) {\n  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];\n  const msg = bytes.slice();\n  const bitLen = bytes.length * 8;\n  msg.push(0x80);\n  while (msg.length % 64 !== 56) msg.push(0);\n  for (let i = 7; i >= 0; i--) msg.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 0xff);\n  const w = new Array(64);\n  for (let off = 0; off < msg.length; off += 64) {\n    for (let i = 0; i < 16; i++) {\n      w[i] = (msg[off + i * 4] << 24) | (msg[off + i * 4 + 1] << 16)\n        | (msg[off + i * 4 + 2] << 8) | msg[off + i * 4 + 3];\n    }\n    for (let i = 16; i < 64; i++) {\n      const a = w[i - 15], b = w[i - 2];\n      const s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3);\n      const s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);\n      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;\n    }\n    let [a, b, c, d, e, f, g, hh] = h;\n    for (let i = 0; i < 64; i++) {\n      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));\n      const ch = (e & f) ^ (~e & g);\n      const t1 = (hh + S1 + ch + K256[i] + w[i]) | 0;\n      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));\n      const maj = (a & b) ^ (a & c) ^ (b & c);\n      const t2 = (S0 + maj) | 0;\n      hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;\n    h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;\n  }\n  const out = [];\n  for (const x of h) out.push((x >>> 24) & 0xff, (x >>> 16) & 0xff, (x >>> 8) & 0xff, x & 0xff);\n  return out;\n}\n\nfunction hmacSha256Hex(key, message) {\n  let k = utf8(key);\n  if (k.length > 64) k = sha256(k);\n  while (k.length < 64) k.push(0);\n  const inner = sha256(k.map((b) => b ^ 0x36).concat(utf8(message)));\n  const outer = sha256(k.map((b) => b ^ 0x5c).concat(inner));\n  return outer.map((b) => b.toString(16).padStart(2, '0')).join('');\n}\n\n// --- Tokens -----------------------------------------------------------------\n\n// `<row id>.<expiry in unix seconds, 0 = none>.<signature>`.\nfunction signToken(rowId, licenseKey, expiresAtSec) {\n  const exp = Math.max(0, Math.floor(Number(expiresAtSec) || 0));\n  const body = `${rowId}.${exp}`;\n  const sig = hmacSha256Hex(String(licenseKey).toLowerCase(), `wslm-devices:${body}`).slice(0, 32);\n  return `${body}.${sig}`;\n}\n\nfunction parseToken(token) {\n  const m = /^(\\d{1,12})\\.(\\d{1,12})\\.([0-9a-f]{32})$/.exec(String(token || '').trim());\n  return m ? { rowId: m[1], exp: Number(m[2]), sig: m[3] } : null;\n}\n\nfunction constantTimeEqual(a, b) {\n  if (a.length !== b.length) return false;\n  let diff = 0;\n  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);\n  return diff === 0;\n}\n\nfunction verifyToken(token, row, now) {\n  const t = parseToken(token);\n  if (!t || !row || !row.license_key || String(row.id) !== t.rowId) return false;\n  if (t.exp !== 0 && now.getTime() > t.exp * 1000) return false;\n  const expected = signToken(t.rowId, row.license_key, t.exp).split('.')[2];\n  return constantTimeEqual(expected, t.sig);\n}\n\n// --- Request ----------------------------------------------------------------\n\nfunction parseBody(raw) {\n  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {\n    // A text/plain post can arrive as `{ \"<json>\": \"\" }` or as a raw string\n    // depending on how the webhook parsed it.\n    const keys = Object.keys(raw);\n    if (keys.length === 1 && raw[keys[0]] === '' && keys[0].startsWith('{')) {\n      return parseBody(keys[0]);\n    }\n    return raw;\n  }\n  if (typeof raw === 'string' && raw.trim()) {\n    try {\n      const parsed = JSON.parse(raw);\n      return parsed && typeof parsed === 'object' ? parsed : {};\n    } catch (e) {\n      return {};\n    }\n  }\n  return {};\n}\n\n// Which row the request names, for the two lookups in front of this node.\nfunction lookupOf(body) {\n  const license = String(body.license || '').trim().toLowerCase();\n  if (license) return { by: 'key', value: license };\n  const t = parseToken(body.token);\n  if (t) return { by: 'id', value: t.rowId };\n  return { by: 'none', value: '' };\n}\n\nfunction clientIp(headers) {\n  const h = headers || {};\n  const forwarded = String(h['x-forwarded-for'] || '').split(',')[0].trim();\n  return String(h['cf-connecting-ip'] || h['x-real-ip'] || forwarded || 'unknown');\n}\n\nfunction rateLimited(state, bucket, limit, now) {\n  if (!state || typeof state !== 'object') return false;\n  const window = Math.floor(now.getTime() / RATE_WINDOW_MS);\n  if (state.window !== window) {\n    state.window = window;\n    state.hits = {};\n  }\n  if (!state.hits || typeof state.hits !== 'object') state.hits = {};\n  const hits = (state.hits[bucket] || 0) + 1;\n  state.hits[bucket] = hits;\n  return hits > limit;\n}\n\nfunction parseDevices(raw) {\n  if (Array.isArray(raw)) return raw.filter((d) => d && typeof d.id === 'string');\n  if (typeof raw !== 'string' || !raw.trim()) return [];\n  try {\n    const parsed = JSON.parse(raw);\n    return Array.isArray(parsed) ? parsed.filter((d) => d && typeof d.id === 'string') : [];\n  } catch (e) {\n    return [];\n  }\n}\n\nfunction time(value) {\n  const t = Date.parse(value);\n  return Number.isNaN(t) ? 0 : t;\n}\n\nfunction seatCount(row) {\n  const n = Math.floor(Number(row.seats));\n  return Number.isFinite(n) && n >= 1 ? n : 1;\n}\n\nfunction normalizeName(value) {\n  if (typeof value !== 'string') return null;\n  const name = value.replace(/[\\u0000-\\u001f\\u007f<>]/g, ' ').replace(/\\s+/g, ' ').trim();\n  return name ? name.slice(0, 40) : null;\n}\n\nfunction activeDevices(entries, now) {\n  const cutoff = now.getTime() - STALE_DAYS * DAY_MS;\n  return entries.filter((e) => e.kind === 'device' && !e.deactivated_at && time(e.last_seen) >= cutoff);\n}\n\nfunction fail(status, reason, message) {\n  return { status: status, response: { ok: false, reason: reason, message: message }, devices: null };\n}\n\n// `input.row` is the row the lookup found (or `{}`), `input.body` the parsed\n// request. Updates `input.limits`; otherwise pure.\nfunction decide(input) {\n  const row = input.row || {};\n  const body = input.body || {};\n  const now = input.now || new Date();\n  const ip = clientIp(input.headers);\n\n  if (rateLimited(input.limits, 'ip:' + ip, RATE_PER_IP, now)) {\n    return fail(429, 'rate_limited', 'Too many requests. Try again in an hour.');\n  }\n\n  const by = lookupOf(body).by;\n  const authorised = !!row.license_key && (\n    by === 'key'\n      ? String(body.license).trim().toLowerCase() === String(row.license_key).toLowerCase()\n      : by === 'id' && verifyToken(body.token, row, now));\n  if (!authorised) {\n    return by === 'id'\n      ? fail(401, 'link_expired', 'This link is no longer valid. Request a new one.')\n      : fail(401, 'unknown_key', 'No licence with this key.');\n  }\n  if (rateLimited(input.limits, 'key:' + row.license_key, RATE_PER_KEY, now)) {\n    return fail(429, 'rate_limited', 'Too many requests. Try again in an hour.');\n  }\n\n  const entries = parseDevices(row.devices);\n  const action = String(body.action || 'list');\n  let changed = false;\n\n  if (action === 'deactivate' || action === 'rename') {\n    const target = entries.find((e) => e.kind === 'device' && e.id === body.target && !e.deactivated_at);\n    if (!target) return fail(404, 'unknown_device', 'No such device on this licence.');\n    if (action === 'deactivate') {\n      target.deactivated_at = now.toISOString();\n    } else {\n      const name = normalizeName(body.name);\n      if (!name) return fail(400, 'bad_name', 'Give the device a name.');\n      target.name = name;\n    }\n    changed = true;\n  } else if (action !== 'list') {\n    return fail(400, 'bad_action', 'Unknown action.');\n  }\n\n  const current = typeof body.device === 'string' ? body.device : null;\n  const list = activeDevices(entries, now)\n    .sort((a, b) => time(b.last_seen) - time(a.last_seen))\n    .map((e) => ({\n      id: e.id,\n      name: e.name || null,\n      platform: e.platform || null,\n      first_seen: e.first_seen || null,\n      last_seen: e.last_seen || null,\n      current: current !== null && e.id === current,\n    }));\n\n  return {\n    status: 200,\n    response: {\n      ok: true,\n      plan: row.plan || 'pro',\n      device_limit: seatCount(row) * DEVICES_PER_SEAT,\n      devices_used: list.length,\n      devices: list,\n    },\n    devices: changed ? entries : null,\n  };\n}\n\n// --- n8n Code node entry point -------------------------------------------\n// The same file backs two nodes. Straight after the webhook (\"Devices\n// lookup\") it only says which row to fetch; after the fetch (\"Devices\n// decide\") it answers. A webhook item carries `headers`, a row never does.\nif (typeof $input !== 'undefined' && ($input.first().json || {}).headers) {\n  const lookup = lookupOf(parseBody($input.first().json.body));\n  return [{ json: { by: lookup.by, value: lookup.value } }];\n}\nif (typeof $input !== 'undefined') {\n  const hook = $('Devices').first().json || {};\n  const row = $input.first().json || {};\n  const store = $getWorkflowStaticData('global');\n  if (!store.devicesLimits) store.devicesLimits = {};\n  const out = decide({\n    row: row,\n    body: parseBody(hook.body),\n    headers: hook.headers || {},\n    limits: store.devicesLimits,\n  });\n  return [{\n    json: {\n      status: out.status,\n      response: out.response,\n      write: !!out.devices,\n      row_id: row.id === undefined ? null : row.id,\n      devices: out.devices ? JSON.stringify(out.devices) : null,\n    },\n  }];\n}\n\nmodule.exports = {\n  decide,\n  sha256,\n  utf8,\n  hmacSha256Hex,\n  signToken,\n  parseToken,\n  verifyToken,\n  parseBody,\n  lookupOf,\n  LINK_TTL_MS,\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -608,
+        520
+      ],
+      "id": "2506f870-869a-5ae9-b47d-4b7bf6e9b2a7",
+      "name": "Devices lookup"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6427ba59-495d-59a1-ae34-49a293574ab5",
+              "leftValue": "={{ $json.by }}",
+              "rightValue": "key",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -400,
+        520
+      ],
+      "id": "1fa987b8-11aa-5efc-997a-30998a98675c",
+      "name": "By key?"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "IYaVIPxcXhAv6Ob8",
+          "mode": "list",
+          "cachedResultName": "wsl-manager-licenses"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "license_key",
+              "keyValue": "={{ $json.value }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -176,
+        424
+      ],
+      "id": "2e9eb414-49e7-513e-a202-5cde2e6e0255",
+      "name": "Find by key",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "IYaVIPxcXhAv6Ob8",
+          "mode": "list",
+          "cachedResultName": "wsl-manager-licenses"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ Number($json.value) || 0 }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -176,
+        616
+      ],
+      "id": "630cf5f4-6f86-5fb0-a2fe-23ec739d73fd",
+      "name": "Find by id",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Device list for `POST /webhook/wsl-manager/devices`.\n//\n// This file is the body of the \"Devices decide\" Code node in\n// wsl-manager-licensing.workflow.json, verbatim — devices_test.js fails if\n// the two drift.\n//\n// Two callers, two ways in:\n//\n//  * The app, with the licence key itself (`{license, device, action}`). The\n//    key is the credential: whoever has it could activate anyway.\n//  * The web page the licence email links to, with a signed token\n//    (`{token, action}`) — see signToken(). The token names the row by id\n//    and is an HMAC keyed with the licence key, so it reveals nothing about\n//    the key, cannot be forged without it, and stops working if the key is\n//    ever replaced. A token from the licence email does not expire (it is\n//    no more powerful than the key printed next to it); one sent from the\n//    \"email me a link\" form does, after LINK_TTL_MS.\n//\n// Actions: `list`, `deactivate` (`target` = device id) and `rename`\n// (`target`, `name`). The body arrives as JSON, or as a JSON string when the\n// web page posts it as text/plain to stay a CORS \"simple request\".\n\nconst STALE_DAYS = 180;\nconst DAY_MS = 24 * 60 * 60 * 1000;\nconst DEVICES_PER_SEAT = 3;\nconst LINK_TTL_MS = 60 * 60 * 1000;\n\nconst RATE_PER_KEY = 60;\nconst RATE_PER_IP = 120;\nconst RATE_WINDOW_MS = 60 * 60 * 1000;\n\n// --- SHA-256 / HMAC, because a Code node cannot require('crypto') here ------\nconst K256 = [\n  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,\n  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,\n  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,\n  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,\n  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,\n];\n\nfunction utf8(str) {\n  const out = [];\n  for (const ch of String(str)) {\n    const c = ch.codePointAt(0);\n    if (c < 0x80) out.push(c);\n    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));\n    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n  }\n  return out;\n}\n\nfunction sha256(bytes) {\n  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];\n  const msg = bytes.slice();\n  const bitLen = bytes.length * 8;\n  msg.push(0x80);\n  while (msg.length % 64 !== 56) msg.push(0);\n  for (let i = 7; i >= 0; i--) msg.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 0xff);\n  const w = new Array(64);\n  for (let off = 0; off < msg.length; off += 64) {\n    for (let i = 0; i < 16; i++) {\n      w[i] = (msg[off + i * 4] << 24) | (msg[off + i * 4 + 1] << 16)\n        | (msg[off + i * 4 + 2] << 8) | msg[off + i * 4 + 3];\n    }\n    for (let i = 16; i < 64; i++) {\n      const a = w[i - 15], b = w[i - 2];\n      const s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3);\n      const s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);\n      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;\n    }\n    let [a, b, c, d, e, f, g, hh] = h;\n    for (let i = 0; i < 64; i++) {\n      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));\n      const ch = (e & f) ^ (~e & g);\n      const t1 = (hh + S1 + ch + K256[i] + w[i]) | 0;\n      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));\n      const maj = (a & b) ^ (a & c) ^ (b & c);\n      const t2 = (S0 + maj) | 0;\n      hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;\n    h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;\n  }\n  const out = [];\n  for (const x of h) out.push((x >>> 24) & 0xff, (x >>> 16) & 0xff, (x >>> 8) & 0xff, x & 0xff);\n  return out;\n}\n\nfunction hmacSha256Hex(key, message) {\n  let k = utf8(key);\n  if (k.length > 64) k = sha256(k);\n  while (k.length < 64) k.push(0);\n  const inner = sha256(k.map((b) => b ^ 0x36).concat(utf8(message)));\n  const outer = sha256(k.map((b) => b ^ 0x5c).concat(inner));\n  return outer.map((b) => b.toString(16).padStart(2, '0')).join('');\n}\n\n// --- Tokens -----------------------------------------------------------------\n\n// `<row id>.<expiry in unix seconds, 0 = none>.<signature>`.\nfunction signToken(rowId, licenseKey, expiresAtSec) {\n  const exp = Math.max(0, Math.floor(Number(expiresAtSec) || 0));\n  const body = `${rowId}.${exp}`;\n  const sig = hmacSha256Hex(String(licenseKey).toLowerCase(), `wslm-devices:${body}`).slice(0, 32);\n  return `${body}.${sig}`;\n}\n\nfunction parseToken(token) {\n  const m = /^(\\d{1,12})\\.(\\d{1,12})\\.([0-9a-f]{32})$/.exec(String(token || '').trim());\n  return m ? { rowId: m[1], exp: Number(m[2]), sig: m[3] } : null;\n}\n\nfunction constantTimeEqual(a, b) {\n  if (a.length !== b.length) return false;\n  let diff = 0;\n  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);\n  return diff === 0;\n}\n\nfunction verifyToken(token, row, now) {\n  const t = parseToken(token);\n  if (!t || !row || !row.license_key || String(row.id) !== t.rowId) return false;\n  if (t.exp !== 0 && now.getTime() > t.exp * 1000) return false;\n  const expected = signToken(t.rowId, row.license_key, t.exp).split('.')[2];\n  return constantTimeEqual(expected, t.sig);\n}\n\n// --- Request ----------------------------------------------------------------\n\nfunction parseBody(raw) {\n  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {\n    // A text/plain post can arrive as `{ \"<json>\": \"\" }` or as a raw string\n    // depending on how the webhook parsed it.\n    const keys = Object.keys(raw);\n    if (keys.length === 1 && raw[keys[0]] === '' && keys[0].startsWith('{')) {\n      return parseBody(keys[0]);\n    }\n    return raw;\n  }\n  if (typeof raw === 'string' && raw.trim()) {\n    try {\n      const parsed = JSON.parse(raw);\n      return parsed && typeof parsed === 'object' ? parsed : {};\n    } catch (e) {\n      return {};\n    }\n  }\n  return {};\n}\n\n// Which row the request names, for the two lookups in front of this node.\nfunction lookupOf(body) {\n  const license = String(body.license || '').trim().toLowerCase();\n  if (license) return { by: 'key', value: license };\n  const t = parseToken(body.token);\n  if (t) return { by: 'id', value: t.rowId };\n  return { by: 'none', value: '' };\n}\n\nfunction clientIp(headers) {\n  const h = headers || {};\n  const forwarded = String(h['x-forwarded-for'] || '').split(',')[0].trim();\n  return String(h['cf-connecting-ip'] || h['x-real-ip'] || forwarded || 'unknown');\n}\n\nfunction rateLimited(state, bucket, limit, now) {\n  if (!state || typeof state !== 'object') return false;\n  const window = Math.floor(now.getTime() / RATE_WINDOW_MS);\n  if (state.window !== window) {\n    state.window = window;\n    state.hits = {};\n  }\n  if (!state.hits || typeof state.hits !== 'object') state.hits = {};\n  const hits = (state.hits[bucket] || 0) + 1;\n  state.hits[bucket] = hits;\n  return hits > limit;\n}\n\nfunction parseDevices(raw) {\n  if (Array.isArray(raw)) return raw.filter((d) => d && typeof d.id === 'string');\n  if (typeof raw !== 'string' || !raw.trim()) return [];\n  try {\n    const parsed = JSON.parse(raw);\n    return Array.isArray(parsed) ? parsed.filter((d) => d && typeof d.id === 'string') : [];\n  } catch (e) {\n    return [];\n  }\n}\n\nfunction time(value) {\n  const t = Date.parse(value);\n  return Number.isNaN(t) ? 0 : t;\n}\n\nfunction seatCount(row) {\n  const n = Math.floor(Number(row.seats));\n  return Number.isFinite(n) && n >= 1 ? n : 1;\n}\n\nfunction normalizeName(value) {\n  if (typeof value !== 'string') return null;\n  const name = value.replace(/[\\u0000-\\u001f\\u007f<>]/g, ' ').replace(/\\s+/g, ' ').trim();\n  return name ? name.slice(0, 40) : null;\n}\n\nfunction activeDevices(entries, now) {\n  const cutoff = now.getTime() - STALE_DAYS * DAY_MS;\n  return entries.filter((e) => e.kind === 'device' && !e.deactivated_at && time(e.last_seen) >= cutoff);\n}\n\nfunction fail(status, reason, message) {\n  return { status: status, response: { ok: false, reason: reason, message: message }, devices: null };\n}\n\n// `input.row` is the row the lookup found (or `{}`), `input.body` the parsed\n// request. Updates `input.limits`; otherwise pure.\nfunction decide(input) {\n  const row = input.row || {};\n  const body = input.body || {};\n  const now = input.now || new Date();\n  const ip = clientIp(input.headers);\n\n  if (rateLimited(input.limits, 'ip:' + ip, RATE_PER_IP, now)) {\n    return fail(429, 'rate_limited', 'Too many requests. Try again in an hour.');\n  }\n\n  const by = lookupOf(body).by;\n  const authorised = !!row.license_key && (\n    by === 'key'\n      ? String(body.license).trim().toLowerCase() === String(row.license_key).toLowerCase()\n      : by === 'id' && verifyToken(body.token, row, now));\n  if (!authorised) {\n    return by === 'id'\n      ? fail(401, 'link_expired', 'This link is no longer valid. Request a new one.')\n      : fail(401, 'unknown_key', 'No licence with this key.');\n  }\n  if (rateLimited(input.limits, 'key:' + row.license_key, RATE_PER_KEY, now)) {\n    return fail(429, 'rate_limited', 'Too many requests. Try again in an hour.');\n  }\n\n  const entries = parseDevices(row.devices);\n  const action = String(body.action || 'list');\n  let changed = false;\n\n  if (action === 'deactivate' || action === 'rename') {\n    const target = entries.find((e) => e.kind === 'device' && e.id === body.target && !e.deactivated_at);\n    if (!target) return fail(404, 'unknown_device', 'No such device on this licence.');\n    if (action === 'deactivate') {\n      target.deactivated_at = now.toISOString();\n    } else {\n      const name = normalizeName(body.name);\n      if (!name) return fail(400, 'bad_name', 'Give the device a name.');\n      target.name = name;\n    }\n    changed = true;\n  } else if (action !== 'list') {\n    return fail(400, 'bad_action', 'Unknown action.');\n  }\n\n  const current = typeof body.device === 'string' ? body.device : null;\n  const list = activeDevices(entries, now)\n    .sort((a, b) => time(b.last_seen) - time(a.last_seen))\n    .map((e) => ({\n      id: e.id,\n      name: e.name || null,\n      platform: e.platform || null,\n      first_seen: e.first_seen || null,\n      last_seen: e.last_seen || null,\n      current: current !== null && e.id === current,\n    }));\n\n  return {\n    status: 200,\n    response: {\n      ok: true,\n      plan: row.plan || 'pro',\n      device_limit: seatCount(row) * DEVICES_PER_SEAT,\n      devices_used: list.length,\n      devices: list,\n    },\n    devices: changed ? entries : null,\n  };\n}\n\n// --- n8n Code node entry point -------------------------------------------\n// The same file backs two nodes. Straight after the webhook (\"Devices\n// lookup\") it only says which row to fetch; after the fetch (\"Devices\n// decide\") it answers. A webhook item carries `headers`, a row never does.\nif (typeof $input !== 'undefined' && ($input.first().json || {}).headers) {\n  const lookup = lookupOf(parseBody($input.first().json.body));\n  return [{ json: { by: lookup.by, value: lookup.value } }];\n}\nif (typeof $input !== 'undefined') {\n  const hook = $('Devices').first().json || {};\n  const row = $input.first().json || {};\n  const store = $getWorkflowStaticData('global');\n  if (!store.devicesLimits) store.devicesLimits = {};\n  const out = decide({\n    row: row,\n    body: parseBody(hook.body),\n    headers: hook.headers || {},\n    limits: store.devicesLimits,\n  });\n  return [{\n    json: {\n      status: out.status,\n      response: out.response,\n      write: !!out.devices,\n      row_id: row.id === undefined ? null : row.id,\n      devices: out.devices ? JSON.stringify(out.devices) : null,\n    },\n  }];\n}\n\nmodule.exports = {\n  decide,\n  sha256,\n  utf8,\n  hmacSha256Hex,\n  signToken,\n  parseToken,\n  verifyToken,\n  parseBody,\n  lookupOf,\n  LINK_TTL_MS,\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        520
+      ],
+      "id": "fb13630b-ca3f-5102-a520-fd82fa0af10c",
+      "name": "Devices decide"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response.toJsonString() }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          },
+          "responseCode": "={{ $json.status }}"
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        288,
+        520
+      ],
+      "id": "ac059ebc-50bb-5b93-b11b-ff121bb1f49a",
+      "name": "Respond devices"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8cb61209-bb37-5124-aa05-ca8b7a0103d2",
+              "leftValue": "={{ $json.write }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        512,
+        520
+      ],
+      "id": "a78ffcd6-f40b-58c4-9cb9-54eec4bf6676",
+      "name": "Device list changed"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "IYaVIPxcXhAv6Ob8",
+          "mode": "list",
+          "cachedResultName": "wsl-manager-licenses",
+          "cachedResultUrl": "/projects/HzIG0ZEHlkht6dXK/datatables/IYaVIPxcXhAv6Ob8"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.row_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "devices": "={{ $json.devices }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "devices",
+              "displayName": "devices",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        736,
+        520
+      ],
+      "id": "38112a84-6842-5c6a-8550-8a4a6d7a147f",
+      "name": "Store device list"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wsl-manager/devices/link",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -832,
+        820
+      ],
+      "id": "5213fbe9-229b-5aa9-b879-594120a7455f",
+      "name": "Devices link",
+      "webhookId": "5358f14b-5eed-5f5d-9a03-4fa3af3ce654"
+    },
+    {
+      "parameters": {
+        "jsCode": "// \"Email me a link\" for `POST /webhook/wsl-manager/devices/link`.\n//\n// This file backs two Code nodes in wsl-manager-licensing.workflow.json,\n// verbatim — devices_test.js fails if they drift:\n//\n//  * \"Link request\", straight after the webhook: reads the address, applies\n//    the rate limits and says which address to look up.\n//  * \"Compose link email\", after the lookup: writes one email to the address\n//    on file with a device-management link for each active licence there.\n//\n// The page always hears `{ok: true}`, whether or not the address bought\n// anything, so the form cannot be used to find out who is a customer. The\n// link goes to the address on the licence, never to one the request names\n// that is not already on it.\n\nconst LINK_TTL_MS = 60 * 60 * 1000;\nconst PAGE = 'https://wslmanager.com/devices/';\n\nconst RATE_PER_EMAIL = 3;\nconst RATE_PER_IP = 10;\nconst RATE_WINDOW_MS = 60 * 60 * 1000;\n\n// --- SHA-256 / HMAC (same as devices.js) ------------------------------------\nconst K256 = [\n  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,\n  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,\n  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,\n  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,\n  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,\n];\n\nfunction utf8(str) {\n  const out = [];\n  for (const ch of String(str)) {\n    const c = ch.codePointAt(0);\n    if (c < 0x80) out.push(c);\n    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));\n    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n  }\n  return out;\n}\n\nfunction sha256(bytes) {\n  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];\n  const msg = bytes.slice();\n  const bitLen = bytes.length * 8;\n  msg.push(0x80);\n  while (msg.length % 64 !== 56) msg.push(0);\n  for (let i = 7; i >= 0; i--) msg.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 0xff);\n  const w = new Array(64);\n  for (let off = 0; off < msg.length; off += 64) {\n    for (let i = 0; i < 16; i++) {\n      w[i] = (msg[off + i * 4] << 24) | (msg[off + i * 4 + 1] << 16)\n        | (msg[off + i * 4 + 2] << 8) | msg[off + i * 4 + 3];\n    }\n    for (let i = 16; i < 64; i++) {\n      const a = w[i - 15], b = w[i - 2];\n      const s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3);\n      const s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);\n      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;\n    }\n    let [a, b, c, d, e, f, g, hh] = h;\n    for (let i = 0; i < 64; i++) {\n      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));\n      const ch = (e & f) ^ (~e & g);\n      const t1 = (hh + S1 + ch + K256[i] + w[i]) | 0;\n      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));\n      const maj = (a & b) ^ (a & c) ^ (b & c);\n      const t2 = (S0 + maj) | 0;\n      hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;\n    h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;\n  }\n  const out = [];\n  for (const x of h) out.push((x >>> 24) & 0xff, (x >>> 16) & 0xff, (x >>> 8) & 0xff, x & 0xff);\n  return out;\n}\n\nfunction hmacSha256Hex(key, message) {\n  let k = utf8(key);\n  if (k.length > 64) k = sha256(k);\n  while (k.length < 64) k.push(0);\n  const inner = sha256(k.map((b) => b ^ 0x36).concat(utf8(message)));\n  const outer = sha256(k.map((b) => b ^ 0x5c).concat(inner));\n  return outer.map((b) => b.toString(16).padStart(2, '0')).join('');\n}\n\nfunction signToken(rowId, licenseKey, expiresAtSec) {\n  const exp = Math.max(0, Math.floor(Number(expiresAtSec) || 0));\n  const body = `${rowId}.${exp}`;\n  const sig = hmacSha256Hex(String(licenseKey).toLowerCase(), `wslm-devices:${body}`).slice(0, 32);\n  return `${body}.${sig}`;\n}\n\n// --- Request ----------------------------------------------------------------\n\nfunction parseBody(raw) {\n  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {\n    const keys = Object.keys(raw);\n    if (keys.length === 1 && raw[keys[0]] === '' && keys[0].startsWith('{')) {\n      return parseBody(keys[0]);\n    }\n    return raw;\n  }\n  if (typeof raw === 'string' && raw.trim()) {\n    try {\n      const parsed = JSON.parse(raw);\n      return parsed && typeof parsed === 'object' ? parsed : {};\n    } catch (e) {\n      return {};\n    }\n  }\n  return {};\n}\n\nfunction clientIp(headers) {\n  const h = headers || {};\n  const forwarded = String(h['x-forwarded-for'] || '').split(',')[0].trim();\n  return String(h['cf-connecting-ip'] || h['x-real-ip'] || forwarded || 'unknown');\n}\n\nfunction rateLimited(state, bucket, limit, now) {\n  if (!state || typeof state !== 'object') return false;\n  const window = Math.floor(now.getTime() / RATE_WINDOW_MS);\n  if (state.window !== window) {\n    state.window = window;\n    state.hits = {};\n  }\n  if (!state.hits || typeof state.hits !== 'object') state.hits = {};\n  const hits = (state.hits[bucket] || 0) + 1;\n  state.hits[bucket] = hits;\n  return hits > limit;\n}\n\nfunction normalizeEmail(value) {\n  const email = String(value || '').trim().toLowerCase();\n  return email.length <= 254 && /^[^\\s@<>\"%]+@[^\\s@<>\"%]+\\.[^\\s@<>\"%]+$/.test(email) ? email : null;\n}\n\n// What to look up, or `{email: null}` when nothing should be. The lookup is a\n// case-insensitive `ilike` with no wildcard; `%` is refused outright, and a\n// `_` (legal in an address, a wildcard to `ilike`) can only widen the lookup,\n// which compose() narrows back to the exact address.\nfunction request(input) {\n  const now = input.now || new Date();\n  const body = input.body || {};\n  const email = normalizeEmail(body.email);\n  if (rateLimited(input.limits, 'ip:' + clientIp(input.headers), RATE_PER_IP, now)) {\n    return { email: null, pattern: null, reason: 'rate_limited' };\n  }\n  if (!email) return { email: null, pattern: null, reason: 'bad_email' };\n  if (rateLimited(input.limits, 'email:' + email, RATE_PER_EMAIL, now)) {\n    return { email: null, pattern: null, reason: 'rate_limited' };\n  }\n  return { email: email, pattern: email, reason: 'ok' };\n}\n\nfunction isUsable(row, now) {\n  if (!row || !row.license_key || !row.email) return false;\n  if (!(row.active === true || row.active === 'true')) return false;\n  const exp = Date.parse(row.expires);\n  return !Number.isNaN(exp) && now.getTime() < exp;\n}\n\nfunction productOf(plan) {\n  if (plan === 'commercial') return 'WSL Manager Commercial';\n  if (plan === 'team') return 'WSL Manager Team';\n  return 'WSL Manager Pro';\n}\n\nconst esc = (s) => String(s).replace(/[&<>\"']/g, (c) => ({\n  '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;',\n}[c]));\n\n// One email listing a link per usable licence on that address, or\n// `{send: false}` when there is nothing to send.\nfunction compose(input) {\n  const now = input.now || new Date();\n  const email = input.email;\n  if (!email) return { send: false };\n  const rows = (input.rows || []).filter((r) => isUsable(r, now)\n    && String(r.email).trim().toLowerCase() === email);\n  if (!rows.length) return { send: false };\n\n  const exp = Math.floor((now.getTime() + LINK_TTL_MS) / 1000);\n  const links = rows.map((r) => ({\n    product: productOf(r.plan),\n    hint: String(r.license_key).toUpperCase().slice(0, 10),\n    url: `${PAGE}?t=${encodeURIComponent(signToken(r.id, r.license_key, exp))}`,\n  }));\n\n  const text = [\n    'Hi,',\n    '',\n    'here is the link to manage the devices your WSL Manager licence is active on. It works for one hour.',\n    '',\n    ...links.map((l) => `${l.product} (${l.hint}…): ${l.url}`),\n    '',\n    'If you did not ask for this, you can ignore this email; nothing changes until someone opens the link.',\n    '',\n    'Eric',\n  ].join('\\n');\n\n  const html = `<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Manage your WSL Manager devices</title></head>\n<body style=\"margin:0;padding:24px;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;\">\n  <div style=\"max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:16px;padding:28px 32px;\">\n    <h1 style=\"margin:0;font-size:22px;font-weight:600;\">Manage your devices</h1>\n    <p style=\"font-size:15px;line-height:1.6;color:#4b5563;\">Here is the link to manage the devices your WSL Manager licence is active on. It works for one hour.</p>\n    ${links.map((l) => `<p style=\"margin:18px 0;\"><a href=\"${esc(l.url)}\" style=\"display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px;\">Manage devices</a><br><span style=\"font-size:13px;color:#6b7280;\">${esc(l.product)} &middot; ${esc(l.hint)}&hellip;</span></p>`).join('\\n    ')}\n    <p style=\"font-size:13px;line-height:1.6;color:#6b7280;\">If you did not ask for this, you can ignore this email; nothing changes until someone opens the link.</p>\n  </div>\n</body></html>`;\n\n  return {\n    send: true,\n    to: rows[0].email,\n    subject: 'Manage your WSL Manager devices',\n    text: text,\n    html: html,\n  };\n}\n\n// --- n8n Code node entry point -------------------------------------------\n// \"Link request\" sees the webhook item (it carries `headers`); \"Compose link\n// email\" sees the rows the lookup found.\nif (typeof $input !== 'undefined' && ($input.first().json || {}).headers) {\n  const hook = $input.first().json;\n  const store = $getWorkflowStaticData('global');\n  if (!store.linkLimits) store.linkLimits = {};\n  const out = request({ body: parseBody(hook.body), headers: hook.headers, limits: store.linkLimits });\n  // An address that cannot match anything still goes through the lookup, so\n  // the answer takes the same path either way.\n  return [{ json: { email: out.email, pattern: out.pattern || 'nobody@invalid.invalid', reason: out.reason } }];\n}\nif (typeof $input !== 'undefined') {\n  const req = $('Link request').first().json || {};\n  const rows = $input.all().map((i) => i.json);\n  return [{ json: compose({ email: req.email, rows: rows }) }];\n}\n\nmodule.exports = {\n  request,\n  compose,\n  normalizeEmail,\n  signToken,\n  hmacSha256Hex,\n  LINK_TTL_MS,\n  RATE_PER_EMAIL,\n  RATE_PER_IP,\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -608,
+        820
+      ],
+      "id": "22aafd53-16d3-573c-8fcf-889e6ba3e101",
+      "name": "Link request"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "IYaVIPxcXhAv6Ob8",
+          "mode": "list",
+          "cachedResultName": "wsl-manager-licenses"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email",
+              "condition": "ilike",
+              "keyValue": "={{ $json.pattern }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        820
+      ],
+      "id": "3603ac55-72e8-57e6-8c78-79ddc2cf5557",
+      "name": "Find buyer licences",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// \"Email me a link\" for `POST /webhook/wsl-manager/devices/link`.\n//\n// This file backs two Code nodes in wsl-manager-licensing.workflow.json,\n// verbatim — devices_test.js fails if they drift:\n//\n//  * \"Link request\", straight after the webhook: reads the address, applies\n//    the rate limits and says which address to look up.\n//  * \"Compose link email\", after the lookup: writes one email to the address\n//    on file with a device-management link for each active licence there.\n//\n// The page always hears `{ok: true}`, whether or not the address bought\n// anything, so the form cannot be used to find out who is a customer. The\n// link goes to the address on the licence, never to one the request names\n// that is not already on it.\n\nconst LINK_TTL_MS = 60 * 60 * 1000;\nconst PAGE = 'https://wslmanager.com/devices/';\n\nconst RATE_PER_EMAIL = 3;\nconst RATE_PER_IP = 10;\nconst RATE_WINDOW_MS = 60 * 60 * 1000;\n\n// --- SHA-256 / HMAC (same as devices.js) ------------------------------------\nconst K256 = [\n  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,\n  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,\n  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,\n  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,\n  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,\n];\n\nfunction utf8(str) {\n  const out = [];\n  for (const ch of String(str)) {\n    const c = ch.codePointAt(0);\n    if (c < 0x80) out.push(c);\n    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));\n    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n  }\n  return out;\n}\n\nfunction sha256(bytes) {\n  const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];\n  const msg = bytes.slice();\n  const bitLen = bytes.length * 8;\n  msg.push(0x80);\n  while (msg.length % 64 !== 56) msg.push(0);\n  for (let i = 7; i >= 0; i--) msg.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 0xff);\n  const w = new Array(64);\n  for (let off = 0; off < msg.length; off += 64) {\n    for (let i = 0; i < 16; i++) {\n      w[i] = (msg[off + i * 4] << 24) | (msg[off + i * 4 + 1] << 16)\n        | (msg[off + i * 4 + 2] << 8) | msg[off + i * 4 + 3];\n    }\n    for (let i = 16; i < 64; i++) {\n      const a = w[i - 15], b = w[i - 2];\n      const s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3);\n      const s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);\n      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;\n    }\n    let [a, b, c, d, e, f, g, hh] = h;\n    for (let i = 0; i < 64; i++) {\n      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));\n      const ch = (e & f) ^ (~e & g);\n      const t1 = (hh + S1 + ch + K256[i] + w[i]) | 0;\n      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));\n      const maj = (a & b) ^ (a & c) ^ (b & c);\n      const t2 = (S0 + maj) | 0;\n      hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;\n    h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;\n  }\n  const out = [];\n  for (const x of h) out.push((x >>> 24) & 0xff, (x >>> 16) & 0xff, (x >>> 8) & 0xff, x & 0xff);\n  return out;\n}\n\nfunction hmacSha256Hex(key, message) {\n  let k = utf8(key);\n  if (k.length > 64) k = sha256(k);\n  while (k.length < 64) k.push(0);\n  const inner = sha256(k.map((b) => b ^ 0x36).concat(utf8(message)));\n  const outer = sha256(k.map((b) => b ^ 0x5c).concat(inner));\n  return outer.map((b) => b.toString(16).padStart(2, '0')).join('');\n}\n\nfunction signToken(rowId, licenseKey, expiresAtSec) {\n  const exp = Math.max(0, Math.floor(Number(expiresAtSec) || 0));\n  const body = `${rowId}.${exp}`;\n  const sig = hmacSha256Hex(String(licenseKey).toLowerCase(), `wslm-devices:${body}`).slice(0, 32);\n  return `${body}.${sig}`;\n}\n\n// --- Request ----------------------------------------------------------------\n\nfunction parseBody(raw) {\n  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {\n    const keys = Object.keys(raw);\n    if (keys.length === 1 && raw[keys[0]] === '' && keys[0].startsWith('{')) {\n      return parseBody(keys[0]);\n    }\n    return raw;\n  }\n  if (typeof raw === 'string' && raw.trim()) {\n    try {\n      const parsed = JSON.parse(raw);\n      return parsed && typeof parsed === 'object' ? parsed : {};\n    } catch (e) {\n      return {};\n    }\n  }\n  return {};\n}\n\nfunction clientIp(headers) {\n  const h = headers || {};\n  const forwarded = String(h['x-forwarded-for'] || '').split(',')[0].trim();\n  return String(h['cf-connecting-ip'] || h['x-real-ip'] || forwarded || 'unknown');\n}\n\nfunction rateLimited(state, bucket, limit, now) {\n  if (!state || typeof state !== 'object') return false;\n  const window = Math.floor(now.getTime() / RATE_WINDOW_MS);\n  if (state.window !== window) {\n    state.window = window;\n    state.hits = {};\n  }\n  if (!state.hits || typeof state.hits !== 'object') state.hits = {};\n  const hits = (state.hits[bucket] || 0) + 1;\n  state.hits[bucket] = hits;\n  return hits > limit;\n}\n\nfunction normalizeEmail(value) {\n  const email = String(value || '').trim().toLowerCase();\n  return email.length <= 254 && /^[^\\s@<>\"%]+@[^\\s@<>\"%]+\\.[^\\s@<>\"%]+$/.test(email) ? email : null;\n}\n\n// What to look up, or `{email: null}` when nothing should be. The lookup is a\n// case-insensitive `ilike` with no wildcard; `%` is refused outright, and a\n// `_` (legal in an address, a wildcard to `ilike`) can only widen the lookup,\n// which compose() narrows back to the exact address.\nfunction request(input) {\n  const now = input.now || new Date();\n  const body = input.body || {};\n  const email = normalizeEmail(body.email);\n  if (rateLimited(input.limits, 'ip:' + clientIp(input.headers), RATE_PER_IP, now)) {\n    return { email: null, pattern: null, reason: 'rate_limited' };\n  }\n  if (!email) return { email: null, pattern: null, reason: 'bad_email' };\n  if (rateLimited(input.limits, 'email:' + email, RATE_PER_EMAIL, now)) {\n    return { email: null, pattern: null, reason: 'rate_limited' };\n  }\n  return { email: email, pattern: email, reason: 'ok' };\n}\n\nfunction isUsable(row, now) {\n  if (!row || !row.license_key || !row.email) return false;\n  if (!(row.active === true || row.active === 'true')) return false;\n  const exp = Date.parse(row.expires);\n  return !Number.isNaN(exp) && now.getTime() < exp;\n}\n\nfunction productOf(plan) {\n  if (plan === 'commercial') return 'WSL Manager Commercial';\n  if (plan === 'team') return 'WSL Manager Team';\n  return 'WSL Manager Pro';\n}\n\nconst esc = (s) => String(s).replace(/[&<>\"']/g, (c) => ({\n  '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;',\n}[c]));\n\n// One email listing a link per usable licence on that address, or\n// `{send: false}` when there is nothing to send.\nfunction compose(input) {\n  const now = input.now || new Date();\n  const email = input.email;\n  if (!email) return { send: false };\n  const rows = (input.rows || []).filter((r) => isUsable(r, now)\n    && String(r.email).trim().toLowerCase() === email);\n  if (!rows.length) return { send: false };\n\n  const exp = Math.floor((now.getTime() + LINK_TTL_MS) / 1000);\n  const links = rows.map((r) => ({\n    product: productOf(r.plan),\n    hint: String(r.license_key).toUpperCase().slice(0, 10),\n    url: `${PAGE}?t=${encodeURIComponent(signToken(r.id, r.license_key, exp))}`,\n  }));\n\n  const text = [\n    'Hi,',\n    '',\n    'here is the link to manage the devices your WSL Manager licence is active on. It works for one hour.',\n    '',\n    ...links.map((l) => `${l.product} (${l.hint}…): ${l.url}`),\n    '',\n    'If you did not ask for this, you can ignore this email; nothing changes until someone opens the link.',\n    '',\n    'Eric',\n  ].join('\\n');\n\n  const html = `<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Manage your WSL Manager devices</title></head>\n<body style=\"margin:0;padding:24px;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;\">\n  <div style=\"max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:16px;padding:28px 32px;\">\n    <h1 style=\"margin:0;font-size:22px;font-weight:600;\">Manage your devices</h1>\n    <p style=\"font-size:15px;line-height:1.6;color:#4b5563;\">Here is the link to manage the devices your WSL Manager licence is active on. It works for one hour.</p>\n    ${links.map((l) => `<p style=\"margin:18px 0;\"><a href=\"${esc(l.url)}\" style=\"display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px;\">Manage devices</a><br><span style=\"font-size:13px;color:#6b7280;\">${esc(l.product)} &middot; ${esc(l.hint)}&hellip;</span></p>`).join('\\n    ')}\n    <p style=\"font-size:13px;line-height:1.6;color:#6b7280;\">If you did not ask for this, you can ignore this email; nothing changes until someone opens the link.</p>\n  </div>\n</body></html>`;\n\n  return {\n    send: true,\n    to: rows[0].email,\n    subject: 'Manage your WSL Manager devices',\n    text: text,\n    html: html,\n  };\n}\n\n// --- n8n Code node entry point -------------------------------------------\n// \"Link request\" sees the webhook item (it carries `headers`); \"Compose link\n// email\" sees the rows the lookup found.\nif (typeof $input !== 'undefined' && ($input.first().json || {}).headers) {\n  const hook = $input.first().json;\n  const store = $getWorkflowStaticData('global');\n  if (!store.linkLimits) store.linkLimits = {};\n  const out = request({ body: parseBody(hook.body), headers: hook.headers, limits: store.linkLimits });\n  // An address that cannot match anything still goes through the lookup, so\n  // the answer takes the same path either way.\n  return [{ json: { email: out.email, pattern: out.pattern || 'nobody@invalid.invalid', reason: out.reason } }];\n}\nif (typeof $input !== 'undefined') {\n  const req = $('Link request').first().json || {};\n  const rows = $input.all().map((i) => i.json);\n  return [{ json: compose({ email: req.email, rows: rows }) }];\n}\n\nmodule.exports = {\n  request,\n  compose,\n  normalizeEmail,\n  signToken,\n  hmacSha256Hex,\n  LINK_TTL_MS,\n  RATE_PER_EMAIL,\n  RATE_PER_IP,\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -176,
+        820
+      ],
+      "id": "0a48d3cf-147a-5133-9be3-e70099498d73",
+      "name": "Compose link email"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true }.toJsonString() }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        64,
+        820
+      ],
+      "id": "99ab79fd-1eac-5dbd-badb-580388328c5c",
+      "name": "Respond link"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "462adbb8-e5b9-57b3-a5d2-8f69a781f092",
+              "leftValue": "={{ $json.send }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        288,
+        820
+      ],
+      "id": "f95888c4-b429-5397-bc28-7b8b7814e9b5",
+      "name": "Send link?"
+    },
+    {
+      "parameters": {
+        "fromEmail": "Eric from WSL Manager <eric@bostrot.com>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "both",
+        "text": "={{ $json.text }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "replyTo": "license@bostrot.com"
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        512,
+        820
+      ],
+      "id": "ce25fb1d-af21-55a4-af8e-802d00274a9d",
+      "name": "Send link email",
+      "webhookId": "ce25fb1d-af21-55a4-af8e-802d00274a9d",
+      "credentials": {
+        "smtp": {
+          "id": "6Al7qoq3cTMXlrHX",
+          "name": "Protonmail Bostrot"
+        }
+      }
     }
   ],
   "connections": {
@@ -1185,6 +1590,167 @@
         [
           {
             "node": "Store devices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Devices": {
+      "main": [
+        [
+          {
+            "node": "Devices lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Devices lookup": {
+      "main": [
+        [
+          {
+            "node": "By key?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "By key?": {
+      "main": [
+        [
+          {
+            "node": "Find by key",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Find by id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find by key": {
+      "main": [
+        [
+          {
+            "node": "Devices decide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find by id": {
+      "main": [
+        [
+          {
+            "node": "Devices decide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Devices decide": {
+      "main": [
+        [
+          {
+            "node": "Respond devices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond devices": {
+      "main": [
+        [
+          {
+            "node": "Device list changed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Device list changed": {
+      "main": [
+        [
+          {
+            "node": "Store device list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Devices link": {
+      "main": [
+        [
+          {
+            "node": "Link request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Link request": {
+      "main": [
+        [
+          {
+            "node": "Find buyer licences",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find buyer licences": {
+      "main": [
+        [
+          {
+            "node": "Compose link email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose link email": {
+      "main": [
+        [
+          {
+            "node": "Respond link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond link": {
+      "main": [
+        [
+          {
+            "node": "Send link?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send link?": {
+      "main": [
+        [
+          {
+            "node": "Send link email",
             "type": "main",
             "index": 0
           }

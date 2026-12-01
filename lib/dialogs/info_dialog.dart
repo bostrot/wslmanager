@@ -437,7 +437,10 @@ void showUsageDataDialog(SharedPreferences prefs,
       hostContext: hostContext,
       item: 'allow-text'.i18n(),
       title: 'usagedata-text'.i18n(),
-      body: 'usagedatawarning-text'.i18n([privacyStatus]),
+      // The licence check is not usage data and is not switched off here,
+      // but this is where people look for what leaves their machine.
+      body: '${'usagedatawarning-text'.i18n([privacyStatus])}\n\n'
+          '${'license-device-privacy-text'.i18n()}',
       submitText: 'donotshare-text'.i18n(),
       submitInput: false,
       submitStyle: const ButtonStyle(),
