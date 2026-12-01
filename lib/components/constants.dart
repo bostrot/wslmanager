@@ -28,6 +28,15 @@ const String pricingUrl = 'https://wslmanager.com/pricing.json';
 /// `{"valid": true, "plan": "pro", ...}` or `{"valid": false, ...}`.
 const String licenseValidateUrl =
     'https://n8n.aachen.dev/webhook/wsl-manager/validate';
+
+/// Lists, deactivates and renames the devices a licence key is active on.
+/// See n8n/licensing/README.md.
+const String licenseDevicesUrl =
+    'https://n8n.aachen.dev/webhook/wsl-manager/devices';
+
+/// The same device list on the web, for a buyer locked out of every device;
+/// it emails a sign-in link to the address the licence was sold to.
+const String manageDevicesUrl = 'https://wslmanager.com/devices/';
 const String windowsStoreUrl = "https://www.microsoft.com/store/"
     "productId/9NWS9K95NMJB";
 

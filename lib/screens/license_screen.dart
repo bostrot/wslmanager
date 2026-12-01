@@ -12,6 +12,7 @@ import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/dialogs/license_devices_dialog.dart';
 import 'package:provider/provider.dart';
 
 class LicenseScreen extends StatefulWidget {
@@ -113,6 +114,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
             severity: InfoBarSeverity.success);
         break;
       case LicenseActivation.invalid:
+      case LicenseActivation.deactivated:
         Notify.message('activate-invalid-text'.i18n(),
             severity: InfoBarSeverity.error);
         break;
@@ -120,6 +122,28 @@ class _LicenseScreenState extends State<LicenseScreen> {
         Notify.message('activate-network-text'.i18n(),
             severity: InfoBarSeverity.warning);
         break;
+      case LicenseActivation.deviceLimit:
+        // The key is good, the slots are taken: show which, so one can be
+        // freed and this device activated without leaving the dialog.
+        final activated =
+            await showLicenseDevicesDialog(context, key: key, limitReached: true);
+        if (!mounted) return;
+        if (activated) {
+          _keyController.clear();
+          Notify.message('activate-success-text'.i18n(),
+              severity: InfoBarSeverity.success);
+        }
+        break;
+    }
+  }
+
+  /// Asks the service again now, for the "Check again" on a paused licence.
+  Future<void> _recheck() async {
+    final result = await LicenseManager().revalidate();
+    if (!mounted) return;
+    if (result == LicenseActivation.network) {
+      Notify.message('activate-network-text'.i18n(),
+          severity: InfoBarSeverity.warning);
     }
   }
 
@@ -235,9 +259,19 @@ class _LicenseScreenState extends State<LicenseScreen> {
                           _buildHeader(manager),
                           const SizedBox(height: 24),
 
+                          if (manager.licenseKey != null &&
+                              manager.keyIssue != LicenseKeyIssue.none) ...[
+                            _buildKeyIssue(manager),
+                            const SizedBox(height: 20),
+                          ],
+
                           if (manager.isPro) ...[
                             _buildStatusCard(manager),
                             const SizedBox(height: 20),
+                            if (manager.isKeyLicensed) ...[
+                              _buildDevicesCard(manager),
+                              const SizedBox(height: 20),
+                            ],
                             // The feature list used to live only in the
                             // non-Pro branch, so a paying user could never
                             // see what their plan includes (audit PS-04).
@@ -283,6 +317,98 @@ class _LicenseScreenState extends State<LicenseScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Why a stored key stopped unlocking Pro, and the one thing to do about
+  /// it. Pausing after the offline grace is never presented as a loss:
+  /// nothing the user made goes anywhere, Pro simply waits for a check-in.
+  Widget _buildKeyIssue(LicenseManager manager) {
+    final issue = manager.keyIssue;
+    final String title;
+    final String body;
+    Widget? action;
+    switch (issue) {
+      case LicenseKeyIssue.paused:
+        title = 'license-paused-title'.i18n();
+        body = 'license-paused-text'
+            .i18n(['${LicenseManager.offlineGrace.inDays}']);
+        action = Button(
+          key: const ValueKey('test-license-paused-recheck'),
+          onPressed: _recheck,
+          child: Text('restore-check-text'.i18n()),
+        );
+        break;
+      case LicenseKeyIssue.deviceLimit:
+        title = 'licensedevices-limit-title'.i18n();
+        body = 'license-limit-lost-text'.i18n();
+        action = Button(
+          key: const ValueKey('test-license-issue-devices'),
+          onPressed: () => showLicenseDevicesDialog(context,
+              key: manager.licenseKey, limitReached: true),
+          child: Text('licensedevices-manage-btn'.i18n()),
+        );
+        break;
+      case LicenseKeyIssue.deactivated:
+        title = 'license-deactivated-title'.i18n();
+        body = 'license-deactivated-text'.i18n();
+        break;
+      case LicenseKeyIssue.invalid:
+      case LicenseKeyIssue.none:
+        title = 'license-invalid-title'.i18n();
+        body = 'license-invalid-text'.i18n();
+        break;
+    }
+    return InfoBar(
+      key: ValueKey('test-license-issue-${issue.name}'),
+      title: Text(title),
+      content: Text(body),
+      severity: issue == LicenseKeyIssue.paused
+          ? InfoBarSeverity.warning
+          : InfoBarSeverity.error,
+      isLong: true,
+      action: action,
+    );
+  }
+
+  /// "Devices: 2 of 3" with the way into the list, for a key-licensed Pro
+  /// install.
+  Widget _buildDevicesCard(LicenseManager manager) {
+    final limit = manager.deviceLimit;
+    return Card(
+      padding: const EdgeInsets.all(20),
+      borderRadius: BorderRadius.circular(10),
+      child: Row(
+        children: [
+          const Icon(FluentIcons.t_v_monitor, size: 20),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('licensedevices-title'.i18n(),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text(
+                  limit > 0
+                      ? 'licensedevices-count-text'
+                          .i18n(['${manager.devicesUsed}', '$limit'])
+                      : 'licensedevices-hint-text'.i18n(),
+                  key: const ValueKey('test-license-devices-count'),
+                  style: TextStyle(
+                      fontSize: 13, color: secondaryTextColor(context)),
+                ),
+              ],
+            ),
+          ),
+          Button(
+            key: const ValueKey('test-license-manage-devices'),
+            onPressed: () => showLicenseDevicesDialog(context),
+            child: Text('licensedevices-manage-btn'.i18n()),
+          ),
+        ],
       ),
     );
   }
@@ -598,6 +724,12 @@ class _LicenseScreenState extends State<LicenseScreen> {
                     : Text('activate-btn'.i18n()),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'license-device-privacy-text'.i18n(),
+            key: const ValueKey('test-license-device-privacy'),
+            style: TextStyle(fontSize: 12, color: secondaryTextColor(context)),
           ),
         ],
       ),

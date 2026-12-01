@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plausible_analytics/plausible_analytics.dart';
@@ -19,6 +23,38 @@ import 'package:wsl2distromanager/screens/license_screen.dart';
 /// Without a localization delegate every label renders as its raw i18n key,
 /// which is what the copy assertions below look for.
 const Size _kSurface = Size(1200, 2400);
+
+/// The licence service: [validate] answers the GET checks in turn (the last
+/// one repeats), [devices] the POSTs to the device list, and [posts] keeps
+/// what was posted.
+class _Service implements HttpClientAdapter {
+  _Service({required this.validate, required this.devices});
+
+  final List<Map<String, Object?>> validate;
+  final Map<String, Object?> Function(Map<String, dynamic> body) devices;
+  final List<Map<String, dynamic>> posts = [];
+  int _checks = 0;
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options,
+      Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+    final Object body;
+    if (options.method == 'POST') {
+      final sent = Map<String, dynamic>.from(options.data as Map);
+      posts.add(sent);
+      body = devices(sent);
+    } else {
+      body = validate[_checks < validate.length ? _checks : validate.length - 1];
+      _checks++;
+    }
+    return ResponseBody.fromString(jsonEncode(body), 200, headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType]
+    });
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
 
 /// One reported event, kept rather than posted.
 class _Reported {
@@ -427,5 +463,127 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('test-license-recheck')));
     await tester.pumpAndSettle();
     expect(quotesRequested, 1);
+  });
+
+  group('devices', () {
+    Map<String, Object?> listing(List<String> ids) => {
+          'ok': true,
+          'device_limit': 3,
+          'devices_used': ids.length,
+          'devices': [
+            for (final id in ids)
+              {'id': id, 'name': 'PC $id', 'platform': 'windows'}
+          ],
+        };
+
+    testWidgets(
+        'a key at its limit lists the other devices; freeing one activates '
+        'this device', (tester) async {
+      await tester.binding.setSurfaceSize(_kSurface);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final ids = ['a' * 64, 'b' * 64, 'c' * 64];
+      final service = _Service(
+        validate: [
+          {'valid': false, 'reason': 'device_limit', 'device_limit': 3},
+          {'valid': true, 'device_limit': 3, 'devices_used': 3},
+        ],
+        devices: (body) {
+          if (body['action'] == 'deactivate') ids.remove(body['target']);
+          return listing(ids);
+        },
+      );
+      LicenseManager.httpOverride = Dio()..httpClientAdapter = service;
+
+      await tester.pumpWidget(_page());
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('test-license-key-field')),
+          'wslm-limit-limit-limit-limit');
+      await tester.tap(find.byKey(const ValueKey('test-license-activate')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('test-license-devices-limit')),
+          findsOneWidget);
+      expect(find.text('PC ${'b' * 64}'), findsOneWidget);
+      expect(LicenseManager().isPro, false);
+      // The typed key is what lists the devices; it is not stored yet.
+      expect(service.posts.first['license'], 'WSLM-LIMIT-LIMIT-LIMIT-LIMIT');
+
+      await tester.tap(find.byKey(
+          ValueKey('test-license-device-deactivate-${'b' * 64}')));
+      await tester.pumpAndSettle();
+      expect(find.text('PC ${'b' * 64}'), findsNothing);
+
+      await tester.tap(
+          find.byKey(const ValueKey('test-license-devices-activate-here')));
+      await tester.pumpAndSettle();
+
+      expect(LicenseManager().isPro, true);
+      expect(find.byType(ContentDialog), findsNothing);
+      expect(find.byKey(const ValueKey('test-license-manage-devices')),
+          findsOneWidget);
+    });
+
+    testWidgets('past the offline grace the screen says Pro is paused',
+        (tester) async {
+      await tester.binding.setSurfaceSize(_kSurface);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await prefs.setString('WebLicenseKey', 'WSLM-GRACE-GRACE-GRACE-GRACE');
+      await prefs.setBool('WebLicenseValid', true);
+      await prefs.setInt(
+          'WebLicenseCheckedAt',
+          DateTime.now()
+              .subtract(const Duration(days: 20))
+              .millisecondsSinceEpoch);
+      // Still offline.
+      LicenseManager.httpOverride = Dio()
+        ..httpClientAdapter = _Service(
+            validate: [
+              {'valid': false, 'reason': 'rate_limited'}
+            ],
+            devices: (_) => {});
+
+      await tester.pumpWidget(_page());
+      await tester.pumpAndSettle();
+
+      expect(LicenseManager().isPro, false);
+      expect(find.byKey(const ValueKey('test-license-issue-paused')),
+          findsOneWidget);
+      expect(find.text('license-paused-title'), findsOneWidget);
+    });
+
+    testWidgets('a device removed elsewhere is told so', (tester) async {
+      await tester.binding.setSurfaceSize(_kSurface);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await prefs.setString('WebLicenseKey', 'WSLM-DEACT-DEACT-DEACT-DEACT');
+      await prefs.setBool('WebLicenseValid', false);
+      await prefs.setString('WebLicenseIssue', 'deactivated');
+      LicenseManager.httpOverride = Dio()
+        ..httpClientAdapter = _Service(
+            validate: [
+              {'valid': false, 'reason': 'deactivated'}
+            ],
+            devices: (_) => {});
+
+      await tester.pumpWidget(_page());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('test-license-issue-deactivated')),
+          findsOneWidget);
+      // The key box is right there to enter it again.
+      expect(
+          find.byKey(const ValueKey('test-license-key-field')), findsOneWidget);
+    });
+
+    testWidgets('the key box says what the licence check sends',
+        (tester) async {
+      await tester.binding.setSurfaceSize(_kSurface);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(_page());
+      await tester.pumpAndSettle();
+
+      expect(find.text('license-device-privacy-text'), findsOneWidget);
+    });
   });
 }
