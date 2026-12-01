@@ -1892,6 +1892,19 @@ class SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ),
+        // The server listens on the network on purpose, which is what makes
+        // Windows Firewall ask the first time. Said here, before the toggle
+        // is flipped, so the prompt is expected rather than alarming.
+        if (Platform.isWindows)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: Text(
+              'web-dashboard-firewall-hint-text'.i18n(),
+              key: const ValueKey('test-web-firewall-hint'),
+              style: TextStyle(
+                  fontSize: 12, color: secondaryTextColor(context)),
+            ),
+          ),
         if (_webError != null)
           Padding(
             padding: const EdgeInsets.all(8.0),

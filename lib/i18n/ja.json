@@ -1043,6 +1043,7 @@
   "web-dashboard-pro-required-text": "Web ダッシュボードは Pro 機能です。",
   "web-dashboard-toggle-text": "Web ダッシュボードを有効にする",
   "web-dashboard-toggle-hint-text": "ネットワーク内の他のデバイスから到達できる Web サーバーをポート 59134 で起動します。すべてのリクエストには、下のリンクに含まれるアクセストークンが必要です。",
+  "web-dashboard-firewall-hint-text": "ダッシュボードを初めて起動すると、WSL Manager がネットワークからの接続を受け付けてよいか Windows が確認します。プライベート ネットワークで許可しないと、ほかのデバイスからダッシュボードにアクセスできません。",
   "web-dashboard-start-failed-text": "Web ダッシュボードを起動できませんでした。ポート 59134 は既に使用中ではありませんか？",
   "web-dashboard-url-text": "ダッシュボードのリンク",
   "web-dashboard-url-hint-text": "相手のデバイスから到達できるアドレスを選び、QR コードをスマートフォンで読み取るか、リンクをコピーしてください。トークンは含まれています。",

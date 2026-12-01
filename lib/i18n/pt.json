@@ -1045,6 +1045,7 @@
   "web-dashboard-pro-required-text": "O painel web é um recurso Pro.",
   "web-dashboard-toggle-text": "Ativar painel web",
   "web-dashboard-toggle-hint-text": "Inicia um servidor web na porta 59134 que outros dispositivos da sua rede podem acessar. Toda solicitação precisa incluir o token de acesso que faz parte do link abaixo.",
+  "web-dashboard-firewall-hint-text": "Na primeira vez que o painel é iniciado, o Windows pergunta se o WSL Manager pode aceitar ligações da sua rede. Permita-o para redes privadas, caso contrário os seus outros dispositivos não conseguem aceder ao painel.",
   "web-dashboard-start-failed-text": "Não foi possível iniciar o painel web. A porta 59134 já está em uso?",
   "web-dashboard-url-text": "Link do painel",
   "web-dashboard-url-hint-text": "Escolha o endereço que o outro dispositivo consegue acessar e então leia o código QR com o celular ou copie o link. O token está incluído.",
