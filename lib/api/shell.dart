@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:wsl2distromanager/api/process_reaper.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
@@ -87,6 +88,12 @@ abstract class Shell {
 
 /// Default implementation using dart:io Process
 class ProcessShell implements Shell {
+  /// Whether [ProcessShell.start] ties a child started in [mode] to the app's
+  /// lifetime.
+  @visibleForTesting
+  static bool isAdoptedMode(ProcessStartMode mode) =>
+      mode != ProcessStartMode.detached;
+
   @override
   Future<ProcessResult> run(
     String executable,
@@ -130,8 +137,10 @@ class ProcessShell implements Shell {
       mode: mode,
     );
     // Tie the child to the app job so a force-kill of the app takes it down
-    // too — best-effort, never throws, no-op off Windows.
-    ProcessReaper.instance.adopt(process.pid);
+    // too — best-effort, never throws, no-op off Windows. Not a detached one:
+    // that is a terminal window or another program the user opened through
+    // the app, and it has to outlive it.
+    if (isAdoptedMode(mode)) ProcessReaper.instance.adopt(process.pid);
     return process;
   }
 }

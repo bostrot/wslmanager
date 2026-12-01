@@ -15,6 +15,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:win32/win32.dart'
     show
         AssignProcessToJobObject,
@@ -79,6 +80,11 @@ class ProcessReaper {
       return null;
     }
   }
+
+  /// The app job, or null where there is none; for tests that ask Windows
+  /// whether a child is in it rather than in any job at all.
+  @visibleForTesting
+  int? get job => _ensureJob();
 
   /// Adds [pid] to the app job so it dies with the app. No-op off Windows or
   /// on any failure — never throws, so a caller can adopt unconditionally.

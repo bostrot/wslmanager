@@ -88,6 +88,18 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     // No window yet (or any more): the other copy is starting or quitting,
     // e.g. right after an update. Run normally rather than show nothing.
   }
+
+  // Let go of the terminal the app was started from. Closing a console sends
+  // CTRL_CLOSE_EVENT to every process attached to it, so the app quit with
+  // that terminal, and Windows Terminal makes it easy to close by accident:
+  // `wt -w 0 nt` opens an instance in the most recent window, which is the
+  // one the app was started from, and closing the instance's window closed
+  // WSL Manager too. Nothing here writes to the console; debug builds keep it
+  // for `flutter run`.
+  if (attached_to_console) {
+    ::FreeConsole();
+    attached_to_console = false;
+  }
 #endif
 
   // Without a console, create one when running with a debugger, or a hidden
