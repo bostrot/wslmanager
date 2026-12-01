@@ -13,6 +13,7 @@ import 'package:wsl2distromanager/api/app.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
 import 'package:wsl2distromanager/api/remote_target.dart';
+import 'package:wsl2distromanager/api/package_paths.dart';
 import 'package:wsl2distromanager/api/rootfs_architecture.dart';
 import 'package:wsl2distromanager/api/rootfs_repo.dart';
 import 'package:wsl2distromanager/api/safe_paths.dart';
@@ -1117,6 +1118,18 @@ class WSLApi extends VmBackend {
       }
   }
 
+  /// [path] of a file the WSL service is to read, as it can find it from
+  /// outside a packaged install — see [PackageRedirect]. Never for an install
+  /// location: that would put the instance's disk into the package's data.
+  String _wslReadable(String path) => _useRemoteWsl
+      ? path
+      : PackageRedirect.current?.readable(path) ?? path;
+
+  /// [path] of a file the WSL service is to write; see [_wslReadable].
+  String _wslWritable(String path) => _useRemoteWsl
+      ? path
+      : PackageRedirect.current?.writable(path) ?? path;
+
   /// Copy a WSL distro by name.
   ///
   /// [onProgress] is fed from the size of the export and then of the new
@@ -1296,7 +1309,7 @@ class WSLApi extends VmBackend {
       results = await _runWatched([
         '--export',
         distribution,
-        location,
+        _wslWritable(location),
         if (format != null) ...['--format', format],
       ], watcher: watcher, cancelSignal: cancelSignal);
     } on CancelledException {
@@ -1639,6 +1652,7 @@ class WSLApi extends VmBackend {
       } else {
         installLocation = SafePath(installLocation).path;
       }
+      filename = _wslReadable(filename);
     }
     ProcessResult results;
     if (isVhd) {
@@ -1736,7 +1750,12 @@ class WSLApi extends VmBackend {
     cancelSignal?.throwIfCancelled();
 
     // Create from local file
-    List<String> args = ['--import', distribution, installPath, downloadPath];
+    List<String> args = [
+      '--import',
+      distribution,
+      installPath,
+      _wslReadable(downloadPath)
+    ];
     if (isVhd) {
       args.add('--vhd');
     }
@@ -1790,7 +1809,7 @@ class WSLApi extends VmBackend {
         '--import',
         distribution,
         installLocation,
-        filename,
+        _wslReadable(filename),
         if (isVhd) '--vhd',
       ], watcher: watcher, cancelSignal: cancelSignal);
     } on CancelledException {
