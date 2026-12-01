@@ -17,11 +17,12 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-11-29 · User experience · Show each running WSL instance's IP on its Home row (click to copy), looked up when it starts; mirrored networking says "mirrored" next to the shared host address · https://github.com/bostrot/wslmanager/pull/335
 - 2026-11-29 · Feature · System tray icon (show/hide, start/stop/open instances, quit) with minimize/close to tray, "Start WSL Manager with Windows" (Run key, or the MSIX startup task for the Store build), and per-instance "Keep running" held by a `wsl --exec sleep` session · https://github.com/bostrot/wslmanager/pull/336
 - 2026-11-29 · User experience · Copy, move and save-as-template show a live progress bar (bytes, percent, speed, ETA where the total is exact, elapsed time otherwise), copy and template exports can be cancelled, and success, failure and cancel each get their own message · https://github.com/bostrot/wslmanager/pull/334
+- 2026-12-01 · Feature · Mark the default WSL instance (the one a plain `wsl` opens) on its Home row and add a "Make default" button to every other row · PR_LINK
 
 ## Lessons from reviews
 
-- None yet: #323 and #326–#329 merged without review comments, and no
-  `daily-improvement` PR has been closed unmerged.
+- None yet: #323, #326–#331 merged without review comments, #343 has none
+  so far, and no `daily-improvement` PR has been closed unmerged.
 
 ## Ideas backlog
 
@@ -32,11 +33,6 @@ One line per run of the daily improvement job: date · area · change · PR.
 - **Stale translation keys.** `de.json`, `pt.json`, `zh_CN.json`, `zh_TW.json`
   each carry one or two keys `en.json` no longer has. Harmless, but
   `check_translations.dart` could flag extras as well as gaps.
-- **WSL Containers (`wslc`) went GA on 2026-09-29**
-  (https://blogs.windows.com/windowsdeveloper/2026/09/29/wsl-containers-now-generally-available/)
-  and added `wslc container restart` and `wslc container cp`. The Containers
-  screen already drives `wslc`; check whether restart and copy-in/out are
-  exposed for it.
 - **More glued-together notices.** `sync.dart` still builds
   `'${'downloaded-text'.i18n()} $distroName'` and
   `'${'connectingtoip-text'.i18n()}: "$syncIP"...'`; same fix as the
@@ -61,3 +57,15 @@ One line per run of the daily improvement job: date · area · change · PR.
 - **Other English-substring matches on WSL output.** Grep for
   `.contains('not found')`/`toLowerCase().contains(` on `stderr` across
   `lib/api/` — AGENTS.md says to match `Wsl/…` codes via `wslErrorCode()`.
+  Checked 2026-12-01: `wsl --list --quiet` and `--list --running --quiet`
+  exit 0 with empty output when there is nothing to list (WSL's
+  `WslClient.cpp` skips the error under `--quiet`), so the English/German
+  "no installed distributions" match in `WSLApi.list()` only matters for
+  very old inbox WSL. Not worth a change on its own.
+- **Default WSL version.** `setVersion` and `wsl --set-default-version` are
+  still MCP/terminal-only. A per-row "Convert to WSL 1/2" needs a
+  confirmation and a progress state (it rewrites the disk), so it is a run
+  of its own.
+- **Refresh the list right after a row action.** Start, stop and now "Make
+  default" wait for the next 5 s poll to show their effect. A callback from
+  the row to `DistroListState` (the F5 path) would make them immediate.

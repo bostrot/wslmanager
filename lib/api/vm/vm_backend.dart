@@ -101,6 +101,10 @@ class VmFeatures {
   /// app can only write on the machine `wsl.exe` runs on.
   final bool cloudInit;
 
+  /// One instance is the one a bare command opens — `wsl` with no `-d` — and
+  /// the user can pick which. The row marks it and offers to change it.
+  final bool defaultInstance;
+
   const VmFeatures({
     this.wslConfig = false,
     this.quickActions = false,
@@ -116,6 +120,7 @@ class VmFeatures {
     this.rootfsExport = false,
     this.rootfsImportNeedsBase = false,
     this.cloudInit = false,
+    this.defaultInstance = false,
   });
 }
 
@@ -312,6 +317,19 @@ abstract class VmBackend {
   /// Hand the list's latest running set to whatever feeds
   /// [instanceAddress]; [onChange] fires when an address arrived later.
   void trackAddresses(List<String> running, {void Function()? onChange}) {}
+
+  /// The instance a bare command opens, for the row's "Default" mark.
+  /// Synchronous like [instanceAddress]; null while unknown and on backends
+  /// without [VmFeatures.defaultInstance].
+  String? defaultInstance() => null;
+
+  /// Hand the list's latest instance set to whatever feeds
+  /// [defaultInstance]; [onChange] fires when the answer changed.
+  void trackDefaultInstance(List<String> all, {void Function()? onChange}) {}
+
+  /// Make [distribution] the one a bare command opens.
+  Future<VmCommandOutput> setDefaultInstance(String distribution) =>
+      throw UnsupportedError('$backendId has no default instance');
 
   /// Convert process bytes to readable text.
   ///
