@@ -43,7 +43,7 @@ Helles und dunkles Design, 10 Sprachen.
 
 PRO
 
-Ein optionaler Einmalkauf – kein Abo – schaltet frei:
+Ein optionaler Einmalkauf – kein Abo, Lizenz für bis zu drei eigene Geräte – schaltet frei:
 
 MCP-Server: WSL für Claude Desktop und andere MCP-Clients freigeben. Agenten können Distributionen auflisten, Befehle ausführen und echte interaktive Terminal-Sitzungen steuern.
 

@@ -45,7 +45,7 @@ Dark and light themes, ten languages.
 
 PRO
 
-An optional one-time purchase - no subscription - adds:
+An optional one-time purchase - no subscription, a licence for up to three of your own devices - adds:
 
 MCP server. Expose WSL to Claude Desktop and other MCP clients. Agents can list your distros, run commands and drive real interactive terminal sessions.
 

@@ -18,6 +18,12 @@ flight (see *Store pricing and `publish-store.yml`* in `AGENTS.md`).
 `dart run scripts/check_store_listing.dart --market DE --locale de-DE` reads
 back what customers see afterwards.
 
+## What changed against the live listing (2026-12-02)
+
+- **Device limit.** A Pro licence key works on up to three devices per seat,
+  and German law wants that said before purchase, so the PRO section says
+  so. Not submitted yet: paste it with the next listing edit.
+
 ## What changed against the live listing (2026-11-29)
 
 - **WSL containers.** The Containers page (Settings → Experimental features)
