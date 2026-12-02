@@ -133,18 +133,17 @@ void main() {
   /// Taps [key] and lets the service's file work actually run — it touches
   /// dart:io, which the fake clock in a widget test would otherwise hold.
   ///
-  /// [done] turns the wait into a poll. One flat 50 ms was enough only while
-  /// the machine was idle: with the rest of the suite running beside it, the
-  /// file work regularly landed after the assertions and failed the run at
-  /// random.
-  Future<void> tapAndSettle(WidgetTester tester, Key key,
-      {bool Function()? done}) async {
+  /// The wait polls until the section has reported its outcome, which it
+  /// does only after the elevated copy, the read-back and the rebuild with
+  /// the new entries. Stopping as soon as the shell ran left the read-back
+  /// still in flight on a busy CI runner, so the list was not there yet.
+  Future<void> tapAndSettle(WidgetTester tester, Key key) async {
     await tester.runAsync(() async {
       await tester.tap(find.byKey(key));
       await tester.pump();
-      for (var round = 0; round < 60; round++) {
+      for (var round = 0; round < 100; round++) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
-        if (done == null || done()) break;
+        if (notices.isNotEmpty) break;
       }
     });
     await tester.pumpAndSettle();
@@ -161,8 +160,7 @@ void main() {
         HostsFileService(backend: backend, shell: shell, hostsPath: path);
 
     await pump(tester, service);
-    await tapAndSettle(tester, HostsSettingsSection.syncKey,
-        done: () => shell.executables.isNotEmpty);
+    await tapAndSettle(tester, HostsSettingsSection.syncKey);
 
     expect(shell.executables, hasLength(1));
     expect(find.textContaining('ubuntu.wsl'), findsOneWidget);
