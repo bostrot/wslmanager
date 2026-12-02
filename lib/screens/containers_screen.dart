@@ -278,28 +278,102 @@ class _ContainersPageState extends State<ContainersPage> {
     );
   }
 
+  /// Running and stopped cover most rows; a container the engine keeps
+  /// restarting, or one that is paused, used to read as plainly "running".
+  String _stateLabel(ContainerState state) {
+    switch (state) {
+      case ContainerState.restarting:
+        return 'restarting-text'.i18n();
+      case ContainerState.paused:
+        return 'paused-text'.i18n();
+      default:
+        return (state.isRunning ? 'running-text' : 'stopped-text').i18n();
+    }
+  }
+
+  String _healthLabel(ContainerHealth health) {
+    switch (health) {
+      case ContainerHealth.healthy:
+        return 'healthy-text'.i18n();
+      case ContainerHealth.unhealthy:
+        return 'unhealthy-text'.i18n();
+      case ContainerHealth.starting:
+        return 'healthstarting-text'.i18n();
+      case ContainerHealth.none:
+        return '';
+    }
+  }
+
+  /// The colour that answers "is this one broken" before any text is read,
+  /// on the same scale as the Kubernetes rows: red for a failing health
+  /// check, amber for anything in between, green for running, grey for off.
+  Color _stateColor(BuildContext context, ContainerInfo container) {
+    final brightness = FluentTheme.of(context).brightness;
+    if (container.health == ContainerHealth.unhealthy ||
+        container.state == ContainerState.dead) {
+      return destructiveColor(context);
+    }
+    if (container.health == ContainerHealth.starting ||
+        container.state == ContainerState.restarting ||
+        container.state == ContainerState.paused) {
+      return Colors.orange.defaultBrushFor(brightness);
+    }
+    if (container.state.isRunning) {
+      return Colors.green.defaultBrushFor(brightness);
+    }
+    return disabledTextColor(context);
+  }
+
   Widget _row(BuildContext context, ContainerInfo container) {
     final busy = _busy.contains('${container.engine.executable}/${container.ref}');
     final running = container.state.isRunning;
     // Image, engine and ports say which of two same-named containers this is;
-    // the state word is in the header where the eye already is.
+    // the state word is in the header where the eye already is. The engine's
+    // own status goes last: "Restarting (1) 4 seconds ago" or "Exited (137)"
+    // is the detail that explains a state, and it was parsed but never shown.
     final caption = [
       container.image,
       container.engine.label,
       if (container.ports.isNotEmpty) container.ports,
+      container.status,
     ].where((part) => part.isNotEmpty).join(' · ');
+    final health = container.health;
+    final headline = [
+      _stateLabel(container.state),
+      if (health != ContainerHealth.none) _healthLabel(health),
+    ].join(' · ');
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Expander(
         key: ValueKey('test-container-${container.engine.executable}-${container.ref}'),
-        header: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        header: Row(
           children: [
-            Text(running
-                ? '${container.ref} (${'running-text'.i18n()})'
-                : '${container.ref} (${'stopped-text'.i18n()})'),
-            Text(caption, style: FluentTheme.of(context).typography.caption),
+            // The words beside it say the same, so the dot is decoration
+            // only, as on the Kubernetes rows (audit IA-10).
+            ExcludeSemantics(
+              child: Container(
+                key: ValueKey(
+                    'test-container-dot-${container.engine.executable}-${container.ref}'),
+                width: 10,
+                height: 10,
+                margin: const EdgeInsets.only(right: 12),
+                decoration: BoxDecoration(
+                  color: _stateColor(context, container),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${container.ref} ($headline)'),
+                  Text(caption,
+                      style: FluentTheme.of(context).typography.caption),
+                ],
+              ),
+            ),
           ],
         ),
         content: Wrap(

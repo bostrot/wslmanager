@@ -94,6 +94,40 @@ void main() {
     });
   });
 
+  group('health', () {
+    ContainerInfo row(String state, String status) =>
+        ContainerService.parsePsOutput(
+                psLine('a1', 'web', 'nginx', state, status),
+                ContainerEngine.docker)
+            .single;
+
+    test("reads Docker's and Podman's health suffixes", () {
+      expect(row('running', 'Up 3 hours (healthy)').health,
+          ContainerHealth.healthy);
+      expect(row('running', 'Up 3 hours (unhealthy)').health,
+          ContainerHealth.unhealthy);
+      expect(row('running', 'Up 4 seconds (health: starting)').health,
+          ContainerHealth.starting);
+      expect(row('running', 'Up 4 seconds (starting)').health,
+          ContainerHealth.starting);
+    });
+
+    test('no health check is not the same as healthy', () {
+      expect(row('running', 'Up 2 hours').health, ContainerHealth.none);
+    });
+
+    test('a stopped container has no health, whatever its status says', () {
+      expect(row('exited', 'Exited (1) (unhealthy)').health,
+          ContainerHealth.none);
+    });
+
+    test('a crash loop is restarting, not running', () {
+      final info = row('restarting', 'Restarting (1) 4 seconds ago');
+      expect(info.state, ContainerState.restarting);
+      expect(info.state.isRunning, isTrue);
+    });
+  });
+
   group('engine detection', () {
     test('finds only the engines that answer --version', () async {
       shell.missing.add('podman');
