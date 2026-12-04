@@ -88,4 +88,4 @@ msix_config:
     task_id: WSLManagerStartup
     enabled: false
   store: true
-  languages: en-US, en-GB, en-AU, de-DE, es-ES, hu-HU, ja-JP, ko-KR, pt-BR, pt-PT, zh-CN, zh-TW, tr-TR
+  languages: en-US, en-GB, en-AU, de-DE, es-ES, fr-FR, hu-HU, ja-JP, ko-KR, pt-BR, pt-PT, zh-CN, zh-TW, tr-TR

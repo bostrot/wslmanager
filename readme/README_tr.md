@@ -103,7 +103,7 @@
 - [x] Bir örneğe adıyla erişin: ana makine adı hosts dosyasında güncel tutulur, böylece `ssh ubuntu.wsl` yeniden başlatmadan sonra da çalışır
 - [x] Kendini güncel tutar: web sitesi ve GitHub sürümleri yeni sürümleri kendisi indirip kurar (Store kurulumlarını Store günceller)
 - [x] Windows on Arm üzerinde yerel: kurulum `.exe`'si, `.msix` ve taşınabilir `.zip` için Arm64 sürümleri; Arm bir bilgisayarda katalog ve Docker içe aktarımları orada çalışamayacak x64 imajları yerine Arm64 imajlarını indirir
-- [x] Koyu ve açık temalar, dokuz dilde kullanılabilir
+- [x] Koyu ve açık temalar, on bir dilde kullanılabilir
 
 **macOS'ta: yerel sanal makineler** *(beta)*
 - [x] Aynı uygulama, WSL yerine Apple'ın Virtualization çerçevesiyle sanal makineleri yönetir
@@ -374,6 +374,8 @@ koyar. Uygulamanın kendisini derlemek için tam Xcode gerekir.
 👥 **Katkıda bulunanlar**
 
 [![Contributors](https://contrib.rocks/image?repo=bostrot/wslmanager)](https://github.com/bostrot/wslmanager/graphs/contributors)
+
+Fransızca çeviri: [PocketBinary](https://github.com/PocketBinary)
 
 ## 🤝 Katkıda bulunma
 

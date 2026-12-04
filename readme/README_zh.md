@@ -101,7 +101,7 @@
 - [x] 用名称访问实例：主机名会写入 hosts 文件，重启后 `ssh ubuntu.wsl` 依然可用
 - [x] 自动保持最新：网站版和 GitHub 版会自行下载并安装新版本（商店安装的版本由商店更新）
 - [x] 原生支持 Windows on Arm：安装版 `.exe`、`.msix` 和便携版 `.zip` 都有 Arm64 版本；在 Arm 电脑上，目录和 Docker 导入会下载 Arm64 镜像，而不是无法运行的 x64 镜像
-- [x] 深色与浅色主题，提供九种语言
+- [x] 深色与浅色主题，提供十一种语言
 
 **在 macOS 上：原生虚拟机** *(beta)*
 - [x] 同一个应用改用 Apple 的 Virtualization 框架管理虚拟机，而不是 WSL
@@ -346,6 +346,8 @@ have the "com.apple.security.virtualization" entitlement."
 👥 **贡献者**
 
 [![Contributors](https://contrib.rocks/image?repo=bostrot/wslmanager)](https://github.com/bostrot/wslmanager/graphs/contributors)
+
+法语翻译：[PocketBinary](https://github.com/PocketBinary)
 
 ## 🤝 参与贡献
 
