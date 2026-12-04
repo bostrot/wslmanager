@@ -1744,14 +1744,14 @@ class WSLApi extends VmBackend {
         final message = error
             .toString()
             .replaceFirst(RegExp(r'^[A-Za-z]*Exception: '), '');
-        status('${'errordownloading-text'.i18n()} $filename');
+        status('downloadfailed-text'.i18n([filename]));
         // Do not fall through to `wsl --import`: the file is missing or
         // partial, and importing it would either fail with an unrelated WSL
         // error or register a broken distro. Report the download failure with
         // the same shape a failed `wsl.exe` has, so the caller's existing
         // error path shows it.
-        return ProcessResult(0, 1, '',
-            '${'errordownloading-text'.i18n()} $filename: $message');
+        return ProcessResult(
+            0, 1, '', 'downloadfailedreason-text'.i18n([filename, message]));
       }
     }
 
@@ -2017,10 +2017,10 @@ class WSLApi extends VmBackend {
         // code printed counted *downwards* through negative numbers. Show
         // megabytes instead.
         status(total > 0
-            ? '${'downloading-text'.i18n()} '
-                '${(count / total * 100).toStringAsFixed(0)}%'
-            : '${'downloading-text'.i18n()} '
-                '${(count / 1024 / 1024).toStringAsFixed(0)} MB');
+            ? 'downloadingpercent-text'
+                .i18n([(count / total * 100).toStringAsFixed(0)])
+            : 'downloadingsize-text'
+                .i18n(['${(count / 1024 / 1024).toStringAsFixed(0)} MB']));
         // The bar gets bytes and a rate as well as the percentage: a
         // percentage alone cannot tell a slow download from a stopped one,
         // which is half of what CI-16 measured.
@@ -2028,14 +2028,16 @@ class WSLApi extends VmBackend {
           phase: CreatePhase.downloading,
           fraction: total > 0 ? (count / total).clamp(0.0, 1.0) : null,
           label: total > 0
-              ? '${'downloading-text'.i18n()} '
-                  '${(count / total * 100).toStringAsFixed(0)}% '
-                  '(${formatTransferSize(count)} / '
-                  '${formatTransferSize(total)}, '
-                  '${formatTransferSize(speed.round())}/s)'
-              : '${'downloading-text'.i18n()} '
-                  '${formatTransferSize(count)} '
-                  '(${formatTransferSize(speed.round())}/s)',
+              ? 'downloadingdetail-text'.i18n([
+                  (count / total * 100).toStringAsFixed(0),
+                  formatTransferSize(count),
+                  formatTransferSize(total),
+                  formatTransferSize(speed.round()),
+                ])
+              : 'downloadingsizerate-text'.i18n([
+                  formatTransferSize(count),
+                  formatTransferSize(speed.round()),
+                ]),
         ));
       },
     );

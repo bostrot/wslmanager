@@ -68,8 +68,8 @@ void _layerProgress(int current, int total, int currentStep, int totalStep,
   if (currentStep != -1) {
     String progressInMB = (currentStep / 1024 / 1024).toStringAsFixed(2);
     String percentage = (currentStep / totalStep * 100).toStringAsFixed(0);
-    final label = '${'downloading-text'.i18n()}'
-        ' Layer ${current + 1}/$total: $percentage% ($progressInMB MB)';
+    final label = 'downloadinglayer-text'
+        .i18n(['${current + 1}', '$total', percentage, '$progressInMB MB']);
     Notify.message(label);
     onProgress?.call(CreateProgress(
       phase: CreatePhase.downloading,
@@ -265,7 +265,7 @@ Future<bool> createInstance(
           return _cancelCreate(onError);
         } catch (e) {
           final msg = e.toString().replaceAll('Exception: ', '');
-          final err = '${'errordownloading-text'.i18n()}: $msg';
+          final err = 'downloadfailedreason-text'.i18n([distroName, msg]);
           return _failCreate(err, onError, diagnosable: true);
         }
         Notify.message('downloaded-text'.i18n(),

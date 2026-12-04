@@ -15,6 +15,7 @@ import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
+import 'i18n_helper.dart';
 import 'mocks.dart';
 
 /// Stands in for a real download. Writes [bytes] to the *final* path, which is
@@ -54,6 +55,9 @@ void main() {
 
   setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    // The download notices are placeholder sentences; read them in English
+    // so the reason and the size they carry are actually in the text.
+    await loadTranslations('en');
     tempDir = await Directory.systemTemp.createTemp('catalogue_test');
     SharedPreferences.setMockInitialValues({'DataPath': tempDir.path});
     await initPrefs();
@@ -63,6 +67,7 @@ void main() {
   });
 
   tearDown(() async {
+    await clearTranslations();
     distroRootfsLinks = {};
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);

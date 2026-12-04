@@ -106,8 +106,7 @@ class Sync {
     final vhdxPathOld = getInstancePath(distroName).file('ext4.vhdx.old');
 
     await wslApi.shutdown();
-    Notify.message('${'connectingtoip-text'.i18n()}: "$syncIP"...',
-        loading: true);
+    Notify.message('syncconnecting-text'.i18n([syncIP]), loading: true);
 
     var downloader = chunkedDownloaderFactory(
         url: 'http://$syncIP:59132/ext4.vhdx',
@@ -120,7 +119,7 @@ class Sync {
           String rec = (progress / 1024 / 1024).toStringAsFixed(2);
           String tot = (total / 1024 / 1024).toStringAsFixed(2);
           Notify.message(
-              '${'downloading-text'.i18n()} $distroName, $rec MB / $tot MB',
+              'syncdownloading-text'.i18n([distroName, '$rec MB', '$tot MB']),
               loading: true);
         },
         onError: (error) {
@@ -137,7 +136,7 @@ class Sync {
       await Future.delayed(const Duration(milliseconds: 500));
     }
 
-    Notify.message('${'downloaded-text'.i18n()} $distroName',
+    Notify.message('syncdownloaded-text'.i18n([distroName]),
         severity: InfoBarSeverity.success);
     File oldFile = File(vhdxPath);
     if (await oldFile.exists()) {
