@@ -102,7 +102,7 @@
 - [x] Reach an instance by name: its hostname is kept in your hosts file, so `ssh ubuntu.wsl` keeps working after a reboot
 - [x] Keeps itself up to date: the website and GitHub builds download and install new releases themselves (Store installs are updated by the Store)
 - [x] Native on Windows on Arm: Arm64 builds of the setup `.exe`, the `.msix` and the portable `.zip`, and on an Arm PC the catalogue and Docker imports fetch Arm64 images instead of x64 ones that could not run
-- [x] Dark and light themes, available in nine languages
+- [x] Dark and light themes, available in eleven languages
 
 **On macOS: native virtual machines** *(beta)*
 - [x] The same app manages VMs through Apple's Virtualization framework instead of WSL
@@ -366,6 +366,8 @@ builds the release app, bundling the signed helper into the bundle's
 👥 **Contributors**
 
 [![Contributors](https://contrib.rocks/image?repo=bostrot/wslmanager)](https://github.com/bostrot/wslmanager/graphs/contributors)
+
+French translation by [PocketBinary](https://github.com/PocketBinary)
 
 ## 🤝 Contributing
 

@@ -104,7 +104,7 @@
 - [x] Instanzen über ihren Namen erreichen: der Hostname wird in der hosts-Datei gepflegt, `ssh ubuntu.wsl` funktioniert also auch nach einem Neustart
 - [x] Hält sich selbst aktuell: die Website- und GitHub-Builds laden neue Versionen selbst herunter und installieren sie (Store-Installationen werden vom Store aktualisiert)
 - [x] Nativ auf Windows on Arm: Arm64-Builds der Setup-`.exe`, der `.msix` und des portablen `.zip`, und auf einem Arm-PC laden Katalog und Docker-Importe Arm64-Images statt x64-Images, die dort nicht laufen würden
-- [x] Dunkles und helles Design, verfügbar in neun Sprachen
+- [x] Dunkles und helles Design, verfügbar in elf Sprachen
 
 **Unter macOS: native virtuelle Maschinen** *(Beta)*
 - [x] Dieselbe App verwaltet VMs über Apples Virtualization-Framework statt über WSL
@@ -386,6 +386,8 @@ benötigt.
 👥 **Mitwirkende**
 
 [![Contributors](https://contrib.rocks/image?repo=bostrot/wslmanager)](https://github.com/bostrot/wslmanager/graphs/contributors)
+
+Französische Übersetzung von [PocketBinary](https://github.com/PocketBinary)
 
 ## 🤝 Mitmachen
 
