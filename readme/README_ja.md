@@ -103,7 +103,7 @@
 - [x] インスタンスに名前で接続: ホスト名が hosts ファイルに保たれるので、再起動後も `ssh ubuntu.wsl` が使えます
 - [x] 自動で最新に保つ: ウェブサイト版と GitHub 版は新しいリリースを自分でダウンロードしてインストールする（ストア版はストアが更新）
 - [x] Windows on Arm にネイティブ対応: セットアップ `.exe`、`.msix`、ポータブル `.zip` の Arm64 ビルドがあり、Arm PC ではカタログと Docker インポートが動かない x64 ではなく Arm64 のイメージを取得
-- [x] ダーク／ライトテーマ、9 言語に対応
+- [x] ダーク／ライトテーマ、11 言語に対応
 
 **macOS では: ネイティブな仮想マシン** *(ベータ)*
 - [x] 同じアプリが WSL の代わりに Apple の Virtualization フレームワークで VM を管理
@@ -371,6 +371,8 @@ entitlement が足りないのはアプリではなく*ヘルパー*です —�
 👥 **コントリビューター**
 
 [![Contributors](https://contrib.rocks/image?repo=bostrot/wslmanager)](https://github.com/bostrot/wslmanager/graphs/contributors)
+
+フランス語翻訳：[PocketBinary](https://github.com/PocketBinary)
 
 ## 🤝 コントリビューション
 

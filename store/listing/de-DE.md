@@ -39,7 +39,7 @@ SO ARBEITEN, WIE SIE ES GEWOHNT SIND
 Windows Terminal, VS Code oder den Explorer direkt in einer Distribution öffnen.
 WSL auf einem anderen Windows-PC per SSH verwalten.
 Eine Distribution zwischen zwei Rechnern im Netzwerk synchronisieren.
-Helles und dunkles Design, 10 Sprachen.
+Helles und dunkles Design, 11 Sprachen.
 
 PRO
 

@@ -136,6 +136,7 @@ const supportedLocalesList = [
   Locale('en', ''), // en.json
   Locale('de', ''), // de.json
   Locale('es', ''), // es.json
+  Locale('fr', ''), // fr.json
   Locale('hu', ''), // hu.json
   Locale('ja', ''), // ja.json
   Locale('ko', ''), // ko.json
@@ -154,6 +155,7 @@ const languageOptions = {
   'en': 'English',
   'de': 'Deutsch',
   'es': 'Español',
+  'fr': 'Français',
   'hu': 'Magyar',
   'ja': '日本語',
   'ko': '한국어',
