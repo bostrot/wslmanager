@@ -124,6 +124,30 @@ enum ContainerState {
   }
 }
 
+/// What a container's health check last said, read from the engine's status
+/// text — Docker writes `Up 3 hours (unhealthy)` and
+/// `Up 4 seconds (health: starting)`, Podman `(starting)`. There is no
+/// separate field for it in `ps`, and a container without a `HEALTHCHECK`
+/// carries none of these, which is [none] rather than [healthy]: nothing was
+/// checked, so nothing can be claimed.
+enum ContainerHealth {
+  none,
+  starting,
+  healthy,
+  unhealthy;
+
+  static ContainerHealth parse(String status) {
+    final text = status.toLowerCase();
+    // "(unhealthy)" before "(healthy)": the one contains the other's tail.
+    if (text.contains('(unhealthy)')) return unhealthy;
+    if (text.contains('(healthy)')) return healthy;
+    if (text.contains('(health: starting)') || text.contains('(starting)')) {
+      return starting;
+    }
+    return none;
+  }
+}
+
 /// One container as reported by `<engine> ps`.
 class ContainerInfo {
   /// Engine-assigned id. Truncated to 12 characters by the CLI, which is
@@ -163,6 +187,11 @@ class ContainerInfo {
   /// logs and is what the user typed; the id is the fallback for the rare
   /// container without one.
   String get ref => name.isNotEmpty ? name : id;
+
+  /// The last health check's verdict. Only a running container has one; a
+  /// stopped container's status never says anything about health anyway.
+  ContainerHealth get health =>
+      state.isRunning ? ContainerHealth.parse(status) : ContainerHealth.none;
 
   /// A one-line summary for the MCP tools and the AI chat.
   String get summary {

@@ -18,10 +18,11 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-11-29 · Feature · System tray icon (show/hide, start/stop/open instances, quit) with minimize/close to tray, "Start WSL Manager with Windows" (Run key, or the MSIX startup task for the Store build), and per-instance "Keep running" held by a `wsl --exec sleep` session · https://github.com/bostrot/wslmanager/pull/336
 - 2026-11-29 · User experience · Copy, move and save-as-template show a live progress bar (bytes, percent, speed, ETA where the total is exact, elapsed time otherwise), copy and template exports can be cancelled, and success, failure and cancel each get their own message · https://github.com/bostrot/wslmanager/pull/334
 - 2026-11-30 · Localization · Download progress, sync and download-failure notices are whole translated sentences with the name and numbers in placeholders (Japanese/Korean/Turkish word order, Turkish `%42`, "Layer" no longer English) · https://github.com/bostrot/wslmanager/pull/343
+- 2026-12-02 · Feature · Containers rows show the health check verdict (healthy / unhealthy / starting), a state dot, the engine's own status text, and "Restarting"/"Paused" instead of folding those into running/stopped · https://github.com/bostrot/wslmanager/pull/348
 
 ## Lessons from reviews
 
-- None yet: #323 and #326–#331 merged without review comments, and no
+- None yet: #323, #326–#337 merged without review comments, and no
   `daily-improvement` PR has been closed unmerged.
 
 ## Ideas backlog
@@ -66,3 +67,15 @@ One line per run of the daily improvement job: date · area · change · PR.
 - **Other English-substring matches on WSL output.** Grep for
   `.contains('not found')`/`toLowerCase().contains(` on `stderr` across
   `lib/api/` — AGENTS.md says to match `Wsl/…` codes via `wslErrorCode()`.
+- **Paused containers offer Start.** A paused container is not
+  `isRunning`, so its toggle runs `start`, which the engine refuses; it
+  wants `unpause`. Give paused rows a Resume button (`docker/podman unpause`;
+  check whether `wslc` has the verb).
+- **Container health in the MCP tools and tray.** `ContainerInfo.health`
+  could go into `summary` / `container_list` output and the AI chat, and an
+  unhealthy count could go on the Containers pane item as an `infoBadge`.
+- **Copy dialog still matches `'Error'` in WSL output**
+  (`lib/dialogs/copy_dialog.dart`). Export and import already throw on a
+  non-zero exit, so the check only catches `copyVhd`'s `'File not found'`
+  sentinel. Replace the sentinel with an exception and drop the substring
+  match.
