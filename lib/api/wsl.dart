@@ -11,6 +11,7 @@ import 'package:localization/localization.dart';
 import 'package:path/path.dart' as p;
 import 'package:wsl2distromanager/api/app.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
+import 'package:wsl2distromanager/api/default_instance.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
 import 'package:wsl2distromanager/api/remote_target.dart';
 import 'package:wsl2distromanager/api/package_paths.dart';
@@ -189,6 +190,7 @@ class WSLApi extends VmBackend {
         // The user-data file goes under the profile of the user running
         // wsl.exe; over SSH that profile is on the other machine.
         cloudInit: (localCloudInitOverride ?? Platform.isWindows) && !_useRemoteWsl,
+        defaultInstance: true,
       );
 
   /// Test seam: stands in for "this host runs wsl.exe itself" so the
@@ -619,6 +621,24 @@ class WSLApi extends VmBackend {
   @override
   void trackAddresses(List<String> running, {void Function()? onChange}) =>
       InstanceAddressService.instance.track(this, running, onChange: onChange);
+
+  @override
+  String? defaultInstance() => DefaultInstanceService.instance.current;
+
+  @override
+  void trackDefaultInstance(List<String> all, {void Function()? onChange}) =>
+      DefaultInstanceService.instance.track(() async {
+        final out = await runVerb(['--list', '--verbose'],
+            timeout: const Duration(seconds: 20));
+        return VmCommandOutput(out.exitCode, out.stdout, out.stderr);
+      }, all, onChange: onChange);
+
+  @override
+  Future<VmCommandOutput> setDefaultInstance(String distribution) async {
+    final out = await setDefaultDistro(distribution);
+    if (out.ok) DefaultInstanceService.instance.remember(distribution);
+    return VmCommandOutput(out.exitCode, out.stdout, out.stderr);
+  }
 
   /// Create directory
   void mkRootDir({String? path}) {

@@ -45,6 +45,7 @@ class ListItem extends StatefulWidget {
       required this.running,
       required this.trailing,
       this.address,
+      this.isDefault = false,
       this.selected = false,
       this.onSelect,
       this.rows});
@@ -54,6 +55,9 @@ class ListItem extends StatefulWidget {
 
   /// Where the instance can be reached while it runs; null hides the chip.
   final InstanceAddress? address;
+
+  /// The instance a bare `wsl` opens; the header marks it.
+  final bool isDefault;
 
   /// The row the list's keys act on (Enter, F2, Delete, ...).
   final bool selected;
@@ -404,6 +408,10 @@ class ListItemState extends State<ListItem> {
                 ),
               ),
               const SizedBox(width: 8),
+              if (widget.isDefault) ...[
+                _defaultMark(),
+                const SizedBox(width: 12),
+              ],
               if (widget.address != null &&
                   isRunning(widget.item, widget.running)) ...[
                 _addressChip(widget.address!),
@@ -451,6 +459,26 @@ class ListItemState extends State<ListItem> {
                 ),
               ),
               (focused) => contentFocused = focused));
+  }
+
+  /// "Default" beside the name of the instance a bare `wsl` opens.
+  Widget _defaultMark() {
+    return Tooltip(
+      message: 'defaultinstancehint-text'.i18n(),
+      child: Row(
+        key: ValueKey('test-listitem-default-${widget.item}'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(FluentIcons.favorite_star,
+              size: 12.0, color: secondaryTextColor(context)),
+          const SizedBox(width: 4.0),
+          Text('defaultinstance-text'.i18n(),
+              maxLines: 1,
+              style: TextStyle(
+                  fontSize: 12.0, color: secondaryTextColor(context))),
+        ],
+      ),
+    );
   }
 
   /// The instance's IP as one click-to-copy control. In mirrored mode the
@@ -1076,6 +1104,25 @@ class Bar extends StatelessWidget {
                   ),
                 ),
               ),
+              // What a bare `wsl` opens. WSL could always change it, but only
+              // from a terminal (`wsl --set-default`) or over MCP.
+              if (features.defaultInstance)
+              MergeSemantics(
+                child: Tooltip(
+                  message: widget.isDefault
+                      ? 'alreadydefaultinstance-text'.i18n()
+                      : 'setdefaultinstance-text'.i18n(),
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: IconButton(
+                        key: ValueKey('test-listitem-setdefault-${widget.item}'),
+                        icon: const Icon(FluentIcons.favorite_star, size: 16.0),
+                        onPressed: widget.isDefault
+                            ? null
+                            : () => makeDefaultInstance(api, widget.item)),
+                  ),
+                ),
+              ),
               if (features.wslConfig)
               MergeSemantics(
                 child: Tooltip(
@@ -1173,4 +1220,25 @@ void deleteInstanceDialog(VmBackend api, String item,
           diagnoseWithAi(failure.details);
         }
       });
+}
+
+/// Make [item] the instance a bare `wsl` opens, and say how that went. The
+/// row's mark follows on the list's next poll.
+Future<void> makeDefaultInstance(VmBackend api, String item) async {
+  VmCommandOutput out;
+  try {
+    out = await api.setDefaultInstance(item);
+  } catch (e) {
+    out = VmCommandOutput(1, '', '$e');
+  }
+  if (out.ok) {
+    Notify.message('defaultinstanceset-text'.i18n([distroLabel(item)]),
+        severity: InfoBarSeverity.success);
+    return;
+  }
+  final failure = WslFailure.fromStreams(out.stdout, out.stderr);
+  Notify.message(
+      '${'defaultinstancefailed-text'.i18n([distroLabel(item)])} ${failure.shortReason}'
+          .trim(),
+      severity: InfoBarSeverity.error);
 }
