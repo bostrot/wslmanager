@@ -41,7 +41,7 @@ WORK THE WAY YOU ALREADY DO
 Open Windows Terminal, VS Code or Explorer straight inside a distro.
 Manage WSL on a different Windows machine over SSH.
 Sync a distro between two machines on your network.
-Dark and light themes, ten languages.
+Dark and light themes, eleven languages.
 
 PRO
 

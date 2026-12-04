@@ -103,7 +103,7 @@
 - [x] Érd el a példányokat a nevükkel: a hosztnevük a hosts fájlban marad naprakész, így az `ssh ubuntu.wsl` újraindítás után is működik
 - [x] Naprakészen tartja magát: a weboldalról és a GitHubról származó változatok maguk töltik le és telepítik az új kiadásokat (a Store-ból telepítetteket a Store frissíti)
 - [x] Natívan Windows on Armon: Arm64-es telepítő `.exe`, `.msix` és hordozható `.zip`, Arm-os gépen pedig a katalógus és a Docker-importok Arm64-es képfájlokat töltenek le az ott futni képtelen x64-esek helyett
-- [x] Sötét és világos téma, kilenc nyelven elérhető
+- [x] Sötét és világos téma, tizenegy nyelven elérhető
 
 **macOS-en: natív virtuális gépek** *(béta)*
 - [x] Ugyanez az alkalmazás a WSL helyett az Apple Virtualization keretrendszerével kezel virtuális gépeket
@@ -378,6 +378,8 @@ teljes Xcode szükséges.
 👥 **Közreműködők**
 
 [![Contributors](https://contrib.rocks/image?repo=bostrot/wslmanager)](https://github.com/bostrot/wslmanager/graphs/contributors)
+
+Francia fordítás: [PocketBinary](https://github.com/PocketBinary)
 
 ## 🤝 Hozzájárulás
 
