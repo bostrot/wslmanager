@@ -106,6 +106,50 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets("a row shows the engine's status and the health check verdict",
+      (tester) async {
+    shell.responses['docker ps'] = [
+      psLine('a1', 'web', 'nginx', 'running', 'Up 3 hours (unhealthy)'),
+      psLine('a2', 'api', 'node', 'running', 'Up 5 minutes (healthy)'),
+      psLine('a3', 'worker', 'busybox', 'restarting',
+          'Restarting (1) 4 seconds ago'),
+      psLine('a4', 'cache', 'redis', 'paused', 'Up 1 hour (Paused)'),
+    ].join('\n');
+    await pump(tester);
+
+    expect(find.textContaining('web (running-text · unhealthy-text)'),
+        findsOneWidget);
+    expect(find.textContaining('api (running-text · healthy-text)'),
+        findsOneWidget);
+    // A crash loop and a paused container used to read as "running" and
+    // "stopped".
+    expect(find.textContaining('worker (restarting-text)'), findsOneWidget);
+    expect(find.textContaining('cache (paused-text)'), findsOneWidget);
+    // The status that explains it is in the caption.
+    expect(find.textContaining('Up 3 hours (unhealthy)'), findsOneWidget);
+    expect(find.textContaining('Restarting (1) 4 seconds ago'),
+        findsOneWidget);
+  });
+
+  testWidgets('the dot is red for a failing health check', (tester) async {
+    shell.responses['docker ps'] = [
+      psLine('a1', 'web', 'nginx', 'running', 'Up 3 hours (unhealthy)'),
+      psLine('a2', 'api', 'node', 'running', 'Up 5 minutes'),
+    ].join('\n');
+    await pump(tester);
+
+    Color dot(String name) {
+      final box = tester.widget<Container>(
+          find.byKey(ValueKey('test-container-dot-docker-$name')));
+      return (box.decoration as BoxDecoration).color!;
+    }
+
+    final context = tester.element(find.byType(ContainersPage));
+    expect(dot('web'), destructiveColor(context));
+    expect(dot('api'),
+        Colors.green.defaultBrushFor(FluentTheme.of(context).brightness));
+  });
+
   testWidgets('the toggle stops a running container and starts a stopped one',
       (tester) async {
     shell.responses['docker ps'] =
