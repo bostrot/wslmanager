@@ -453,6 +453,11 @@ class DistroListState extends State<DistroList> {
           if (list[0] == 'wslNotInstalled') {
             return const InstallDialog();
           }
+          // Which instance a bare `wsl` opens, for the row's mark.
+          widget.api.trackDefaultInstance(list, onChange: () {
+            if (mounted) setState(() {});
+          });
+          final defaultInstance = widget.api.defaultInstance();
           // Kept while a query is typed, so deleting instances down to
           // below the threshold cannot strand a filter nobody can clear.
           final showFilter = list.length >= kInstanceFilterThreshold ||
@@ -474,6 +479,7 @@ class DistroListState extends State<DistroList> {
               address: running.contains(item)
                   ? widget.api.instanceAddress(item)
                   : null,
+              isDefault: item == defaultInstance,
               selected: item == _selected,
               onSelect: () => _select(item),
               rows: _rows,
