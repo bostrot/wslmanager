@@ -30,6 +30,12 @@ submission that is committed, in certification or published is never
 deleted. To keep listing edits out of this, make them after the release's
 submission has gone through, or commit the draft yourself before a release.
 
+**What's new.** Every release states its Store release notes in
+`store/release-notes.json`: the version they belong to and one text per
+listing language (a language without its own text gets `en-us`). The
+publish writes them into each listing, and only for that version, so update
+the file in the version bump PR.
+
 Prices are stated in `store/pricing.json`; never edit them in the Partner
 Center UI (see `AGENTS.md`).
 

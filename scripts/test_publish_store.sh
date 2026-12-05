@@ -157,6 +157,34 @@ sent PUT_APP_submissions_84 | jq -e '.listings["de-de"].baseListing.description 
   || fail "the draft's listings or packages were not carried correctly"
 ok "a pending draft is adopted: packages swapped, listings untouched, committed"
 
+# "What's new" from the notes file, only for the version it names.
+NOTES="$WORK/release-notes.json"
+printf '%s' '{"version":"2.6.1","notes":{"en-us":"English notes","de-de":"Deutsche Notizen"}}' > "$NOTES"
+with_listings() { # id status version
+  submission "$@" | jq -c '.listings = {"de-de":{"baseListing":{"description":"Handgeschrieben","releaseNotes":"alt"}},
+                                       "en-gb":{"baseListing":{"releaseNotes":"old"}}}'
+}
+scenario notes "$LIVE_ONLY"
+serve GET_APP_submissions_83 "$(with_listings 83 Published 2.6.0.0)"
+serve POST_APP_submissions "$(with_listings 90 PendingCommit 2.6.0.0)"
+RELEASE_NOTES_FILE="$NOTES" run
+expect_status 0; expect_result published
+sent PUT_APP_submissions_90 | jq -e '.listings["de-de"].baseListing == {description:"Handgeschrieben",releaseNotes:"Deutsche Notizen"}
+  and .listings["en-gb"].baseListing.releaseNotes == "English notes"
+  and (.listings | keys) == ["de-de","en-gb"]' >/dev/null \
+  || fail "the release notes were not written into every listing"
+ok "release notes reach every listing, en-us filling in for a language the file does not name"
+
+printf '%s' '{"version":"2.6.0","notes":{"en-us":"Stale"}}' > "$NOTES"
+scenario notes-stale "$LIVE_ONLY"
+serve GET_APP_submissions_83 "$(with_listings 83 Published 2.6.0.0)"
+serve POST_APP_submissions "$(with_listings 90 PendingCommit 2.6.0.0)"
+RELEASE_NOTES_FILE="$NOTES" run
+expect_status 0; expect_result published
+sent PUT_APP_submissions_90 | jq -e '.listings["de-de"].baseListing.releaseNotes == "alt"' >/dev/null \
+  || fail "notes for another version were written"
+ok "release notes for another version leave the listings alone"
+
 scenario adopt-fails "$WITH_PENDING"
 serve GET_APP_submissions_83 "$(submission 83 Published 2.6.0.0)"
 serve GET_APP_submissions_84 "$(submission 84 PendingCommit 2.6.0.0)"
