@@ -79,6 +79,7 @@ jobs:
             scripts/test_store_pricing.sh
             store/pricing.json
             store/pricing-paid.json
+            store/release-notes.json
           sparse-checkout-cone-mode: false
 
       # Offline, against a fake API: a broken script fails here, before it
@@ -121,6 +122,9 @@ jobs:
           PRICING_FILE: ${{ github.event_name != 'workflow_dispatch' && 'store/pricing.json' || inputs.pricing_file }}
           DRY_RUN: ${{ inputs.mode == 'dry-run' && '1' || '0' }}
           DRAFT_BACKUP_DIR: ${{ runner.temp }}/store-draft
+          # "What's new" for every listing language, applied only to the
+          # version the file names.
+          RELEASE_NOTES_FILE: store/release-notes.json
         run: |
           scripts/publish_store.sh \
             "pkg/wsl2-distro-manager-${{ steps.resolve.outputs.tag }}-unsigned.msix"

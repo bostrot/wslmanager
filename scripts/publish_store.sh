@@ -67,6 +67,10 @@
 #                 the clone's pricing must round-trip on its own (see above)
 #   DRY_RUN=1     create, PUT, read back, report, delete; never upload/commit
 #   DRAFT_BACKUP_DIR  where to save a UI-made draft before it is replaced
+#   RELEASE_NOTES_FILE  "What's new" per listing language (see
+#                 store/release-notes.json). Written into every listing the
+#                 submission has, but only when its version is the one
+#                 being published; otherwise the clone's notes stay
 # Argument:
 #   $1  path to the .msix to publish (its manifest version is what is
 #       compared against the Store's; nothing is uploaded in a dry run)
@@ -285,6 +289,26 @@ EOF
                 minimumSystemRam: "None" } ]
         )
     ' <<<"$PRICED")
+  fi
+
+  # "What's new" used to be typed into every listing by hand, which a
+  # release cannot wait for: the publish runs the moment the release exists.
+  # A listing language the file does not name gets its en-us text.
+  if [ "${DRY_RUN:-0}" != "1" ] && [ -n "${RELEASE_NOTES_FILE:-}" ]; then
+    [ -f "$RELEASE_NOTES_FILE" ] || { echo "No such release notes file: $RELEASE_NOTES_FILE" >&2; exit 1; }
+    NOTES_VERSION=$(jq -r '.version // empty' "$RELEASE_NOTES_FILE")
+    if [ "$VERSION" = "$NOTES_VERSION" ] || [ "$VERSION" = "$NOTES_VERSION.0" ]; then
+      jq -e '.notes["en-us"] | type == "string" and length > 0' "$RELEASE_NOTES_FILE" >/dev/null \
+        || { echo "$RELEASE_NOTES_FILE: notes has no en-us text" >&2; exit 1; }
+      echo "What's new from $RELEASE_NOTES_FILE for $(jq -r '.listings // {} | keys | join(", ")' <<<"$BODY")."
+      BODY=$(jq --argjson notes "$(jq -c .notes "$RELEASE_NOTES_FILE")" '
+        .listings |= ((. // {}) | with_entries(
+          .key as $locale
+          | .value.baseListing.releaseNotes = ($notes[$locale | ascii_downcase] // $notes["en-us"])))
+      ' <<<"$BODY")
+    else
+      echo "$RELEASE_NOTES_FILE is for ${NOTES_VERSION:-<no version>}, not $VERSION; keeping the listings' own What's new."
+    fi
   fi
 
   # Belt and braces: the pricing block leaves exactly as decided above — the
