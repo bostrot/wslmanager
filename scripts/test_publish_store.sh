@@ -63,6 +63,8 @@ elif [ "$method" = "DELETE" ]; then
   code=204
 elif [[ "$key" == *_commit ]]; then
   response='{"status":"CommitStarted"}'
+elif [[ "$key" == *_status ]]; then
+  response='{"status":"PreProcessing"}'
 else
   code=404 response='{"code":"NotFound"}'
 fi
@@ -72,7 +74,7 @@ FAKE
 chmod +x "$WORK/bin/curl"
 export PATH="$WORK/bin:$PATH"
 export STORE_TENANT_ID=tenant STORE_CLIENT_ID=client STORE_CLIENT_SECRET=secret STORE_APP_ID=APP
-export PRICING_FILE=store/pricing.json
+export PRICING_FILE=store/pricing.json STORE_POLL_SECONDS=0
 
 # A package whose manifest says 2.6.1.0, laid out the way msix:create writes it.
 mkdir -p "$WORK/msix"
@@ -167,13 +169,24 @@ with_listings() { # id status version
 scenario notes "$LIVE_ONLY"
 serve GET_APP_submissions_83 "$(with_listings 83 Published 2.6.0.0)"
 serve POST_APP_submissions "$(with_listings 90 PendingCommit 2.6.0.0)"
+serve GET_APP_submissions_90 "$(with_listings 90 PendingCommit 2.6.1.0 | jq -c '.listings["de-de"].baseListing.releaseNotes = "Deutsche Notizen" | .listings["en-gb"].baseListing.releaseNotes = "English notes"')"
 RELEASE_NOTES_FILE="$NOTES" run
 expect_status 0; expect_result published
+grep -q "What's new is stored in every listing" "$FAKE_STATE/stdout" || fail "the stored notes were not checked"
 sent PUT_APP_submissions_90 | jq -e '.listings["de-de"].baseListing == {description:"Handgeschrieben",releaseNotes:"Deutsche Notizen"}
   and .listings["en-gb"].baseListing.releaseNotes == "English notes"
   and (.listings | keys) == ["de-de","en-gb"]' >/dev/null \
   || fail "the release notes were not written into every listing"
 ok "release notes reach every listing, en-us filling in for a language the file does not name"
+
+scenario notes-dropped "$LIVE_ONLY"
+serve GET_APP_submissions_83 "$(with_listings 83 Published 2.6.0.0)"
+serve POST_APP_submissions "$(with_listings 90 PendingCommit 2.6.0.0)"
+serve GET_APP_submissions_90 "$(with_listings 90 PreProcessing 2.6.1.0)"
+RELEASE_NOTES_FILE="$NOTES" run
+expect_status 0; expect_result published
+grep -q "did not keep What's new for: de-de, en-gb" "$FAKE_STATE/stdout" || fail "notes the Store dropped were not reported"
+ok "notes the Store did not keep are reported as a warning"
 
 printf '%s' '{"version":"2.6.0","notes":{"en-us":"Stale"}}' > "$NOTES"
 scenario notes-stale "$LIVE_ONLY"
@@ -184,6 +197,25 @@ expect_status 0; expect_result published
 sent PUT_APP_submissions_90 | jq -e '.listings["de-de"].baseListing.releaseNotes == "alt"' >/dev/null \
   || fail "notes for another version were written"
 ok "release notes for another version leave the listings alone"
+
+scenario commit-failed "$LIVE_ONLY"
+serve GET_APP_submissions_83 "$(submission 83 Published 2.6.0.0)"
+serve POST_APP_submissions "$(submission 90 PendingCommit 2.6.0.0)"
+serve GET_APP_submissions_90_status '{"status":"CommitStarted","statusDetails":{"errors":[]}}'
+serve GET_APP_submissions_90_status.again '{"status":"CommitFailed","statusDetails":{"errors":[{"code":"InvalidParameterValue","details":"fr-FR listing is incomplete"}]}}'
+run
+expect_status 1; not_called DELETE_
+grep -q "fr-FR listing is incomplete" "$FAKE_STATE/stderr" || fail "the commit errors were not printed"
+[ "$(grep -cx GET_APP_submissions_90_status "$FAKE_STATE/calls")" = 2 ] || fail "the commit was not polled until it failed"
+ok "a commit that fails while processing fails the run and says why"
+
+scenario refuse-shows-errors "$WITH_PENDING"
+serve GET_APP_submissions_83 "$(submission 83 Published 2.6.0.0)"
+serve GET_APP_submissions_84 "$(submission 84 CommitFailed 2.6.0.0 | jq -c '.statusDetails = {errors:[{code:"InvalidState",details:"listing incomplete"}]}')"
+run
+expect_status 1; read_only
+grep -q "InvalidState: listing incomplete" "$FAKE_STATE/stderr" || fail "the pending submission's errors were not printed"
+ok "a failed pending submission is refused with its errors"
 
 scenario adopt-fails "$WITH_PENDING"
 serve GET_APP_submissions_83 "$(submission 83 Published 2.6.0.0)"

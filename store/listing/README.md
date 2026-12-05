@@ -21,9 +21,10 @@ back what customers see afterwards.
 ## What changed against the live listing (2026-12-04)
 
 - **French.** The app ships eleven UI languages, French included, so the
-  feature bullet says so. The MSIX now declares fr-FR as well; Partner
-  Center has no fr-FR listing yet, so France keeps the English listing until
-  one is added.
+  feature bullet says so. The MSIX now declares fr-FR as well, which made
+  Partner Center add an empty fr-FR listing and fail 2.8.0's commit; the
+  listing was marked Removed in submission 86 (like ko-KR), so France keeps
+  the English listing until a French one is written.
 
 ## What changed against the live listing (2026-12-02)
 
