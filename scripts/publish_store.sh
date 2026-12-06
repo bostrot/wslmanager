@@ -67,6 +67,8 @@
 #                 the clone's pricing must round-trip on its own (see above)
 #   DRY_RUN=1     create, PUT, read back, report, delete; never upload/commit
 #   DRAFT_BACKUP_DIR  where to save a UI-made draft before it is replaced
+#   STORE_COMMIT_WAIT  seconds to wait for a commit to be processed
+#                 (default 900); STORE_POLL_SECONDS between reads (15)
 #   RELEASE_NOTES_FILE  "What's new" per listing language (see
 #                 store/release-notes.json). Written into every listing the
 #                 submission has, but only when its version is the one
@@ -134,6 +136,11 @@ finish() {
   exit 0
 }
 
+# What the API says is wrong with a submission, one line per error.
+status_errors() {
+  jq -r '(.statusDetails.errors // [])[] | "  \(.code // "error"): \(.details // "")"'
+}
+
 # Highest version among the packages a submission keeps (a package already
 # marked PendingDelete is on its way out). Empty when it has none.
 package_version() {
@@ -197,11 +204,22 @@ if [ -n "$PENDING" ]; then
       ;;
     *)
       echo "Submission $PENDING is $PENDING_STATUS. Not touching it: look at it in Partner Center, fix or delete it, then re-run." >&2
+      status_errors <<<"$PENDING_SUBMISSION" >&2
       echo "$SUBMISSIONS_URL/$PENDING" >&2
       exit 1
       ;;
   esac
 fi
+
+# The listings (comma-separated) whose stored What's new is not what BODY
+# sent, given the submission as the API returns it.
+stale_notes() {
+  jq -rn --argjson sent "$(jq -c '.listings // {}' <<<"$BODY")" --argjson stored "$1" '
+      [ $sent | to_entries[]
+        | .key as $k | .value.baseListing.releaseNotes as $want
+        | select($want != null and ($stored.listings[$k].baseListing.releaseNotes // null) != $want)
+        | $k ] | join(", ")'
+}
 
 # A submission this run made: a failure from here on would strand it as the
 # pending one, so the trap removes it.
@@ -232,7 +250,9 @@ trap 'cleanup_submission; rm -rf "$WORK"' EXIT
 
 MSIX_NAME="$(basename "$MSIX_PATH")"
 
-# Sets PRICED and BODY from SUBMISSION.
+# Sets PRICED and BODY from SUBMISSION, and NOTES_SENT when the release
+# notes went into the listings.
+NOTES_SENT=""
 build_body() {
   PRICE_ID=$(jq -r '.pricing.priceId // empty' <<<"$SUBMISSION")
   if [ -n "${PRICING_FILE:-}" ]; then
@@ -276,7 +296,7 @@ EOF
   if [ "${DRY_RUN:-0}" = "1" ]; then
     # Packages untouched: nothing to upload, so the submission can be deleted
     # cleanly afterwards. Only the pricing goes out.
-    echo "DRY RUN: sending pricing only, no package change."
+    echo "DRY RUN: sending pricing (and What's new) only, no package change."
     BODY="$PRICED"
   else
     echo "Replacing the packages with $MSIX_NAME..."
@@ -294,13 +314,14 @@ EOF
   # "What's new" used to be typed into every listing by hand, which a
   # release cannot wait for: the publish runs the moment the release exists.
   # A listing language the file does not name gets its en-us text.
-  if [ "${DRY_RUN:-0}" != "1" ] && [ -n "${RELEASE_NOTES_FILE:-}" ]; then
+  if [ -n "${RELEASE_NOTES_FILE:-}" ]; then
     [ -f "$RELEASE_NOTES_FILE" ] || { echo "No such release notes file: $RELEASE_NOTES_FILE" >&2; exit 1; }
     NOTES_VERSION=$(jq -r '.version // empty' "$RELEASE_NOTES_FILE")
     if [ "$VERSION" = "$NOTES_VERSION" ] || [ "$VERSION" = "$NOTES_VERSION.0" ]; then
       jq -e '.notes["en-us"] | type == "string" and length > 0' "$RELEASE_NOTES_FILE" >/dev/null \
         || { echo "$RELEASE_NOTES_FILE: notes has no en-us text" >&2; exit 1; }
       echo "What's new from $RELEASE_NOTES_FILE for $(jq -r '.listings // {} | keys | join(", ")' <<<"$BODY")."
+      NOTES_SENT=1
       BODY=$(jq --argjson notes "$(jq -c .notes "$RELEASE_NOTES_FILE")" '
         .listings |= ((. // {}) | with_entries(
           .key as $locale
@@ -373,6 +394,10 @@ if [ "${DRY_RUN:-0}" = "1" ]; then
   GOT_PRICING=$(jq -cS '.pricing | {priceId, marketSpecificPricings}' <<<"$STORED")
   echo "Sent:   $SENT_PRICING"
   echo "Stored: $GOT_PRICING"
+  if [ -n "$NOTES_SENT" ]; then
+    STALE=$(stale_notes "$STORED")
+    echo "What's new: ${STALE:+not stored for $STALE}${STALE:-stored as sent}."
+  fi
   # Delete before judging, so a failed dry run never leaves a submission
   # behind to block the next real one.
   request DELETE "$API/$STORE_APP_ID/submissions/$SUBMISSION_ID" >/dev/null
@@ -403,6 +428,40 @@ case "$STATUS" in
   CommitStarted|PendingPublication|Publishing|Published) ;;
   *) echo "Unexpected status after commit: $STATUS" >&2; exit 1 ;;
 esac
+
+# The commit is processed after the call returns, and that is where the
+# package and listings are validated. 2.8.0 reported CommitStarted here and
+# went CommitFailed minutes later (its package declared fr-FR, which had no
+# listing), with nothing in the log to say so. Wait for the outcome.
+WAITED=0
+while [ "$STATUS" = CommitStarted ] && [ "$WAITED" -lt "${STORE_COMMIT_WAIT:-900}" ]; do
+  sleep "${STORE_POLL_SECONDS:-15}"
+  WAITED=$((WAITED + ${STORE_POLL_SECONDS:-15}))
+  SUBMISSION_STATUS=$(request GET "$API/$STORE_APP_ID/submissions/$SUBMISSION_ID/status") || break
+  STATUS=$(jq -r '.status // "unknown"' <<<"$SUBMISSION_STATUS")
+done
+echo "Submission $SUBMISSION_ID is $STATUS."
+if [ "$STATUS" = CommitFailed ]; then
+  echo "Partner Center could not process submission $SUBMISSION_ID:" >&2
+  status_errors <<<"$SUBMISSION_STATUS" >&2
+  echo "Fix it in Partner Center and submit it there: $SUBMISSIONS_URL/$SUBMISSION_ID" >&2
+  exit 1
+fi
+
+# The listings as the API stored them. For 2.8.0 the PUT carried the notes
+# and Partner Center still showed 2.7's; whether that was the failed commit
+# or the API ignoring the field, a mismatch here says which.
+if [ -n "$NOTES_SENT" ]; then
+  STORED=$(request GET "$API/$STORE_APP_ID/submissions/$SUBMISSION_ID") || STORED='{}'
+  STALE=$(stale_notes "$STORED")
+  if [ -n "$STALE" ]; then
+    MESSAGE="The Store did not keep What's new for: $STALE. Paste it from $RELEASE_NOTES_FILE in Partner Center."
+    echo "::warning title=Microsoft Store::$MESSAGE"
+    [ -z "${GITHUB_STEP_SUMMARY:-}" ] || printf '%s\n\n' "$MESSAGE" >> "$GITHUB_STEP_SUMMARY"
+  else
+    echo "What's new is stored in every listing."
+  fi
+fi
 
 if [ -n "$REPLACED" ]; then
   finish replaced "Draft submission $REPLACED was made in Partner Center and the API cannot update it, so it was deleted (anything edited on it did not carry over; the workflow keeps it as the store-draft artifact). Submission $SUBMISSION_ID with $VERSION is now $STATUS. $SUBMISSIONS_URL/$SUBMISSION_ID" warn

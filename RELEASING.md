@@ -35,6 +35,17 @@ submission has gone through, or commit the draft yourself before a release.
 listing language (a language without its own text gets `en-us`). The
 publish writes them into each listing, and only for that version, so update
 the file in the version bump PR.
+After committing, the publish waits for Partner Center to process the
+submission, fails with the API's own errors if that fails, and warns when a
+listing did not keep the notes it was sent. For 2.8.0 Partner Center still
+showed the 2.7 notes after the commit failed; if the warning appears on a
+good commit, paste the notes in Partner Center before certification ends.
+
+**Package languages need a listing.** Every language in
+`msix_config.languages` needs a Store listing, or must be marked Removed
+under Store listings (ko-KR and, since 2.8.0, fr-FR are). Otherwise Partner
+Center adds an empty listing and the commit fails (`CommitFailed`), which is
+what happened to 2.8.0's first submission.
 
 Prices are stated in `store/pricing.json`; never edit them in the Partner
 Center UI (see `AGENTS.md`).
