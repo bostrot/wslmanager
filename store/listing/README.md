@@ -18,6 +18,13 @@ flight (see *Store pricing and `publish-store.yml`* in `AGENTS.md`).
 `dart run scripts/check_store_listing.dart --market DE --locale de-DE` reads
 back what customers see afterwards.
 
+## What changed against the live listing (2026-12-06)
+
+- **French listing.** `fr-FR.md` is new: the en-US listing in French, with
+  the app's own French names for its screens and options. fr-FR is marked
+  Removed in Partner Center since 2.8.0; add it back there with this text
+  and the existing screenshots.
+
 ## What changed against the live listing (2026-12-04)
 
 - **French.** The app ships eleven UI languages, French included, so the

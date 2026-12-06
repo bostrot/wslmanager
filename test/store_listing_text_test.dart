@@ -14,7 +14,7 @@ const _searchTermsMax = 7;
 const _searchTermLengthMax = 30;
 const _searchTermWordsMax = 21;
 
-const _locales = ['en-US', 'de-DE'];
+const _locales = ['en-US', 'de-DE', 'fr-FR'];
 
 /// The `## <name>` sections of one listing file, body trimmed.
 Map<String, String> _sections(String source) {
