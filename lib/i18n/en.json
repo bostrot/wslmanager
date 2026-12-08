@@ -1148,6 +1148,8 @@
   "startedcontainer-text": "Started %s",
   "stoppedcontainer-text": "Stopped %s",
   "restartedcontainer-text": "Restarted %s",
+  "resume-text": "Resume",
+  "resumedcontainer-text": "Resumed %s",
   "deletedcontainer-text": "Deleted container %s",
   "containerengine-text": "Container engine",
   "containerenginehint-text": "Which engine the Containers screen and the AI tools drive. Automatic uses Docker when it is installed, otherwise Podman, otherwise WSL's own engine.",

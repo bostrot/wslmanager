@@ -1148,6 +1148,8 @@
   "startedcontainer-text": "%s elindítva",
   "stoppedcontainer-text": "%s leállítva",
   "restartedcontainer-text": "%s újraindítva",
+  "resume-text": "Folytatás",
+  "resumedcontainer-text": "%s folytatva",
   "deletedcontainer-text": "%s konténer törölve",
   "containerengine-text": "Konténermotor",
   "containerenginehint-text": "Melyik motort használja a Konténerek képernyő és az MI-eszközök. Az automatikus a Dockert használja, ha telepítve van, egyébként a Podmant, végül a WSL saját motorját.",
