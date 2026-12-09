@@ -20,7 +20,7 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-11-30 · Localization · Download progress, sync and download-failure notices are whole translated sentences with the name and numbers in placeholders (Japanese/Korean/Turkish word order, Turkish `%42`, "Layer" no longer English) · https://github.com/bostrot/wslmanager/pull/343
 - 2026-12-01 · Feature · Mark the default WSL instance (the one a plain `wsl` opens) on its Home row and add a "Make default" button to every other row · https://github.com/bostrot/wslmanager/pull/344
 - 2026-12-02 · Feature · Containers rows show the health check verdict (healthy / unhealthy / starting), a state dot, the engine's own status text, and "Restarting"/"Paused" instead of folding those into running/stopped · https://github.com/bostrot/wslmanager/pull/348
-- 2026-12-09 · User experience · Start, Stop, Make default, Rename and Delete on a Home row show their result at once (the list re-reads right away and again 1.5 s later) instead of after the next 5 s poll · PR_LINK
+- 2026-12-09 · User experience · Start, Stop, Make default, Rename and Delete on a Home row show their result at once (the list re-reads right away and again 1.5 s later) instead of after the next 5 s poll · https://github.com/bostrot/wslmanager/pull/357
 
 ## Lessons from reviews
 
