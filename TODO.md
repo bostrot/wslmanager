@@ -177,7 +177,7 @@ network lockdown (wsl.conf / firewall) is a research item, not a quick fix.
 
 ### Push `images.json` to the CDN — the one manual step left from the audit
 The repo copy of `images.json` is **not** the runtime source in release: the
-app fetches `https://n8n.aachen.dev/webhook/cdn/images.json` first and falls
+app fetches `https://account.bostrot.com/webhook/cdn/images.json` (until 2.8.0: n8n.aachen.dev) first and falls
 back to the bundled asset only when that request fails. Measured 2026-08-31:
 the endpoint currently answers **HTTP 200 with an empty body**, so release
 users are living on their installer's bundled copy anyway — one more reason
