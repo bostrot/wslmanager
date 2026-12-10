@@ -14,6 +14,7 @@ import 'package:wsl2distromanager/api/wsl_args.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/logging.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 
 /// One VM as `vmctl list` reports it.
 class AppleVmInfo {
@@ -955,7 +956,7 @@ class AppleVmApi extends VmBackend {
       if (!disk.existsSync()) return '';
       final size = disk.lengthSync();
       if (size <= 0) return '';
-      final allocated = '${(size / 1024 / 1024 / 1024).toStringAsFixed(2)} GB';
+      final allocated = '${formatDecimal(size / 1024 / 1024 / 1024, 2)} GB';
       // The image is sparse, so its logical length is the *allocated* size
       // every VM shows identically. Real usage comes from the file's blocks
       // (`du`), probed in the background; until the first probe answers the
@@ -979,7 +980,7 @@ class AppleVmApi extends VmBackend {
               result.stdout.toString().trim().split(RegExp(r'\s+')).first);
           if (kb == null || kb < 0) return;
           _diskUsageLabels[distribution] =
-              '${(kb / 1024 / 1024).toStringAsFixed(2)} GB';
+              '${formatDecimal(kb / 1024 / 1024, 2)} GB';
         })
         .catchError((_) {})
         .whenComplete(() => _diskUsageProbes.remove(distribution));
@@ -999,7 +1000,7 @@ class AppleVmApi extends VmBackend {
       final vm = await vmInfo(distribution);
       if (vm == null || vm.diskSizeBytes <= 0) return null;
       final size = vm.diskSizeBytes / 1024 / 1024 / 1024;
-      return '${'size-text'.i18n()}: ${size.toStringAsFixed(2)} GB';
+      return '${'size-text'.i18n()}: ${formatDecimal(size, 2)} GB';
     } catch (error, stack) {
       logDebug(error, stack, null);
       return null;
