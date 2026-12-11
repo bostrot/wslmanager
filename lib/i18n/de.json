@@ -1149,6 +1149,8 @@
   "startedcontainer-text": "%s gestartet",
   "stoppedcontainer-text": "%s gestoppt",
   "restartedcontainer-text": "%s neu gestartet",
+  "resume-text": "Fortsetzen",
+  "resumedcontainer-text": "%s fortgesetzt",
   "deletedcontainer-text": "Container %s gelöscht",
   "containerengine-text": "Container-Engine",
   "containerenginehint-text": "Welche Engine die Container-Seite und die KI-Werkzeuge steuern. Automatisch nutzt Docker, sofern installiert, sonst Podman, sonst die WSL-eigene Engine.",

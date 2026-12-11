@@ -258,6 +258,15 @@ void main() {
       expect(shell.calls.last, ['podman', 'restart', 'web']);
     });
 
+    test('a paused container is resumed with unpause', () async {
+      final api = service();
+      await api.unpause(ContainerEngine.docker, 'cache');
+      expect(shell.calls.last, ['docker', 'unpause', 'cache']);
+
+      await api.unpause(ContainerEngine.podman, 'cache');
+      expect(shell.calls.last, ['podman', 'unpause', 'cache']);
+    });
+
     test('remove only forces when asked', () async {
       final api = service();
       await api.remove(ContainerEngine.docker, 'web');
@@ -578,6 +587,8 @@ void main() {
       for (final read in [
         () => api.diskUsage(ContainerEngine.wslc),
         () => api.processes(ContainerEngine.wslc, 'web'),
+        // No pause verb is documented for `wslc`, so there is none to undo.
+        () => api.unpause(ContainerEngine.wslc, 'web'),
       ]) {
         await expectLater(
             read(),

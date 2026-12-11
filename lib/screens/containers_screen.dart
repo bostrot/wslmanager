@@ -147,8 +147,10 @@ class _ContainersPageState extends State<ContainersPage> {
           // A running container is only removed after the user asked for it
           // by name in this dialog; without the force flag the engine would
           // refuse and the answer would be an error nobody can act on.
+          // A paused container is refused the same way.
           () => _service.remove(container.engine, container.ref,
-              force: container.state.isRunning),
+              force: container.state.isRunning ||
+                  container.state == ContainerState.paused),
           'deletedcontainer-text'.i18n([container.ref]),
         );
       },
@@ -327,6 +329,9 @@ class _ContainersPageState extends State<ContainersPage> {
   Widget _row(BuildContext context, ContainerInfo container) {
     final busy = _busy.contains('${container.engine.executable}/${container.ref}');
     final running = container.state.isRunning;
+    // The engines refuse `start` for a paused container, so its toggle
+    // resumes it instead.
+    final paused = container.state == ContainerState.paused;
     // Image, engine and ports say which of two same-named containers this is;
     // the state word is in the header where the eye already is. The engine's
     // own status goes last: "Restarting (1) 4 seconds ago" or "Exited (137)"
@@ -388,10 +393,16 @@ class _ContainersPageState extends State<ContainersPage> {
                         container,
                         () => running
                             ? _service.stop(container.engine, container.ref)
-                            : _service.start(container.engine, container.ref),
+                            : paused
+                                ? _service.unpause(
+                                    container.engine, container.ref)
+                                : _service.start(
+                                    container.engine, container.ref),
                         (running
                                 ? 'stoppedcontainer-text'
-                                : 'startedcontainer-text')
+                                : paused
+                                    ? 'resumedcontainer-text'
+                                    : 'startedcontainer-text')
                             .i18n([container.ref]),
                       ),
               child: Row(
@@ -399,7 +410,12 @@ class _ContainersPageState extends State<ContainersPage> {
                 children: [
                   Icon(running ? FluentIcons.stop : FluentIcons.play),
                   const SizedBox(width: 10),
-                  Text((running ? 'stop-text' : 'start-text').i18n()),
+                  Text((running
+                          ? 'stop-text'
+                          : paused
+                              ? 'resume-text'
+                              : 'start-text')
+                      .i18n()),
                 ],
               ),
             ),
