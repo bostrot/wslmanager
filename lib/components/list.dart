@@ -39,6 +39,9 @@ List<String> filterInstances(List<String> names, String query) {
   return names.where((n) => n.toLowerCase().contains(needle)).toList();
 }
 
+/// How long after a row action the list takes its second look.
+const kActionFollowUpReload = Duration(milliseconds: 1500);
+
 class DistroListState extends State<DistroList> {
   Map<String, bool> hover = {};
   bool isSyncing = false;
@@ -112,6 +115,7 @@ class DistroListState extends State<DistroList> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _followUpReload?.cancel();
     _filterFocus.dispose();
     _filterController.dispose();
     _listFocus.dispose();
@@ -370,6 +374,22 @@ class DistroListState extends State<DistroList> {
     }
   }
 
+  /// The second look a row action gets, see [_reloadAfterAction].
+  Timer? _followUpReload;
+
+  /// A row's action changed what the list shows: ask now instead of at the
+  /// next poll, and once more shortly after. On WSL, Start returns as soon
+  /// as the terminal is launched, a moment before `wsl --list --running`
+  /// names the instance, so the first answer can still say stopped.
+  void _reloadAfterAction() {
+    if (!mounted) return;
+    setState(() => reloadTick++);
+    _followUpReload?.cancel();
+    _followUpReload = Timer(kActionFollowUpReload, () {
+      if (mounted) setState(() => reloadTick++);
+    });
+  }
+
   void reloadEvery5Seconds() async {
     for (;;) {
       await Future.delayed(const Duration(seconds: 5));
@@ -482,6 +502,7 @@ class DistroListState extends State<DistroList> {
               isDefault: item == defaultInstance,
               selected: item == _selected,
               onSelect: () => _select(item),
+              onChanged: _reloadAfterAction,
               rows: _rows,
             ));
           }

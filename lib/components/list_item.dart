@@ -48,6 +48,7 @@ class ListItem extends StatefulWidget {
       this.isDefault = false,
       this.selected = false,
       this.onSelect,
+      this.onChanged,
       this.rows});
   final List<String> running;
   final String item;
@@ -64,6 +65,11 @@ class ListItem extends StatefulWidget {
 
   /// A pointer went down on the row, so it becomes the selection.
   final VoidCallback? onSelect;
+
+  /// An action on the row changed what the list shows (started, stopped,
+  /// renamed, deleted, made default), so the list should ask again now
+  /// rather than at its next poll.
+  final VoidCallback? onChanged;
 
   /// Where the list finds this row's state to run a key on it. Not a
   /// [GlobalKey]: the row's [ValueKey] is what keeps its state attached to
@@ -178,11 +184,13 @@ class ListItemState extends State<ListItem> {
     stopInstance();
   }
 
-  void rename() => renameInstanceDialog(widget.item, hostContext: context);
+  void rename() => renameInstanceDialog(widget.item,
+      hostContext: context, onDone: widget.onChanged);
 
   void duplicate() => copyDialog(widget.item, hostContext: context);
 
-  void delete() => deleteInstanceDialog(api, widget.item, hostContext: context);
+  void delete() => deleteInstanceDialog(api, widget.item,
+      hostContext: context, onDone: widget.onChanged);
 
   void syncing(var item) {
     setState(() {
@@ -522,6 +530,13 @@ class ListItemState extends State<ListItem> {
     if (mounted) setState(() => busyAction = action);
   }
 
+  /// Ends a start, stop or console boot: the spinner goes and the list
+  /// re-reads which instances run, whether or not the action worked.
+  void _finish() {
+    _setBusy(null);
+    widget.onChanged?.call();
+  }
+
   /// Terminal.app on the running VM: signed in as its own account over SSH
   /// where that works, its serial console otherwise.
   ///
@@ -563,7 +578,7 @@ class ListItemState extends State<ListItem> {
           '${'startfailed-text'.i18n([distroLabel(widget.item)])} $error',
           severity: InfoBarSeverity.error);
     } finally {
-      _setBusy(null);
+      _finish();
     }
   }
 
@@ -595,7 +610,7 @@ class ListItemState extends State<ListItem> {
           severity: InfoBarSeverity.error);
       diagnoseWithAi(failure.details);
     } finally {
-      _setBusy(null);
+      _finish();
     }
   }
 
@@ -642,7 +657,7 @@ class ListItemState extends State<ListItem> {
           severity: InfoBarSeverity.error);
       diagnoseWithAi(failure.details);
     } finally {
-      _setBusy(null);
+      _finish();
     }
   }
 }
@@ -939,7 +954,7 @@ class Bar extends StatelessWidget {
                       // as renaming (audit LN-06).
                       icon: const Icon(FluentIcons.edit, size: 16.0),
                       onPressed: () => renameInstanceDialog(widget.item,
-                          hostContext: context),
+                          hostContext: context, onDone: widget.onChanged),
                     ),
                   ),
                 ),
@@ -1119,7 +1134,8 @@ class Bar extends StatelessWidget {
                         icon: const Icon(FluentIcons.favorite_star, size: 16.0),
                         onPressed: widget.isDefault
                             ? null
-                            : () => makeDefaultInstance(api, widget.item)),
+                            : () => makeDefaultInstance(api, widget.item,
+                                onDone: widget.onChanged)),
                   ),
                 ),
               ),
@@ -1158,7 +1174,7 @@ class Bar extends StatelessWidget {
                         icon: Icon(FluentIcons.delete,
                             size: 16.0, color: destructiveColor(context)),
                         onPressed: () => deleteInstanceDialog(api, widget.item,
-                            hostContext: context)),
+                            hostContext: context, onDone: widget.onChanged)),
                   ),
                 ),
               ),
@@ -1171,7 +1187,8 @@ class Bar extends StatelessWidget {
 }
 
 /// Rename [item]: the row's pencil and F2.
-void renameInstanceDialog(String item, {BuildContext? hostContext}) {
+void renameInstanceDialog(String item,
+    {BuildContext? hostContext, VoidCallback? onDone}) {
   dialog(
       item: item,
       hostContext: hostContext,
@@ -1187,12 +1204,13 @@ void renameInstanceDialog(String item, {BuildContext? hostContext}) {
         Notify.message(
             'renamedinstance-text'.i18n([distroLabel(item), inputText]),
             severity: InfoBarSeverity.success);
+        onDone?.call();
       });
 }
 
 /// Delete [item] once the user confirms: the row's bin and the Delete key.
 void deleteInstanceDialog(VmBackend api, String item,
-    {BuildContext? hostContext}) {
+    {BuildContext? hostContext, VoidCallback? onDone}) {
   dialog(
       item: item,
       hostContext: hostContext,
@@ -1219,18 +1237,22 @@ void deleteInstanceDialog(VmBackend api, String item,
               severity: InfoBarSeverity.error);
           diagnoseWithAi(failure.details);
         }
+        onDone?.call();
       });
 }
 
-/// Make [item] the instance a bare `wsl` opens, and say how that went. The
-/// row's mark follows on the list's next poll.
-Future<void> makeDefaultInstance(VmBackend api, String item) async {
+/// Make [item] the instance a bare `wsl` opens, and say how that went.
+/// [onDone] runs either way, so the row's mark moves without waiting for
+/// the list's next poll.
+Future<void> makeDefaultInstance(VmBackend api, String item,
+    {VoidCallback? onDone}) async {
   VmCommandOutput out;
   try {
     out = await api.setDefaultInstance(item);
   } catch (e) {
     out = VmCommandOutput(1, '', '$e');
   }
+  onDone?.call();
   if (out.ok) {
     Notify.message('defaultinstanceset-text'.i18n([distroLabel(item)]),
         severity: InfoBarSeverity.success);

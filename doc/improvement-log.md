@@ -21,12 +21,13 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-01 · Feature · Mark the default WSL instance (the one a plain `wsl` opens) on its Home row and add a "Make default" button to every other row · https://github.com/bostrot/wslmanager/pull/344
 - 2026-12-02 · Feature · Containers rows show the health check verdict (healthy / unhealthy / starting), a state dot, the engine's own status text, and "Restarting"/"Paused" instead of folding those into running/stopped · https://github.com/bostrot/wslmanager/pull/348
 - 2026-12-08 · Bug fix · A paused container's row offers Resume (`docker/podman unpause`) instead of a Start the engine refuses, and Delete forces the removal of a paused container like a running one · https://github.com/bostrot/wslmanager/pull/356
+- 2026-12-09 · User experience · Start, Stop, Make default, Rename and Delete on a Home row show their result at once (the list re-reads right away and again 1.5 s later) instead of after the next 5 s poll · https://github.com/bostrot/wslmanager/pull/357
 - 2026-12-10 · Localization · Sizes, transfer speeds and download progress use the app language's decimal separator (`1,50 GB` in German, French, Spanish, Portuguese, Hungarian, Turkish) instead of always a point · https://github.com/bostrot/wslmanager/pull/358
 
 ## Lessons from reviews
 
-- None yet: #323–#348 merged without review comments, and no
-  `daily-improvement` PR has been closed unmerged (checked 2026-12-10).
+- None yet: #323–#358 merged without review comments, and no
+  `daily-improvement` PR has been closed unmerged (checked 2026-12-11).
 
 ## Ideas backlog
 
@@ -82,9 +83,10 @@ One line per run of the daily improvement job: date · area · change · PR.
   still MCP/terminal-only. A per-row "Convert to WSL 1/2" needs a
   confirmation and a progress state (it rewrites the disk), so it is a run
   of its own.
-- **Refresh the list right after a row action.** Start, stop and now "Make
-  default" wait for the next 5 s poll to show their effect. A callback from
-  the row to `DistroListState` (the F5 path) would make them immediate.
+- **Row actions outside the row.** The tray menu, the MCP tools and the web
+  dashboard start and stop instances too; Home still waits for its poll
+  after those. A change notifier on the backend (or `KeepAliveService`'s
+  reconcile) could tell the list the same way the row's `onChanged` does.
 - **Resume through MCP.** `container_start` on a paused container still
   sends `start`; it could call `ContainerService.unpause` for a paused one, as
   the screen now does. Also check on a WSL 2.9.3+ host whether `wslc` has
