@@ -1,15 +1,15 @@
 {
-  "version": "2.8.0",
+  "version": "2.8.1",
   "notes": {
-    "en-us": "WSL Manager 2.8\n• French translation\n• Set the default instance from its row\n• Container health checks and status\n• Copying instances fixed in the Store version\n• Closing a terminal no longer quits the app\n• AI Workspace fixes\n• Bug fixes",
-    "de-de": "WSL Manager 2.8\n• Französische Übersetzung\n• Standardinstanz direkt in der Liste festlegen\n• Integritätsprüfungen und Status für Container\n• Kopieren von Instanzen in der Store-Version behoben\n• Schließen eines Terminals beendet die App nicht mehr\n• Korrekturen für den AI Workspace\n• Fehlerbehebungen",
-    "es-es": "WSL Manager 2.8\n• Traducción al francés\n• Elige la instancia predeterminada desde su fila\n• Comprobaciones de estado y estado de los contenedores\n• Corregida la copia de instancias en la versión de la Store\n• Cerrar un terminal ya no cierra la aplicación\n• Correcciones en AI Workspace\n• Corrección de errores",
-    "hu-hu": "WSL Manager 2.8\n• Francia fordítás\n• Az alapértelmezett példány beállítása a soránál\n• Konténerek állapotellenőrzése és állapota\n• Javítva a példányok másolása a Store-verzióban\n• A terminál bezárása már nem zárja be az alkalmazást\n• AI Workspace javítások\n• Hibajavítások",
-    "ja-jp": "WSL Manager 2.8\n• フランス語に対応\n• 一覧の行から既定のインスタンスを設定\n• コンテナーのヘルスチェックと状態を表示\n• Store 版でのインスタンスのコピーを修正\n• ターミナルを閉じてもアプリが終了しなくなりました\n• AI Workspace の修正\n• バグ修正",
-    "pt-br": "WSL Manager 2.8\n• Tradução para o francês\n• Defina a instância padrão pela própria linha\n• Verificações de integridade e status dos contêineres\n• Cópia de instâncias corrigida na versão da Store\n• Fechar um terminal não fecha mais o aplicativo\n• Correções no AI Workspace\n• Correções de bugs",
-    "pt-pt": "WSL Manager 2.8\n• Tradução para francês\n• Defina a instância predefinida a partir da sua linha\n• Verificações de estado e estado dos contentores\n• Cópia de instâncias corrigida na versão da Store\n• Fechar um terminal já não fecha a aplicação\n• Correções no AI Workspace\n• Correções de erros",
-    "tr-tr": "WSL Manager 2.8\n• Fransızca çeviri\n• Varsayılan örneği kendi satırından ayarlayın\n• Kapsayıcı sağlık denetimleri ve durumu\n• Store sürümünde örnek kopyalama düzeltildi\n• Terminali kapatmak artık uygulamayı kapatmıyor\n• AI Workspace düzeltmeleri\n• Hata düzeltmeleri",
-    "zh-cn": "WSL Manager 2.8\n• 新增法语翻译\n• 可在实例所在行将其设为默认实例\n• 容器健康检查与状态\n• 修复 Store 版本中复制实例的问题\n• 关闭终端不再导致应用退出\n• AI Workspace 修复\n• 错误修复",
-    "zh-tw": "WSL Manager 2.8\n• 新增法文翻譯\n• 可在執行個體所在列將其設為預設\n• 容器健康檢查與狀態\n• 修正 Store 版本中複製執行個體的問題\n• 關閉終端機不再使應用程式結束\n• AI Workspace 修正\n• 錯誤修正"
+    "en-us": "WSL Manager 2.8.1\n• Home row actions show their result at once\n• Paused containers can be resumed\n• Sizes use your language's decimal separator",
+    "de-de": "WSL Manager 2.8.1\n• Aktionen in der Liste zeigen ihr Ergebnis sofort\n• Angehaltene Container lassen sich fortsetzen\n• Größen mit dem Dezimaltrennzeichen Ihrer Sprache",
+    "es-es": "WSL Manager 2.8.1\n• Las acciones de la lista muestran su resultado al instante\n• Los contenedores en pausa se pueden reanudar\n• Los tamaños usan el separador decimal de tu idioma",
+    "hu-hu": "WSL Manager 2.8.1\n• A lista műveletei azonnal mutatják az eredményt\n• A szüneteltetett konténerek folytathatók\n• A méretek a nyelvének tizedesjelét használják",
+    "ja-jp": "WSL Manager 2.8.1\n• 一覧の操作結果がすぐに反映されるようになりました\n• 一時停止中のコンテナーを再開できるようになりました\n• サイズ表示が言語の小数点記号に対応",
+    "pt-br": "WSL Manager 2.8.1\n• As ações da lista mostram o resultado na hora\n• Contêineres pausados podem ser retomados\n• Tamanhos usam o separador decimal do seu idioma",
+    "pt-pt": "WSL Manager 2.8.1\n• As ações da lista mostram o resultado de imediato\n• Os contentores em pausa podem ser retomados\n• Os tamanhos usam o separador decimal do seu idioma",
+    "tr-tr": "WSL Manager 2.8.1\n• Listedeki işlemler sonucu hemen gösterir\n• Duraklatılmış kapsayıcılar sürdürülebilir\n• Boyutlar dilinizin ondalık ayırıcısını kullanır",
+    "zh-cn": "WSL Manager 2.8.1\n• 列表中的操作结果立即显示\n• 可恢复已暂停的容器\n• 大小使用您语言的小数分隔符",
+    "zh-tw": "WSL Manager 2.8.1\n• 清單中的操作結果立即顯示\n• 可繼續已暫停的容器\n• 大小使用您語言的小數分隔符號"
   }
 }
