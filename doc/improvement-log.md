@@ -20,6 +20,7 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-11-30 · Localization · Download progress, sync and download-failure notices are whole translated sentences with the name and numbers in placeholders (Japanese/Korean/Turkish word order, Turkish `%42`, "Layer" no longer English) · https://github.com/bostrot/wslmanager/pull/343
 - 2026-12-01 · Feature · Mark the default WSL instance (the one a plain `wsl` opens) on its Home row and add a "Make default" button to every other row · https://github.com/bostrot/wslmanager/pull/344
 - 2026-12-02 · Feature · Containers rows show the health check verdict (healthy / unhealthy / starting), a state dot, the engine's own status text, and "Restarting"/"Paused" instead of folding those into running/stopped · https://github.com/bostrot/wslmanager/pull/348
+- 2026-12-08 · Bug fix · A paused container's row offers Resume (`docker/podman unpause`) instead of a Start the engine refuses, and Delete forces the removal of a paused container like a running one · https://github.com/bostrot/wslmanager/pull/356
 - 2026-12-10 · Localization · Sizes, transfer speeds and download progress use the app language's decimal separator (`1,50 GB` in German, French, Spanish, Portuguese, Hungarian, Turkish) instead of always a point · https://github.com/bostrot/wslmanager/pull/358
 
 ## Lessons from reviews
@@ -84,10 +85,16 @@ One line per run of the daily improvement job: date · area · change · PR.
 - **Refresh the list right after a row action.** Start, stop and now "Make
   default" wait for the next 5 s poll to show their effect. A callback from
   the row to `DistroListState` (the F5 path) would make them immediate.
-- **Paused containers offer Start.** A paused container is not
-  `isRunning`, so its toggle runs `start`, which the engine refuses; it
-  wants `unpause`. Give paused rows a Resume button (`docker/podman unpause`;
-  check whether `wslc` has the verb).
+- **Resume through MCP.** `container_start` on a paused container still
+  sends `start`; it could call `ContainerService.unpause` for a paused one, as
+  the screen now does. Also check on a WSL 2.9.3+ host whether `wslc` has
+  `pause`/`unpause` (Microsoft's docs list neither) and lift the refusal in
+  `ContainerService.unpause` if it does.
+- **Local Flutter ahead of CI.** On Flutter 3.50.1 `flutter analyze` fails
+  on `test/layer_processor_test.dart` (`package:test` is not a direct dev
+  dependency) and `test/badge_pill_test.dart` fails to compile (constant
+  evaluation); CI's pinned 3.41.6 is green. Adding `test` to
+  `dev_dependencies` or importing `flutter_test` would fix the first.
 - **Container health in the MCP tools and tray.** `ContainerInfo.health`
   could go into `summary` / `container_list` output and the AI chat, and an
   unhealthy count could go on the Containers pane item as an `infoBadge`.

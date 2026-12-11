@@ -269,6 +269,14 @@ class ContainerService {
   Future<String> stop(ContainerEngine engine, String ref) =>
       _lifecycle(engine, 'stop', ref);
 
+  /// Resume a paused container. `start` is refused for one ("cannot start a
+  /// paused container, try unpause instead"). No pause verb is documented for
+  /// `wslc`, so it is refused here rather than sent.
+  Future<String> unpause(ContainerEngine engine, String ref) async {
+    _requireDockerCli(engine, 'unpause');
+    return _lifecycle(engine, 'unpause', ref);
+  }
+
   /// Restart a container, running or not.
   Future<String> restart(ContainerEngine engine, String ref) =>
       _lifecycle(engine, 'restart', ref);
@@ -490,7 +498,7 @@ class ContainerService {
     if (engine.cli == ContainerCli.docker) return;
     throw ContainerException(
         '${engine.label} has no "$what" command — only Docker and Podman '
-        'report that.');
+        'have it.');
   }
 
   Future<String> _lifecycle(

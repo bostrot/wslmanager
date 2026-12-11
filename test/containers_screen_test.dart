@@ -168,6 +168,41 @@ void main() {
     expect(ran(), contains('podman start db'));
   });
 
+  testWidgets('a paused container is resumed, not started', (tester) async {
+    // `docker start` on a paused container is refused ("cannot start a
+    // paused container, try unpause instead"), and Start was all it offered.
+    shell.responses['docker ps'] =
+        psLine('a4', 'cache', 'redis', 'paused', 'Up 1 hour (Paused)');
+    await pump(tester);
+
+    await openRow(tester, 'cache');
+    final toggle = find.byKey(const ValueKey('test-container-toggle-cache'));
+    expect(
+        find.descendant(of: toggle, matching: find.text('resume-text')),
+        findsOneWidget);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(ran(), contains('docker unpause cache'));
+    expect(ran(), isNot(contains('docker start cache')));
+    expect(messages, contains('resumedcontainer-text'));
+  });
+
+  testWidgets('deleting a paused container forces the removal',
+      (tester) async {
+    // Like a running one, a paused container is refused by a plain rm.
+    shell.responses['docker ps'] =
+        psLine('a4', 'cache', 'redis', 'paused', 'Up 1 hour (Paused)');
+    await pump(tester);
+
+    await openRow(tester, 'cache');
+    await tester.tap(find.byKey(const ValueKey('test-container-delete-cache')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('delete-text').last);
+    await tester.pumpAndSettle();
+    expect(ran(), contains('docker rm --force cache'));
+  });
+
   testWidgets('a failed action surfaces the engine text in the status bar',
       (tester) async {
     shell.responses['docker ps'] = psLine('a1', 'web', 'nginx', 'running');

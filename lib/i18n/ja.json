@@ -1148,6 +1148,8 @@
   "startedcontainer-text": "%s を開始しました",
   "stoppedcontainer-text": "%s を停止しました",
   "restartedcontainer-text": "%s を再起動しました",
+  "resume-text": "再開",
+  "resumedcontainer-text": "%s を再開しました",
   "deletedcontainer-text": "コンテナ %s を削除しました",
   "containerengine-text": "コンテナエンジン",
   "containerenginehint-text": "コンテナ画面と AI ツールが使用するエンジンです。自動では Docker がインストールされていればそれを、なければ Podman、どちらもなければ WSL 自身のエンジンを使います。",

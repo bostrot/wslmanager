@@ -1148,6 +1148,8 @@
   "startedcontainer-text": "%s iniciado",
   "stoppedcontainer-text": "%s detenido",
   "restartedcontainer-text": "%s reiniciado",
+  "resume-text": "Reanudar",
+  "resumedcontainer-text": "%s reanudado",
   "deletedcontainer-text": "Contenedor %s eliminado",
   "containerengine-text": "Motor de contenedores",
   "containerenginehint-text": "Qué motor usan la pantalla Contenedores y las herramientas de IA. Automático usa Docker si está instalado; si no, Podman; y si tampoco, el motor propio de WSL.",
