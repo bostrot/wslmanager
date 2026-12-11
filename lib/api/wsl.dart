@@ -37,6 +37,7 @@ import 'package:wsl2distromanager/api/instance_address.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/logging.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 
 export 'package:wsl2distromanager/api/vm/vm_backend.dart' show Instances;
 
@@ -95,9 +96,9 @@ String formatTransferSize(int bytes) {
   if (bytes < 0) return '';
   const int mb = 1024 * 1024;
   if (bytes >= 1024 * mb) {
-    return '${(bytes / (1024 * mb)).toStringAsFixed(2)} GB';
+    return '${formatDecimal(bytes / (1024 * mb), 2)} GB';
   }
-  return '${(bytes / mb).toStringAsFixed(1)} MB';
+  return '${formatDecimal(bytes / mb, 1)} MB';
 }
 
 /// `m:ss`, or `h:mm:ss` past an hour. Used by the elapsed counter that runs
@@ -597,7 +598,7 @@ class WSLApi extends VmBackend {
       }
 
       final size = byteSize / 1024 / 1024 / 1024;
-      return '${'size-text'.i18n()}: ${size.toStringAsFixed(2)} GB';
+      return '${'size-text'.i18n()}: ${formatDecimal(size, 2)} GB';
     }
 
     // Through findVhdxPath, so a distro moved outside this app still reports a
@@ -607,7 +608,7 @@ class WSLApi extends VmBackend {
       return null;
     }
     final double size = byteSize / 1024 / 1024 / 1024; // Convert to GB
-    return '${'size-text'.i18n()}: ${size.toStringAsFixed(2)} GB';
+    return '${'size-text'.i18n()}: ${formatDecimal(size, 2)} GB';
   }
 
   @override
@@ -2297,7 +2298,7 @@ exit 0''';
       value /= 1024;
       unit++;
     }
-    return '${value.toStringAsFixed(value >= 10 || unit == 0 ? 0 : 1)} ${units[unit]}';
+    return '${formatDecimal(value, value >= 10 || unit == 0 ? 0 : 1)} ${units[unit]}';
   }
 
   /// Clean up WSL distros. Compacting the VHDX file.

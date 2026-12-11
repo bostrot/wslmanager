@@ -23,6 +23,7 @@ import 'package:wsl2distromanager/components/error_view.dart';
 import 'package:wsl2distromanager/components/form_card.dart';
 import 'package:wsl2distromanager/components/cloud_init_picker.dart';
 import 'package:wsl2distromanager/components/suggest_on_focus.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 
 enum CreateSourceType { repo, turnkey, local, docker, dockerLocalImage, vhdx }
 
@@ -66,7 +67,7 @@ progressFn(current, total, currentStep, totalStep) =>
 void _layerProgress(int current, int total, int currentStep, int totalStep,
     void Function(CreateProgress)? onProgress) {
   if (currentStep != -1) {
-    String progressInMB = (currentStep / 1024 / 1024).toStringAsFixed(2);
+    String progressInMB = formatDecimal(currentStep / 1024 / 1024, 2);
     String percentage = (currentStep / totalStep * 100).toStringAsFixed(0);
     final label = 'downloadinglayer-text'
         .i18n(['${current + 1}', '$total', percentage, '$progressInMB MB']);

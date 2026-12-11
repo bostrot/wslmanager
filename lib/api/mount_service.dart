@@ -10,6 +10,7 @@ import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/logging.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 
 /// Adapter unifying ExecutionResult (broker) and ProcessResult (shell).
 class _ShellResult {
@@ -188,7 +189,7 @@ class MountService {
         return PhysicalDisk(
           deviceId: item['DeviceID'],
           model: item['Model'],
-          size: '${sizeGb.toStringAsFixed(2)} GB',
+          size: '${formatDecimal(sizeGb, 2)} GB',
           index: item['Index'],
           interfaceType: item['InterfaceType'] ?? 'Unknown',
           mediaType: item['MediaType'] ?? 'Unknown',

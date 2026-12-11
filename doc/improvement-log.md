@@ -21,11 +21,12 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-01 · Feature · Mark the default WSL instance (the one a plain `wsl` opens) on its Home row and add a "Make default" button to every other row · https://github.com/bostrot/wslmanager/pull/344
 - 2026-12-02 · Feature · Containers rows show the health check verdict (healthy / unhealthy / starting), a state dot, the engine's own status text, and "Restarting"/"Paused" instead of folding those into running/stopped · https://github.com/bostrot/wslmanager/pull/348
 - 2026-12-08 · Bug fix · A paused container's row offers Resume (`docker/podman unpause`) instead of a Start the engine refuses, and Delete forces the removal of a paused container like a running one · https://github.com/bostrot/wslmanager/pull/356
+- 2026-12-10 · Localization · Sizes, transfer speeds and download progress use the app language's decimal separator (`1,50 GB` in German, French, Spanish, Portuguese, Hungarian, Turkish) instead of always a point · https://github.com/bostrot/wslmanager/pull/358
 
 ## Lessons from reviews
 
-- None yet: #323, #326–#337 merged without review comments, and no
-  `daily-improvement` PR has been closed unmerged.
+- None yet: #323–#348 merged without review comments, and no
+  `daily-improvement` PR has been closed unmerged (checked 2026-12-10).
 
 ## Ideas backlog
 
@@ -48,8 +49,11 @@ One line per run of the daily improvement job: date · area · change · PR.
   (`'changelog-text' + version`) still append values to a sentence. A
   source-level guard (`'${'…-text'.i18n()} $value'` in `lib/`) could keep new
   ones out.
-- **Locale-aware numbers.** Percentages and sizes are formatted with
-  `toStringAsFixed`, so German still reads `1.50 MB` instead of `1,50 MB`.
+- **Locale-aware numbers, the rest.** Sizes and speeds follow the app
+  language since 2026-12-10, but percentages still glue `%` to the number
+  (German and French write `42 %`), the Hetzner monthly price on Cloud rows
+  is `toStringAsFixed(2)` (shared with MCP output, so it needs a display-only
+  formatter), and the AI chat's `step N · 1.2k tokens` line is English-only.
 - **Tidy TurnKey names.** Scraped names keep the version and a trailing
   space (`Debian 12 Turnkey Core 18.0 `), and the mirror lists Debian 11 and
   12 builds of each appliance side by side. Renaming changes the cache file

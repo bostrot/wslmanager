@@ -9,6 +9,7 @@ import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'helpers.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 
 typedef ServerFactory = Future<HttpServer> Function(
     Handler handler, Object address, int port);
@@ -116,8 +117,8 @@ class Sync {
             ? {'x-sync-password': prefs.getString('SyncPassword')!}
             : null,
         onProgress: (progress, total, speed) {
-          String rec = (progress / 1024 / 1024).toStringAsFixed(2);
-          String tot = (total / 1024 / 1024).toStringAsFixed(2);
+          String rec = formatDecimal(progress / 1024 / 1024, 2);
+          String tot = formatDecimal(total / 1024 / 1024, 2);
           Notify.message(
               'syncdownloading-text'.i18n([distroName, '$rec MB', '$tot MB']),
               loading: true);
