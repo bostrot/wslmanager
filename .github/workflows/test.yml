@@ -18,6 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
+      # The windows-latest image stopped shipping unzip (2026-12-11), and
+      # subosito/flutter-action's setup.sh needs it to unpack the SDK.
+      - name: Install unzip
+        shell: pwsh
+        run: if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip --no-progress -y }
+
       # Pin the SDK: an unpinned 'stable' silently picks up whatever Flutter
       # released most recently, so CI can break with no change on our side
       # (that is exactly how re_editor started failing to compile). Bump this
