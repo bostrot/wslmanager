@@ -24,6 +24,7 @@ import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
 import 'dart:async';
+import 'package:wsl2distromanager/api/number_format.dart';
 
 /// Opens the resource monitor for [instance].
 ///
@@ -158,7 +159,7 @@ class _VmResourcesDialogState extends State<VmResourcesDialog> {
   }
 
   String _percent(double value) =>
-      '${value.toStringAsFixed(value >= 10 ? 0 : 1)}%';
+      '${formatDecimal(value, value >= 10 ? 0 : 1)}%';
 
   Widget _card({
     required Key key,

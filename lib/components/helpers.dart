@@ -10,6 +10,7 @@ import 'package:wsl2distromanager/api/safe_paths.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_registry.dart';
 import 'package:wsl2distromanager/nav/root_screen.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 
 late String language;
 late SharedPreferences prefs;
@@ -455,7 +456,7 @@ String getInstanceSize(String name) {
     var size = File(path).lengthSync();
     if (size > 0) {
       var sizeGB = size / 1024 / 1024 / 1024;
-      return '${sizeGB.toStringAsFixed(2)} GB';
+      return '${formatDecimal(sizeGB, 2)} GB';
     } else {
       return '';
     }
@@ -597,5 +598,5 @@ String formatBytes(int bytes) {
     value /= 1024;
     unit++;
   }
-  return '${value.toStringAsFixed(value >= 10 || unit == 0 ? 0 : 1)} ${units[unit]}';
+  return '${formatDecimal(value, value >= 10 || unit == 0 ? 0 : 1)} ${units[unit]}';
 }
