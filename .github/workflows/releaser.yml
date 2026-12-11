@@ -69,6 +69,12 @@ jobs:
       - name: Replace version in pubspec.yaml for msix
         run: |
           (Get-Content .\pubspec.yaml) -replace('msix_version: (.*)', 'msix_version: ${{ steps.get_version.outputs.version }}.0') | Set-Content .\pubspec.yaml
+      # The windows-latest image stopped shipping unzip (2026-12-11), and
+      # subosito/flutter-action's setup.sh needs it to unpack the SDK.
+      - name: Install unzip
+        shell: pwsh
+        run: if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip --no-progress -y }
+
       # Pin the SDK — see the note in test.yml. Release builds must not
       # change underneath us between runs.
       - uses: subosito/flutter-action@v2
