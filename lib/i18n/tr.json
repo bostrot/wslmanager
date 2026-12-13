@@ -1148,6 +1148,8 @@
   "startedcontainer-text": "%s başlatıldı",
   "stoppedcontainer-text": "%s durduruldu",
   "restartedcontainer-text": "%s yeniden başlatıldı",
+  "resume-text": "Sürdür",
+  "resumedcontainer-text": "%s sürdürüldü",
   "deletedcontainer-text": "%s konteyneri silindi",
   "containerengine-text": "Konteyner motoru",
   "containerenginehint-text": "Konteynerler ekranının ve yapay zekâ araçlarının kullandığı motor. Otomatik, kuruluysa Docker'ı, değilse Podman'ı, o da yoksa WSL'in kendi motorunu kullanır.",

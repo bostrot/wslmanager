@@ -1149,6 +1149,8 @@
   "startedcontainer-text": "已启动 %s",
   "stoppedcontainer-text": "已停止 %s",
   "restartedcontainer-text": "已重启 %s",
+  "resume-text": "恢复运行",
+  "resumedcontainer-text": "已恢复运行 %s",
   "deletedcontainer-text": "已删除容器 %s",
   "containerengine-text": "容器引擎",
   "containerenginehint-text": "容器页面和 AI 工具使用的引擎。自动会在已安装 Docker 时使用 Docker，否则使用 Podman，都没有时使用 WSL 自带引擎。",
