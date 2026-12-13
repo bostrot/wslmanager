@@ -27,12 +27,12 @@ const String pricingUrl = 'https://wslmanager.com/pricing.json';
 /// Turns a licence key into an entitlement. Answers
 /// `{"valid": true, "plan": "pro", ...}` or `{"valid": false, ...}`.
 const String licenseValidateUrl =
-    'https://n8n.aachen.dev/webhook/wsl-manager/validate';
+    'https://account.bostrot.com/webhook/wsl-manager/validate';
 
 /// Lists, deactivates and renames the devices a licence key is active on.
 /// See n8n/licensing/README.md.
 const String licenseDevicesUrl =
-    'https://n8n.aachen.dev/webhook/wsl-manager/devices';
+    'https://account.bostrot.com/webhook/wsl-manager/devices';
 
 /// The same device list on the web, for a buyer locked out of every device;
 /// it emails a sign-in link to the address the licence was sold to.
@@ -86,7 +86,8 @@ const String motdUrl =
 const String defaultRepoLink =
     'http://ftp.halifax.rwth-aachen.de/turnkeylinux/images/proxmox/';
 
-const String gitRepoLink = 'https://n8n.aachen.dev/webhook/cdn/images.json';
+const String gitRepoLink =
+    'https://account.bostrot.com/webhook/cdn/images.json';
 
 /// Where [gitRepoLink] caches from. Tried when the CDN answers with nothing
 /// usable — on 2026-09-09 it served 200 with an empty body, and every client

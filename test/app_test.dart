@@ -103,7 +103,7 @@ void main() {
   test('getDistroLinks returns distros', () async {
     final distrosResponse = {'Ubuntu': 'url1', 'Debian': 'url2'};
 
-    adapter.responses['https://n8n.aachen.dev/webhook/cdn/images.json'] =
+    adapter.responses['https://account.bostrot.com/webhook/cdn/images.json'] =
         ResponseBody.fromString(jsonEncode(distrosResponse), 200, headers: {
       Headers.contentTypeHeader: [Headers.jsonContentType],
     });

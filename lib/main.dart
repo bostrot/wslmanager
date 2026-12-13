@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:system_theme/system_theme.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
 import 'package:wsl2distromanager/api/ai_workspace/config_service.dart';
 import 'package:wsl2distromanager/api/ai_workspace/shared_settings.dart';
@@ -297,6 +298,57 @@ class WSLManager extends StatelessWidget {
       builder: (context, _) {
         final appTheme = context.watch<AppTheme>();
         var selectedLang = prefs.getString('language');
+        Locale resolveLocale(
+            Locale? locale, Iterable<Locale> supportedLocales) {
+          // A locale set on AppTheme is the settings picker previewing a
+          // language the user has not saved yet, so it outranks the stored
+          // preference — which is only ever the *saved* language (ST-02).
+          final preview = appTheme.locale;
+          if (preview != null) {
+            language = preview.toLanguageTag();
+            return preview;
+          }
+          // Language was set manually
+          if (selectedLang != null) {
+            language = selectedLang;
+            // Stored before the picker used full locale tags.
+            if (selectedLang == "zh") {
+              return const Locale('zh', 'CN');
+            }
+            final parts = selectedLang.split('_');
+            return parts.length == 2
+                ? Locale(parts[0], parts[1])
+                : Locale(parts[0]);
+          }
+
+          if (locale == null) {
+            language = 'en';
+            return const Locale('en', '');
+          }
+          language = locale.toLanguageTag();
+          if (supportedLocales.contains(locale)) {
+            return locale;
+          }
+
+          // Custom matching for chinese (simplified and traditional)
+          if (language.toLowerCase().contains("hans")) {
+            return const Locale('zh', 'CN');
+          } else if (language.toLowerCase().contains("hant")) {
+            return const Locale('zh', 'TW');
+          } else if (locale.languageCode == "zh") {
+            return const Locale('zh', 'CN');
+          }
+
+          // No exact match, try language only
+          final Locale lang = Locale(locale.languageCode, '');
+          if (supportedLocales.contains(lang)) {
+            return lang;
+          }
+
+          // default language
+          return const Locale('en', '');
+        }
+
         return FluentApp.router(
           title: appTitle,
           themeMode: appTheme.mode,
@@ -313,55 +365,10 @@ class WSLManager extends StatelessWidget {
             tenFootScreen: is10footScreen(context),
           ),
           locale: appTheme.locale,
-          localeResolutionCallback: (locale, supportedLocales) {
-            // A locale set on AppTheme is the settings picker previewing a
-            // language the user has not saved yet, so it outranks the stored
-            // preference — which is only ever the *saved* language (ST-02).
-            final preview = appTheme.locale;
-            if (preview != null) {
-              language = preview.toLanguageTag();
-              return preview;
-            }
-            // Language was set manually
-            if (selectedLang != null) {
-              language = selectedLang;
-              // Stored before the picker used full locale tags.
-              if (selectedLang == "zh") {
-                return const Locale('zh', 'CN');
-              }
-              final parts = selectedLang.split('_');
-              return parts.length == 2
-                  ? Locale(parts[0], parts[1])
-                  : Locale(parts[0]);
-            }
-
-            if (locale == null) {
-              language = 'en';
-              return const Locale('en', '');
-            }
-            language = locale.toLanguageTag();
-            if (supportedLocales.contains(locale)) {
-              return locale;
-            }
-
-            // Custom matching for chinese (simplified and traditional)
-            if (language.toLowerCase().contains("hans")) {
-              return const Locale('zh', 'CN');
-            } else if (language.toLowerCase().contains("hant")) {
-              return const Locale('zh', 'TW');
-            } else if (locale.languageCode == "zh") {
-              return const Locale('zh', 'CN');
-            }
-
-            // No exact match, try language only
-            final Locale lang = Locale(locale.languageCode, '');
-            if (supportedLocales.contains(lang)) {
-              return lang;
-            }
-
-            // default language
-            return const Locale('en', '');
-          },
+          // Numbers follow the language the app settles on, so a German UI
+          // writes "1,50 GB" (lib/api/number_format.dart).
+          localeResolutionCallback: (locale, supportedLocales) =>
+              useNumberLocale(resolveLocale(locale, supportedLocales)),
           localizationsDelegates: [
             LocalJsonLocalization.delegate,
           ],
