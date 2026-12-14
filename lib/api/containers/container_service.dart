@@ -277,6 +277,28 @@ class ContainerService {
     return _lifecycle(engine, 'unpause', ref);
   }
 
+  /// Start [ref], or resume it when it is paused, for callers that only hold
+  /// a name — an MCP client or the AI chat — and so cannot tell which verb
+  /// the engine will accept. Returns true when it resumed.
+  ///
+  /// The state comes from `container inspect`; when that cannot answer (no
+  /// such container, `wslc`, a daemon that went away) this falls back to
+  /// `start`, whose refusal is the message worth reporting.
+  Future<bool> startOrResume(ContainerEngine engine, String ref) async {
+    _checkRef(ref);
+    if (engine.cli != ContainerCli.wslc) {
+      final result = await _run(engine,
+          ['container', 'inspect', '--format', '{{.State.Status}}', ref]);
+      if (result.exitCode == 0 &&
+          result.stdout.trim().toLowerCase() == 'paused') {
+        await _lifecycle(engine, 'unpause', ref);
+        return true;
+      }
+    }
+    await start(engine, ref);
+    return false;
+  }
+
   /// Restart a container, running or not.
   Future<String> restart(ContainerEngine engine, String ref) =>
       _lifecycle(engine, 'restart', ref);
