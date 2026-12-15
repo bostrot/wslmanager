@@ -78,6 +78,7 @@ void main() {
     'setPosition': () => appWindow.setPosition(const Offset(10, 20)),
     'getPosition': () => appWindow.getPosition(),
     'getBounds': () => appWindow.getBounds(),
+    'setBounds': () => appWindow.setBounds(const Rect.fromLTWH(0, 0, 800, 600)),
     'center': () => appWindow.center(),
     'maximize': () => appWindow.maximize(),
     'isMaximized': () => appWindow.isMaximized(),

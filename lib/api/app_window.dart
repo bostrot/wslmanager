@@ -60,6 +60,14 @@ class AppWindow {
 
   Future<Rect> getBounds() => _guarded(windowManager.getBounds);
 
+  Future<void> setBounds(Rect bounds) =>
+      _guarded(() => windowManager.setBounds(bounds));
+
+  /// The ratio `window_manager` converts logical to physical pixels with on
+  /// Windows: that of the monitor the window is on right now. Purely Dart
+  /// side, so it needs no guard.
+  double get devicePixelRatio => windowManager.getDevicePixelRatio();
+
   Future<void> center() => _guarded(windowManager.center);
 
   Future<void> maximize() => _guarded(windowManager.maximize);
