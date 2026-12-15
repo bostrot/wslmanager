@@ -23,11 +23,12 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-08 · Bug fix · A paused container's row offers Resume (`docker/podman unpause`) instead of a Start the engine refuses, and Delete forces the removal of a paused container like a running one · https://github.com/bostrot/wslmanager/pull/356
 - 2026-12-09 · User experience · Start, Stop, Make default, Rename and Delete on a Home row show their result at once (the list re-reads right away and again 1.5 s later) instead of after the next 5 s poll · https://github.com/bostrot/wslmanager/pull/357
 - 2026-12-10 · Localization · Sizes, transfer speeds and download progress use the app language's decimal separator (`1,50 GB` in German, French, Spanish, Portuguese, Hungarian, Turkish) instead of always a point · https://github.com/bostrot/wslmanager/pull/358
+- 2026-12-15 · Reliability · Copy no longer fails with "File not found" when an instance's recorded folder has no `ext4.vhdx` (moved with `wsl --manage --move`, stale path); it falls back to export and import, and a finished copy is no longer called a failure because its output contains "Error" · PR_LINK
 
 ## Lessons from reviews
 
 - None yet: #323–#358 merged without review comments, and no
-  `daily-improvement` PR has been closed unmerged (checked 2026-12-11).
+  `daily-improvement` PR has been closed unmerged (checked 2026-12-15).
 
 ## Ideas backlog
 
@@ -100,8 +101,10 @@ One line per run of the daily improvement job: date · area · change · PR.
 - **Container health in the MCP tools and tray.** `ContainerInfo.health`
   could go into `summary` / `container_list` output and the AI chat, and an
   unhealthy count could go on the Containers pane item as an `infoBadge`.
-- **Copy dialog still matches `'Error'` in WSL output**
-  (`lib/dialogs/copy_dialog.dart`). Export and import already throw on a
-  non-zero exit, so the check only catches `copyVhd`'s `'File not found'`
-  sentinel. Replace the sentinel with an exception and drop the substring
-  match.
+- **Copy could look up the real disk.** `copyVhd` now falls back to export
+  and import when the recorded folder has no `ext4.vhdx`; reading the
+  distro's `BasePath` from `WslRegistry` first would keep the fast VHD copy
+  for moved distros too (needs a Windows host to verify the registry path).
+- **Backlog entry for WSL version is stale.** `wsl_version_dialog.dart`
+  already converts per distro and sets the default (Settings); drop the
+  "Default WSL version" idea above when next editing the backlog.

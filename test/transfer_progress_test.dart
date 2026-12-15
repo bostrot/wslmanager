@@ -299,6 +299,26 @@ void main() {
               .map((e) => e.path.split(Platform.pathSeparator).last),
           ['ext4.vhdx']);
     });
+
+    test('falls back to export and import when the recorded disk is gone',
+        () async {
+      // A distro moved with `wsl --manage --move` still runs, but the folder
+      // the app recorded for it holds no ext4.vhdx any more. Copy used to
+      // answer "File not found" here.
+      File('${dir.path}${Platform.pathSeparator}Work'
+              '${Platform.pathSeparator}ext4.vhdx')
+          .deleteSync();
+
+      await WSLApi(shell: shell).copyVhd('Work', 'Work-2');
+
+      final export =
+          shell.allCommands.firstWhere((c) => c.contains('--export'));
+      expect(export, contains('Work'));
+      final import =
+          shell.allCommands.firstWhere((c) => c.contains('--import'));
+      expect(import, contains('Work-2'));
+      expect(import, isNot(contains('--vhd')));
+    });
   });
 
   group('TransferProgressView', () {
