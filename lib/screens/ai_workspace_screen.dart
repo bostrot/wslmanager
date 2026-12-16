@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/error_view.dart';
 import 'package:localization/localization.dart';
@@ -1018,7 +1019,7 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
     var stageLabel = 'sandbox-stage-$stage-text'.i18n();
     final progress = SandboxService.creationProgress.value;
     if (stage == 'downloading' && progress != null) {
-      stageLabel = '$stageLabel ${(progress * 100).round()}%';
+      stageLabel = '$stageLabel ${formatPercent(progress)}';
     }
     return '${'sandbox-creating-text'.i18n()} ($stageLabel)';
   }
