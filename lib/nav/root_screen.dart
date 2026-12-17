@@ -15,6 +15,7 @@ import 'package:wsl2distromanager/api/background/tray_service.dart';
 import 'package:wsl2distromanager/api/experimental_features.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
 import 'package:wsl2distromanager/api/sandbox_service.dart';
+import 'package:wsl2distromanager/api/window_placement.dart';
 import 'package:wsl2distromanager/components/ai_chat_dock.dart';
 import 'package:wsl2distromanager/components/ai_chat_panel.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -402,12 +403,27 @@ class RootPageState extends State<RootPage> with WindowListener {
   /// be lost.
   Future<void> _saveWindowBounds() async {
     if (await appWindow.isMaximized()) return;
-    final size = await appWindow.getSize();
-    final position = await appWindow.getPosition();
-    await prefs.setDouble('WindowWidth', size.width);
-    await prefs.setDouble('WindowHeight', size.height);
-    await prefs.setDouble('WindowLeft', position.dx);
-    await prefs.setDouble('WindowTop', position.dy);
+    final bounds = await appWindow.getBounds();
+    // The ratio the bounds were divided by, read with them: on a mixed-DPI
+    // desktop the position means nothing without it (#365).
+    final scale = appWindow.devicePixelRatio;
+    await prefs.setDouble('WindowWidth', bounds.width);
+    await prefs.setDouble('WindowHeight', bounds.height);
+    await prefs.setDouble('WindowLeft', bounds.left);
+    await prefs.setDouble('WindowTop', bounds.top);
+    if (!Platform.isWindows) return;
+    await prefs.setDouble('WindowScale', scale);
+    try {
+      final physical = Rect.fromLTWH(bounds.left * scale, bounds.top * scale,
+          bounds.width * scale, bounds.height * scale);
+      final display =
+          displayContaining(physical, await currentPlacementDisplays());
+      if (display != null) {
+        await prefs.setString('WindowDisplay', display.id);
+      } else {
+        await prefs.remove('WindowDisplay');
+      }
+    } catch (_) {}
   }
 
   @override
