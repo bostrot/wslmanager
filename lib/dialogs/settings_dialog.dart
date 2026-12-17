@@ -238,8 +238,16 @@ Column settingsColumn(
             icon: FluentIcons.power_button,
             destructive: true,
             onPressed: () async {
-              await wslApiBuilder().stop(item);
-              Notify.message('terminatedistro-text'.i18n());
+              try {
+                await wslApiBuilder().stop(item);
+                Notify.message('instancestopped-text'.i18n([distroLabel(item)]),
+                    severity: InfoBarSeverity.success);
+              } catch (e) {
+                Notify.message(
+                    '${'stopfailed-text'.i18n([distroLabel(item)])} ${friendlyErrorReason(e)}'
+                        .trim(),
+                    severity: InfoBarSeverity.error);
+              }
             },
           ),
           if (Sync().hasPath(item))
