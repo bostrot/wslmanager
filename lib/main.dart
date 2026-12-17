@@ -15,6 +15,7 @@ import 'package:wsl2distromanager/api/ai_workspace/config_service.dart';
 import 'package:wsl2distromanager/api/ai_workspace/shared_settings.dart';
 import 'package:wsl2distromanager/api/ai_workspace/service.dart';
 import 'package:wsl2distromanager/api/app_window.dart';
+import 'package:wsl2distromanager/api/window_placement.dart';
 import 'package:wsl2distromanager/api/background/autostart.dart';
 import 'package:wsl2distromanager/api/background/keep_alive.dart';
 import 'package:wsl2distromanager/api/background/tray_service.dart';
@@ -40,27 +41,39 @@ String appTitle = "WSL Manager v$currentVersion";
 /// breakpoint.
 const Size defaultWindowSize = Size(1180, 780);
 
-/// Reapply the geometry saved by RootPageState, falling back to a centered
-/// default window.
+/// Reapply the geometry saved by RootPageState, checked against the displays
+/// connected now; anything whose title bar would be out of reach falls back
+/// to the default size centred on the primary display (#365).
 Future<void> restoreWindowBounds() async {
   final width = prefs.getDouble('WindowWidth');
   final height = prefs.getDouble('WindowHeight');
   final left = prefs.getDouble('WindowLeft');
   final top = prefs.getDouble('WindowTop');
+  final saved = width != null && height != null && left != null && top != null
+      ? SavedWindowBounds(
+          logical: Rect.fromLTWH(left, top, width, height),
+          scale: _placesInPhysicalPixels ? prefs.getDouble('WindowScale') : null,
+          displayId: prefs.getString('WindowDisplay'),
+        )
+      : null;
 
-  await appWindow.setSize(width != null && height != null
-      ? Size(width, height)
-      : defaultWindowSize);
+  WindowPlacement? placement;
+  try {
+    placement = placeWindow(
+      saved: saved,
+      displays: await currentPlacementDisplays(),
+      defaultSize: defaultWindowSize,
+    );
+  } catch (_) {
+    placement = null;
+  }
 
-  if (left != null && top != null) {
-    await appWindow.setPosition(Offset(left, top));
-    // A screen that is gone (undocked laptop, changed layout) would leave the
-    // window off-screen.
-    if (!await _isOnAVisibleScreen()) {
-      await appWindow.center();
-    }
-  } else {
+  if (placement == null) {
+    // No display information at all: let the plugin centre a default window.
+    await appWindow.setSize(defaultWindowSize);
     await appWindow.center();
+  } else {
+    await _applyPlacement(placement);
   }
 
   if (prefs.getBool('WindowMaximized') ?? false) {
@@ -68,19 +81,39 @@ Future<void> restoreWindowBounds() async {
   }
 }
 
-Future<bool> _isOnAVisibleScreen() async {
+/// Windows uses physical pixels as the common unit; see window_placement.dart.
+bool get _placesInPhysicalPixels =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+/// The connected displays, in the unit [placeWindow] compares in.
+Future<List<PlacementDisplay>> currentPlacementDisplays() async {
+  final displays = await screenRetriever.getAllDisplays();
+  String? primaryId;
   try {
-    final bounds = await appWindow.getBounds();
-    final displays = await screenRetriever.getAllDisplays();
-    return displays.any((display) {
-      final origin = display.visiblePosition ?? Offset.zero;
-      final size = display.visibleSize ?? display.size;
-      final area = Rect.fromLTWH(origin.dx, origin.dy, size.width, size.height);
-      return area.overlaps(bounds);
-    });
-  } catch (_) {
-    return true;
+    primaryId = displayKey(await screenRetriever.getPrimaryDisplay());
+  } catch (_) {}
+  return placementDisplays(displays,
+      physicalPixels: _placesInPhysicalPixels, primaryId: primaryId);
+}
+
+Future<void> _applyPlacement(WindowPlacement placement) async {
+  if (!_placesInPhysicalPixels) {
+    await appWindow.setBounds(placement.bounds);
+    return;
   }
+  // window_manager multiplies by the ratio of the monitor the window is on
+  // *now*. Moving it to a monitor with another scale changes that ratio (and
+  // the runner rescales the window on WM_DPICHANGED), so set it once to get
+  // it there, give the new ratio a moment to arrive, and set it again in
+  // that ratio.
+  await appWindow.setBounds(placement.toLogical(appWindow.devicePixelRatio));
+  final target = placement.display.scale;
+  for (var i = 0;
+      i < 20 && (appWindow.devicePixelRatio - target).abs() > 0.01;
+      i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 25));
+  }
+  await appWindow.setBounds(placement.toLogical(appWindow.devicePixelRatio));
 }
 
 /// Checks if the current environment is a desktop environment.

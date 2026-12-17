@@ -1,15 +1,15 @@
 {
-  "version": "2.8.1",
+  "version": "2.8.2",
   "notes": {
-    "en-us": "WSL Manager 2.8.1\n• Home row actions show their result at once\n• Paused containers can be resumed\n• Sizes use your language's decimal separator",
-    "de-de": "WSL Manager 2.8.1\n• Aktionen in der Liste zeigen ihr Ergebnis sofort\n• Angehaltene Container lassen sich fortsetzen\n• Größen mit dem Dezimaltrennzeichen Ihrer Sprache",
-    "es-es": "WSL Manager 2.8.1\n• Las acciones de la lista muestran su resultado al instante\n• Los contenedores en pausa se pueden reanudar\n• Los tamaños usan el separador decimal de tu idioma",
-    "hu-hu": "WSL Manager 2.8.1\n• A lista műveletei azonnal mutatják az eredményt\n• A szüneteltetett konténerek folytathatók\n• A méretek a nyelvének tizedesjelét használják",
-    "ja-jp": "WSL Manager 2.8.1\n• 一覧の操作結果がすぐに反映されるようになりました\n• 一時停止中のコンテナーを再開できるようになりました\n• サイズ表示が言語の小数点記号に対応",
-    "pt-br": "WSL Manager 2.8.1\n• As ações da lista mostram o resultado na hora\n• Contêineres pausados podem ser retomados\n• Tamanhos usam o separador decimal do seu idioma",
-    "pt-pt": "WSL Manager 2.8.1\n• As ações da lista mostram o resultado de imediato\n• Os contentores em pausa podem ser retomados\n• Os tamanhos usam o separador decimal do seu idioma",
-    "tr-tr": "WSL Manager 2.8.1\n• Listedeki işlemler sonucu hemen gösterir\n• Duraklatılmış kapsayıcılar sürdürülebilir\n• Boyutlar dilinizin ondalık ayırıcısını kullanır",
-    "zh-cn": "WSL Manager 2.8.1\n• 列表中的操作结果立即显示\n• 可恢复已暂停的容器\n• 大小使用您语言的小数分隔符",
-    "zh-tw": "WSL Manager 2.8.1\n• 清單中的操作結果立即顯示\n• 可繼續已暫停的容器\n• 大小使用您語言的小數分隔符號"
+    "en-us": "WSL Manager 2.8.2\n• Fix window opening off-screen on multi-monitor setups",
+    "de-de": "WSL Manager 2.8.2\n• Fenster öffnet sich bei mehreren Monitoren nicht mehr außerhalb des Bildschirms",
+    "es-es": "WSL Manager 2.8.2\n• La ventana ya no se abre fuera de la pantalla con varios monitores",
+    "hu-hu": "WSL Manager 2.8.2\n• Több monitornál az ablak már nem nyílik meg a képernyőn kívül",
+    "ja-jp": "WSL Manager 2.8.2\n• 複数モニター環境でウィンドウが画面外に開く問題を修正",
+    "pt-br": "WSL Manager 2.8.2\n• A janela não abre mais fora da tela com vários monitores",
+    "pt-pt": "WSL Manager 2.8.2\n• A janela já não abre fora do ecrã com vários monitores",
+    "tr-tr": "WSL Manager 2.8.2\n• Birden fazla monitörde pencerenin ekran dışında açılması düzeltildi",
+    "zh-cn": "WSL Manager 2.8.2\n• 修复多显示器环境下窗口在屏幕外打开的问题",
+    "zh-tw": "WSL Manager 2.8.2\n• 修正多螢幕環境下視窗在螢幕外開啟的問題"
   }
 }
