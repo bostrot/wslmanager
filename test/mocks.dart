@@ -125,6 +125,13 @@ class MockShell implements Shell {
   /// than through the broker that turns a failure into an exit code.
   bool throwOnTerminate = false;
 
+  /// `wsl --terminate` exits 1 and writes this to stderr, the way a hung
+  /// distro answers (`UtilAcceptVsock ... accept4 failed 110`).
+  String? terminateFailure;
+
+  /// `wsl --shutdown` exits 1 and writes this to stderr.
+  String? shutdownFailure;
+
   /// Every `ssh` invocation fails — the remote host is unreachable.
   bool sshFails = false;
 
@@ -374,6 +381,12 @@ class MockShell implements Shell {
 
     if (throwOnTerminate && arguments.contains('--terminate')) {
       throw ProcessException('wsl', arguments, 'No such file or directory', 2);
+    }
+    if (terminateFailure != null && arguments.contains('--terminate')) {
+      return _MockOutcome(1, '', terminateFailure!);
+    }
+    if (shutdownFailure != null && arguments.contains('--shutdown')) {
+      return _MockOutcome(1, '', shutdownFailure!);
     }
 
     if (arguments.isNotEmpty &&
