@@ -605,8 +605,13 @@ class ListItemState extends State<ListItem> {
           duration: const Duration(seconds: 3));
     } catch (e) {
       final failure = WslFailure.from(e);
+      // An unmapped failure here is nearly always a hung instance (`accept4
+      // failed 110`), which a second try a minute later or Stop WSL clears.
+      final hint =
+          failure.messageKey == null ? 'stopunresponsive-text'.i18n() : '';
       Notify.message(
-          '${'stopfailed-text'.i18n([distroLabel(widget.item)])} ${failure.shortReason}'.trim(),
+          '${'stopfailed-text'.i18n([distroLabel(widget.item)])} ${failure.shortReason} $hint'
+              .trim(),
           severity: InfoBarSeverity.error);
       diagnoseWithAi(failure.details);
     } finally {
