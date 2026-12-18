@@ -32,6 +32,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_capabilities.dart';
+import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
@@ -152,7 +153,15 @@ class DiskDialogContentState extends State<DiskDialogContent> {
     // `disk-space.md:52` requires the VM to be shut down first, and the failure
     // when it is not is a locked-file error that says nothing about why.
     final api = diskApiBuilder();
-    await api.shutdown();
+    try {
+      await api.shutdown();
+    } catch (e) {
+      // Going on would fail on a locked disk and hide why.
+      if (mounted) setState(() => _busy = false);
+      Notify.message('resizediskfailed-text'.i18n([friendlyErrorReason(e)]),
+          severity: InfoBarSeverity.error);
+      return;
+    }
     final result = await api.manageResize(widget.item, size);
 
     if (!mounted) return;
@@ -170,7 +179,15 @@ class DiskDialogContentState extends State<DiskDialogContent> {
     Notify.message('settingsparse-text'.i18n(), loading: true);
 
     final api = diskApiBuilder();
-    await api.stop(widget.item);
+    try {
+      await api.stop(widget.item);
+    } catch (e) {
+      // Going on would fail on a locked disk and hide why.
+      if (mounted) setState(() => _busy = false);
+      Notify.message('sparsefailed-text'.i18n([friendlyErrorReason(e)]),
+          severity: InfoBarSeverity.error);
+      return;
+    }
     final result = await api.manageSetSparse(widget.item, sparse);
 
     if (!mounted) return;

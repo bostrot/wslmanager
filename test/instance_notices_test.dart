@@ -41,6 +41,8 @@ class _MockPlausible implements Plausible {
 
 void main() {
   late List<String> messages;
+  late List<InfoBarSeverity> severities;
+  late MockShell shell;
 
   setUpAll(() async {
     MapLocalization.delegate.translations[const Locale('en')] =
@@ -56,6 +58,7 @@ void main() {
     prefs = await SharedPreferences.getInstance();
     plausible = _MockPlausible();
     messages = [];
+    severities = [];
     Notify();
     Notify.message = (msg,
         {duration,
@@ -65,11 +68,13 @@ void main() {
         dynamic widget,
         leadingIcon = true}) {
       messages.add(msg);
+      severities.add(severity);
     };
     // Built outside the pump: the first WSLApi ever constructed starts the
     // distro-catalogue fetch, and a Dio timer left pending in a widget
     // test's fake zone fails it.
-    final backend = WSLApi(shell: MockShell());
+    shell = MockShell();
+    final backend = WSLApi(shell: shell);
     vmBackendBuilder = () => backend;
   });
 
@@ -102,5 +107,20 @@ void main() {
     await stop(tester, 'Ubuntu');
 
     expect(messages, ['Stopping Ubuntu...', 'Ubuntu stopped.']);
+  });
+
+  testWidgets('a failed terminate is reported, never as stopped',
+      (tester) async {
+    shell.terminateFailure =
+        'WSL (1234) ERROR: UtilAcceptVsock:281: accept4 failed 110';
+
+    await stop(tester, 'Ubuntu');
+
+    expect(messages, hasLength(2));
+    expect(messages.last, startsWith('Ubuntu could not be stopped.'));
+    expect(messages.last, contains('accept4 failed 110'));
+    expect(messages.last, contains('may be unresponsive'));
+    expect(messages, isNot(contains('Ubuntu stopped.')));
+    expect(severities.last, InfoBarSeverity.error);
   });
 }

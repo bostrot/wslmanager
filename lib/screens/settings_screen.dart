@@ -77,6 +77,20 @@ void confirmStopWsl(BuildContext context, VoidCallback onConfirmed) {
   );
 }
 
+/// Shuts WSL down and says how it went. The confirmation used to be posted
+/// before `wsl --shutdown` had even run, so a failure read as success.
+Future<void> shutDownWslAndReport() async {
+  Notify.message('${'shuttingdownwsl-text'.i18n()}...', loading: true);
+  try {
+    await WSLApi().restart();
+    Notify.message('wslstopped-text'.i18n(), severity: InfoBarSeverity.success);
+  } catch (e) {
+    Notify.message(
+        '${'stopwslfailed-text'.i18n()} ${friendlyErrorReason(e)}'.trim(),
+        severity: InfoBarSeverity.error);
+  }
+}
+
 class SettingsPage extends StatefulWidget {
   const SettingsPage({Key? key}) : super(key: key);
 
@@ -496,9 +510,7 @@ class SettingsPageState extends State<SettingsPage> {
                                 top: 10.0,
                                 bottom: 10.0))),
                         onPressed: () => confirmStopWsl(context, () {
-                              WSLApi().restart();
-                              Notify.message('shuttingdownwsl-text'.i18n(),
-                                  severity: InfoBarSeverity.success);
+                              shutDownWslAndReport();
                               hasPushed = false;
                               // Leaving the screen is an exit route like any
                               // other, so it asks about unsaved edits (ST-01).
@@ -2395,11 +2407,8 @@ class SettingsPageState extends State<SettingsPage> {
                 message: 'restartwslinfo-text'.i18n(),
                 child: Button(
                   key: const ValueKey('test-globalconfig-restart-wsl'),
-                  onPressed: () => confirmStopWsl(context, () {
-                    WSLApi().restart();
-                    Notify.message('shuttingdownwsl-text'.i18n(),
-                        severity: InfoBarSeverity.success);
-                  }),
+                  onPressed: () =>
+                      confirmStopWsl(context, shutDownWslAndReport),
                   child: Text('restartwsl-text'.i18n()),
                 ),
               ),

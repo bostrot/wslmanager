@@ -28,6 +28,7 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/distro_package.dart';
 import 'package:wsl2distromanager/api/wsl_capabilities.dart';
 import 'package:wsl2distromanager/api/wsl_distribution_conf.dart';
+import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/debounced_text_box.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -281,7 +282,14 @@ class PackagePageState extends State<PackagePage> {
     // captures a filesystem mid-write. Stop this one first — per distro, not a
     // global shutdown (runtime R-12).
     final packager = packagerBuilder();
-    await packager.api.stop(distro);
+    try {
+      await packager.api.stop(distro);
+    } catch (e) {
+      if (mounted) setState(() => _busy = false);
+      Notify.message('packagefailed-text'.i18n([friendlyErrorReason(e)]),
+          severity: InfoBarSeverity.error);
+      return;
+    }
     final result = await packager.package(distro, output, format: _format);
 
     if (!mounted) return;
