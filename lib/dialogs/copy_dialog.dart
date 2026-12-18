@@ -55,7 +55,6 @@ copyDialog(item, {BuildContext? hostContext}) async {
       onSubmit: (inputText) async {
         // The same sanitiser Create uses (audit CI-05).
         inputText = sanitizeDistroName(inputText);
-        String results;
         final useRemoteWsl = prefs.getBool('UseRemoteWSL') ?? false;
 
         // A copy writes a staging file and a distro nobody had before, so it
@@ -74,18 +73,18 @@ copyDialog(item, {BuildContext? hostContext}) async {
               // Stop distro
               await api.stop(item);
               // Copy vhd
-              results = await api.copyVhd(item, inputText,
+              await api.copyVhd(item, inputText,
                   onProgress: status.update, cancelSignal: cancelSignal);
             } else {
               // Export and import copy
-              results = await api.copy(item, inputText,
+              await api.copy(item, inputText,
                   onProgress: status.update, cancelSignal: cancelSignal);
             }
           } else {
             // Other backends clone through export/import; the source must not
             // be running while its disk is copied.
             await api.stop(item);
-            results = await api.copy(item, inputText);
+            await api.copy(item, inputText);
           }
         } on CancelledException {
           Notify.message('copycancelled-text'.i18n([distroLabel(item)]),
@@ -98,13 +97,9 @@ copyDialog(item, {BuildContext? hostContext}) async {
           return;
         }
 
-        // Error catching
-        if (results.contains('Error') || results == 'File not found') {
-          Notify.message(
-              'copyfailed-text'.i18n([distroLabel(item), results.trim()]),
-              severity: InfoBarSeverity.error);
-          return;
-        }
+        // Every backend throws on a failed export, import or disk copy, and
+        // that is caught above. Matching 'Error' in the output as well only
+        // risked calling a finished copy a failure.
         // Copy settings
         String? startPath = prefs.getString('StartPath_$item') ?? '';
         String? startName = prefs.getString('StartUser_$item') ?? '';
