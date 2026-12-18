@@ -135,6 +135,25 @@ void main() {
     expect(shell.calls.last, ['docker', 'stop', 'web']);
   });
 
+  test('container_start resumes a paused container instead of failing',
+      () async {
+    // `docker start` on a paused container is refused ("cannot start a
+    // paused container, try unpause instead"); the client only has a name.
+    shell.responses['docker container'] = 'paused\n';
+    expect(await handlers['container_start']!({'container': 'web'}),
+        'Resumed web.');
+    expect(shell.calls.last, ['docker', 'unpause', 'web']);
+    expect(shell.calls.where((c) => c.contains('start')), isEmpty);
+  });
+
+  test('container_start starts when the state cannot be read', () async {
+    shell.exitCodes['docker container'] = 1;
+    shell.errors['docker container'] = 'No such container: web';
+    expect(await handlers['container_start']!({'container': 'web'}),
+        'Started web.');
+    expect(shell.calls.last, ['docker', 'start', 'web']);
+  });
+
   test('container_remove refuses without the confirm flag', () async {
     expect(() => handlers['container_remove']!({'container': 'web'}),
         throwsArgumentError);
