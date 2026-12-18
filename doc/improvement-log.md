@@ -23,6 +23,7 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-08 · Bug fix · A paused container's row offers Resume (`docker/podman unpause`) instead of a Start the engine refuses, and Delete forces the removal of a paused container like a running one · https://github.com/bostrot/wslmanager/pull/356
 - 2026-12-09 · User experience · Start, Stop, Make default, Rename and Delete on a Home row show their result at once (the list re-reads right away and again 1.5 s later) instead of after the next 5 s poll · https://github.com/bostrot/wslmanager/pull/357
 - 2026-12-10 · Localization · Sizes, transfer speeds and download progress use the app language's decimal separator (`1,50 GB` in German, French, Spanish, Portuguese, Hungarian, Turkish) instead of always a point · https://github.com/bostrot/wslmanager/pull/358
+- 2026-12-14 · Bug fix · `container_start` (MCP clients and the AI chat) resumes a paused container with `unpause` instead of passing on the engine's "cannot start a paused container" refusal · https://github.com/bostrot/wslmanager/pull/363
 - 2026-12-15 · Reliability · Copy no longer fails with "File not found" when an instance's recorded folder has no `ext4.vhdx` (moved with `wsl --manage --move`, stale path); it falls back to export and import, and a finished copy is no longer called a failure because its output contains "Error" · https://github.com/bostrot/wslmanager/pull/364
 - 2026-12-16 · Localization · Percentages in download, copy, update and VM progress follow the app language (`42 %` in German, French and Spanish, `%42` in Turkish) and a download no longer reads 100% before it has finished · https://github.com/bostrot/wslmanager/pull/368
 
@@ -91,11 +92,10 @@ One line per run of the daily improvement job: date · area · change · PR.
   dashboard start and stop instances too; Home still waits for its poll
   after those. A change notifier on the backend (or `KeepAliveService`'s
   reconcile) could tell the list the same way the row's `onChanged` does.
-- **Resume through MCP.** `container_start` on a paused container still
-  sends `start`; it could call `ContainerService.unpause` for a paused one, as
-  the screen now does. Also check on a WSL 2.9.3+ host whether `wslc` has
+- **`wslc` pause/unpause.** Check on a WSL 2.9.3+ host whether `wslc` has
   `pause`/`unpause` (Microsoft's docs list neither) and lift the refusal in
-  `ContainerService.unpause` if it does.
+  `ContainerService.unpause` — and the `wslc` skip in `startOrResume` — if
+  it does.
 - **Local Flutter ahead of CI.** On Flutter 3.50.1 `flutter analyze` fails
   on `test/layer_processor_test.dart` (`package:test` is not a direct dev
   dependency) and `test/badge_pill_test.dart` fails to compile (constant
@@ -111,3 +111,10 @@ One line per run of the daily improvement job: date · area · change · PR.
 - **Backlog entry for WSL version is stale.** `wsl_version_dialog.dart`
   already converts per distro and sets the default (Settings); drop the
   "Default WSL version" idea above when next editing the backlog.
+- **Sparse disks for existing instances.** `wsl --manage <distro>
+  --set-sparse true` lets an existing VHDX give freed space back; the app only
+  has the global `sparseVhd` key, which affects new instances. WSL disabled
+  sparse disks for a while over data corruption (microsoft/WSL#13075, needed
+  `--allow-unsafe`), and 3.0.2 reportedly turned the refusal into a warning.
+  A per-row action needs that warning in a confirmation, a stopped instance
+  and a WSL-version gate, so it is a run of its own.
