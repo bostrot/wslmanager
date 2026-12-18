@@ -4,6 +4,10 @@ import 'package:chunked_downloader/chunked_downloader.dart' as cd;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:localization/localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
+import 'dart:ui' show Locale;
+
+import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -18,12 +22,12 @@ import 'mocks.dart';
 /// "Herunterladen Layer 1/3"). Each is now one sentence per locale with the
 /// values in placeholders, so a translation decides where they go.
 const _sentences = {
-  'downloadingpercent-text': ['42'],
+  'downloadingpercent-text': ['42%'],
   'downloadingsize-text': ['12 MB'],
-  'downloadingdetail-text': ['42', '1.0 MB', '2.0 MB', '512 KB'],
+  'downloadingdetail-text': ['42%', '1.0 MB', '2.0 MB', '512 KB'],
   'downloadingsizerate-text': ['1.0 MB', '512 KB'],
-  'downloadingsized-text': ['42', '1.0 MB', '2.0 MB'],
-  'downloadinglayer-text': ['2', '5', '42', '3.50 MB'],
+  'downloadingsized-text': ['42%', '1.0 MB', '2.0 MB'],
+  'downloadinglayer-text': ['2', '5', '42%', '3.50 MB'],
   'syncdownloading-text': ['Ubuntu', '1.00 MB', '2.00 MB'],
   'syncdownloaded-text': ['Ubuntu'],
   'syncconnecting-text': ['192.168.1.100'],
@@ -55,9 +59,54 @@ void main() {
     });
   }
 
-  test('Turkish puts the percent sign before the number', () async {
-    await loadTranslations('tr');
-    expect('downloadingpercent-text'.i18n(['42']), 'İndiriliyor: %42');
+  /// The percent sign comes with the value from [formatPercent], so a
+  /// translation that writes one of its own prints it twice (`42 % %`).
+  const percentKeys = [
+    'downloadingpercent-text',
+    'downloadingdetail-text',
+    'downloadingsized-text',
+    'downloadinglayer-text',
+  ];
+
+  for (final locale in supportedLocalesList) {
+    test('$locale leaves the percent sign to the number format', () {
+      final file = File('lib/i18n/${locale.toString()}.json');
+      final strings =
+          Map<String, dynamic>.from(json.decode(file.readAsStringSync()));
+      for (final key in percentKeys) {
+        final text = strings[key] as String;
+        expect(text.replaceAll(RegExp(r'%s\d'), ''), isNot(contains('%')),
+            reason: '$locale: $key carries its own percent sign: $text');
+      }
+    });
+  }
+
+  group('the percentage follows the app language', () {
+    tearDown(() => useNumberLocale(const Locale('en')));
+
+    test('Turkish puts the percent sign before the number', () async {
+      await loadTranslations('tr');
+      useNumberLocale(const Locale('tr'));
+      expect('downloadingpercent-text'.i18n([formatPercent(0.42)]),
+          'İndiriliyor: %42');
+    });
+
+    test('German and French put a space before it', () async {
+      await loadTranslations('de');
+      useNumberLocale(const Locale('de'));
+      expect('downloadingpercent-text'.i18n([formatPercent(0.42)]),
+          'Wird heruntergeladen: 42\u00a0%');
+      await loadTranslations('fr');
+      useNumberLocale(const Locale('fr'));
+      expect('downloadingpercent-text'.i18n([formatPercent(0.42)]),
+          'Téléchargement : 42\u00a0%');
+    });
+
+    test('English keeps it glued to the number', () async {
+      await loadTranslations('en');
+      expect('downloadingpercent-text'.i18n([formatPercent(0.42)]),
+          'Downloading 42%');
+    });
   });
 
   group('with English loaded', () {

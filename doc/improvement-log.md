@@ -23,11 +23,13 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-08 · Bug fix · A paused container's row offers Resume (`docker/podman unpause`) instead of a Start the engine refuses, and Delete forces the removal of a paused container like a running one · https://github.com/bostrot/wslmanager/pull/356
 - 2026-12-09 · User experience · Start, Stop, Make default, Rename and Delete on a Home row show their result at once (the list re-reads right away and again 1.5 s later) instead of after the next 5 s poll · https://github.com/bostrot/wslmanager/pull/357
 - 2026-12-10 · Localization · Sizes, transfer speeds and download progress use the app language's decimal separator (`1,50 GB` in German, French, Spanish, Portuguese, Hungarian, Turkish) instead of always a point · https://github.com/bostrot/wslmanager/pull/358
+- 2026-12-16 · Localization · Percentages in download, copy, update and VM progress follow the app language (`42 %` in German, French and Spanish, `%42` in Turkish) and a download no longer reads 100% before it has finished · https://github.com/bostrot/wslmanager/pull/368
 
 ## Lessons from reviews
 
-- None yet: #323–#358 merged without review comments, and no
-  `daily-improvement` PR has been closed unmerged (checked 2026-12-11).
+- None yet: #323–#358 merged without review comments, no
+  `daily-improvement` PR has been closed unmerged, and the open #363/#364
+  have no comments either (checked 2026-12-16).
 
 ## Ideas backlog
 
@@ -50,11 +52,12 @@ One line per run of the daily improvement job: date · area · change · PR.
   (`'changelog-text' + version`) still append values to a sentence. A
   source-level guard (`'${'…-text'.i18n()} $value'` in `lib/`) could keep new
   ones out.
-- **Locale-aware numbers, the rest.** Sizes and speeds follow the app
-  language since 2026-12-10, but percentages still glue `%` to the number
-  (German and French write `42 %`), the Hetzner monthly price on Cloud rows
-  is `toStringAsFixed(2)` (shared with MCP output, so it needs a display-only
-  formatter), and the AI chat's `step N · 1.2k tokens` line is English-only.
+- **Locale-aware numbers, the rest.** Sizes, speeds (2026-12-10) and
+  percentages (2026-12-16) follow the app language, but the Hetzner monthly
+  price on Cloud rows is `toStringAsFixed(2)` (shared with MCP output, so it
+  needs a display-only formatter), and the AI chat's `step N · 1.2k tokens`
+  line is English-only. The sale badge's `50%` (`lib/api/pricing.dart`) is
+  still glued too; it is pricing code, so it is left to the maintainer.
 - **Tidy TurnKey names.** Scraped names keep the version and a trailing
   space (`Debian 12 Turnkey Core 18.0 `), and the mirror lists Debian 11 and
   12 builds of each appliance side by side. Renaming changes the cache file

@@ -68,7 +68,7 @@ void _layerProgress(int current, int total, int currentStep, int totalStep,
     void Function(CreateProgress)? onProgress) {
   if (currentStep != -1) {
     String progressInMB = formatDecimal(currentStep / 1024 / 1024, 2);
-    String percentage = (currentStep / totalStep * 100).toStringAsFixed(0);
+    String percentage = formatPercent(currentStep / totalStep);
     final label = 'downloadinglayer-text'
         .i18n(['${current + 1}', '$total', percentage, '$progressInMB MB']);
     Notify.message(label);

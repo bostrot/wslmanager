@@ -2038,7 +2038,7 @@ class WSLApi extends VmBackend {
         // megabytes instead.
         status(total > 0
             ? 'downloadingpercent-text'
-                .i18n([(count / total * 100).toStringAsFixed(0)])
+                .i18n([formatPercent(count / total)])
             : 'downloadingsize-text'
                 .i18n(['${(count / 1024 / 1024).toStringAsFixed(0)} MB']));
         // The bar gets bytes and a rate as well as the percentage: a
@@ -2049,7 +2049,7 @@ class WSLApi extends VmBackend {
           fraction: total > 0 ? (count / total).clamp(0.0, 1.0) : null,
           label: total > 0
               ? 'downloadingdetail-text'.i18n([
-                  (count / total * 100).toStringAsFixed(0),
+                  formatPercent(count / total),
                   formatTransferSize(count),
                   formatTransferSize(total),
                   formatTransferSize(speed.round()),
