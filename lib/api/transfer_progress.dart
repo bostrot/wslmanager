@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/wsl.dart'
     show formatElapsed, formatTransferSize;
@@ -82,7 +83,7 @@ class TransferProgress {
       if (t != null) {
         parts.add((totalIsEstimate ? 'transfer-ofupto-text' : 'transfer-of-text')
             .i18n([formatTransferSize(b), formatTransferSize(t)]));
-        if (!totalIsEstimate) parts.add('${(fraction! * 100).floor()}%');
+        if (!totalIsEstimate) parts.add(formatPercent(fraction!));
       } else {
         parts.add('transfer-written-text'.i18n([formatTransferSize(b)]));
       }

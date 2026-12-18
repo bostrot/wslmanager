@@ -106,7 +106,15 @@ class Sync {
     final vhdxPathTmp = getInstancePath(distroName).file('ext4.vhdx.tmp');
     final vhdxPathOld = getInstancePath(distroName).file('ext4.vhdx.old');
 
-    await wslApi.shutdown();
+    try {
+      await wslApi.shutdown();
+    } catch (e) {
+      // The disk stays locked while WSL runs, so the swap below cannot work.
+      Notify.message(
+          '${'stopwslfailed-text'.i18n()} ${friendlyErrorReason(e)}'.trim(),
+          severity: InfoBarSeverity.error);
+      return;
+    }
     Notify.message('syncconnecting-text'.i18n([syncIP]), loading: true);
 
     var downloader = chunkedDownloaderFactory(

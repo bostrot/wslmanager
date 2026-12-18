@@ -15,6 +15,7 @@ import 'package:wsl2distromanager/api/default_instance.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
 import 'package:wsl2distromanager/api/remote_target.dart';
 import 'package:wsl2distromanager/api/package_paths.dart';
+import 'package:wsl2distromanager/api/process_output.dart';
 import 'package:wsl2distromanager/api/rootfs_architecture.dart';
 import 'package:wsl2distromanager/api/rootfs_repo.dart';
 import 'package:wsl2distromanager/api/safe_paths.dart';
@@ -760,9 +761,31 @@ class WSLApi extends VmBackend {
 
   @override
   /// Stop a WSL distro by name
-  Future<String> stop(String distribution) async {
-    ProcessResult results = await _runWsl(['--terminate', distribution]);
-    return results.stdout;
+  ///
+  /// Throws a [WslFailure] carrying WSL's own text when `wsl --terminate`
+  /// fails. A distro that hangs answers with `UtilAcceptVsock ... accept4
+  /// failed 110` and exit code 1 while it keeps running, and reading only
+  /// stdout used to report that as stopped.
+  Future<String> stop(String distribution) =>
+      _runWslChecked(['--terminate', distribution]);
+
+  /// Runs a host-level `wsl` verb and throws a [WslFailure] on a non-zero exit.
+  ///
+  /// Both streams are read as bytes because wsl.exe writes its own messages
+  /// in UTF-16, and its failures may land on stdout instead of stderr.
+  Future<String> _runWslChecked(List<String> args) async {
+    final results =
+        await _runWsl(args, stdoutEncoding: null, stderrEncoding: null);
+    if (results.exitCode != 0) {
+      final failure = WslFailure.fromStreams(results.stdout, results.stderr);
+      throw failure.hasDetails
+          ? failure
+          : WslFailure(
+              code: failure.code,
+              details: 'wsl ${args.first} exited with code ${results.exitCode}');
+    }
+    final out = results.stdout;
+    return out is List<int> ? decodeProcessOutput(out) : out.toString();
   }
 
   /// Open bashrc with notepad from WSL
@@ -789,10 +812,7 @@ class WSLApi extends VmBackend {
 
   /// Shutdown WSL
   @override
-  Future<String> shutdown() async {
-    ProcessResult results = await _runWsl(['--shutdown']);
-    return results.stdout;
-  }
+  Future<String> shutdown() => _runWslChecked(['--shutdown']);
 
   /// Start VSCode
   /// Home directory of the distro's default user, or '' if it can't be read.
@@ -1645,9 +1665,8 @@ class WSLApi extends VmBackend {
 
   /// Restart WSL
   Future<String> restart() async {
-    ProcessResult results = await _runWsl(['--shutdown']);
-    results = await _runWsl(['--shutdown']);
-    return results.stdout;
+    await _runWsl(['--shutdown']);
+    return _runWslChecked(['--shutdown']);
   }
 
   /// Import a WSL distro by name
@@ -2019,7 +2038,7 @@ class WSLApi extends VmBackend {
         // megabytes instead.
         status(total > 0
             ? 'downloadingpercent-text'
-                .i18n([(count / total * 100).toStringAsFixed(0)])
+                .i18n([formatPercent(count / total)])
             : 'downloadingsize-text'
                 .i18n(['${(count / 1024 / 1024).toStringAsFixed(0)} MB']));
         // The bar gets bytes and a rate as well as the percentage: a
@@ -2030,7 +2049,7 @@ class WSLApi extends VmBackend {
           fraction: total > 0 ? (count / total).clamp(0.0, 1.0) : null,
           label: total > 0
               ? 'downloadingdetail-text'.i18n([
-                  (count / total * 100).toStringAsFixed(0),
+                  formatPercent(count / total),
                   formatTransferSize(count),
                   formatTransferSize(total),
                   formatTransferSize(speed.round()),

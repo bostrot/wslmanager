@@ -158,8 +158,8 @@ class _VmResourcesDialogState extends State<VmResourcesDialog> {
     }
   }
 
-  String _percent(double value) =>
-      '${formatDecimal(value, value >= 10 ? 0 : 1)}%';
+  String _percent(double value) => formatPercent(value / 100,
+      digits: value >= 10 ? 0 : 1, roundDown: false);
 
   Widget _card({
     required Key key,
