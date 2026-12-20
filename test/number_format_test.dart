@@ -67,4 +67,45 @@ void main() {
     const locale = Locale('zh', 'TW');
     expect(useNumberLocale(locale), same(locale));
   });
+
+  group('formatPercent', () {
+    test('English writes the sign straight after the number', () {
+      useNumberLocale(const Locale('en'));
+      expect(formatPercent(0.42), '42%');
+      expect(formatPercent(0.055, digits: 1), '5.5%');
+    });
+
+    test('German, French and Spanish put a no-break space before it', () {
+      for (final code in ['de', 'fr', 'es']) {
+        useNumberLocale(Locale(code));
+        expect(formatPercent(0.42), '42\u00a0%', reason: code);
+        expect(formatPercent(0.055, digits: 1), '5,5\u00a0%', reason: code);
+      }
+    });
+
+    test('Turkish puts the sign first', () {
+      useNumberLocale(const Locale('tr'));
+      expect(formatPercent(0.42), '%42');
+    });
+
+    test('a download that is nearly done does not read 100%', () {
+      useNumberLocale(const Locale('en'));
+      expect(formatPercent(0.996), '99%');
+      expect(formatPercent(1), '100%');
+      expect(formatPercent(0), '0%');
+    });
+
+    test('binary fractions do not lose a percent to truncation', () {
+      useNumberLocale(const Locale('en'));
+      expect(formatPercent(0.29), '29%');
+      expect(formatPercent(0.57), '57%');
+      expect(formatPercent(0.123, digits: 1), '12.3%');
+    });
+
+    test('a reading rounds to the nearest value when asked to', () {
+      useNumberLocale(const Locale('en'));
+      expect(formatPercent(0.2499, roundDown: false), '25%');
+      expect(formatPercent(0.0549, digits: 1, roundDown: false), '5.5%');
+    });
+  });
 }

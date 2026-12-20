@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
 import 'package:wsl2distromanager/api/apple/vm_image_catalog.dart';
 import 'package:wsl2distromanager/api/recipes/recipe_catalog.dart';
@@ -227,7 +228,7 @@ class _CreateVmPageState extends State<CreateVmPage> {
                   total > 0 ? (received / total).clamp(0.0, 1.0) : null;
               _downloadLabel = total > 0
                   ? 'downloadingsized-text'.i18n([
-                      (received / total * 100).toStringAsFixed(0),
+                      formatPercent(received / total),
                       formatTransferSize(received),
                       formatTransferSize(total),
                     ])
@@ -385,7 +386,7 @@ class _CreateVmPageState extends State<CreateVmPage> {
     if (fraction == null) {
       return received == null ? step : '$step ${formatTransferSize(received)}';
     }
-    final percent = '${(fraction * 100).toStringAsFixed(0)}%';
+    final percent = formatPercent(fraction);
     if (received == null || total == null) return '$step $percent';
     return '$step $percent '
         '(${formatTransferSize(received)} / ${formatTransferSize(total)})';

@@ -1240,6 +1240,13 @@ class WSLApi extends VmBackend {
   ///
   /// [onProgress] and [cancelSignal] work as for [copy]; the local disk copy
   /// counts its own bytes, so that step has an exact total and an ETA.
+  ///
+  /// The disk is looked for where the app recorded the instance, and that
+  /// record can be stale: `wsl --manage --move`, a move made by another tool,
+  /// or a folder restored somewhere else leaves the distro working and the
+  /// recorded folder without an `ext4.vhdx`. Copy then used to fail with
+  /// "File not found" over a distro WSL could export perfectly well, so a
+  /// missing disk falls back to [copy]'s export and import instead.
   Future<String> copyVhd(String name, String newName,
       {void Function(TransferProgress)? onProgress,
       CancelSignal? cancelSignal}) async {
@@ -1262,7 +1269,9 @@ class WSLApi extends VmBackend {
             ));
 
       if (copyResult.exitCode != 0) {
-        return 'File not found';
+        // Nothing was staged; WSL still knows where the disk really is.
+        return copy(name, newName,
+            onProgress: onProgress, cancelSignal: cancelSignal);
       }
 
       String importRes;
@@ -1297,7 +1306,8 @@ class WSLApi extends VmBackend {
     String copyPath = '${staging.path}${Platform.pathSeparator}ext4.vhdx';
     File file = File(vhdPath);
     if (!file.existsSync()) {
-      return 'File not found';
+      return copy(name, newName,
+          onProgress: onProgress, cancelSignal: cancelSignal);
     }
     final total = file.lengthSync();
 
@@ -2038,7 +2048,7 @@ class WSLApi extends VmBackend {
         // megabytes instead.
         status(total > 0
             ? 'downloadingpercent-text'
-                .i18n([(count / total * 100).toStringAsFixed(0)])
+                .i18n([formatPercent(count / total)])
             : 'downloadingsize-text'
                 .i18n(['${(count / 1024 / 1024).toStringAsFixed(0)} MB']));
         // The bar gets bytes and a rate as well as the percentage: a
@@ -2049,7 +2059,7 @@ class WSLApi extends VmBackend {
           fraction: total > 0 ? (count / total).clamp(0.0, 1.0) : null,
           label: total > 0
               ? 'downloadingdetail-text'.i18n([
-                  (count / total * 100).toStringAsFixed(0),
+                  formatPercent(count / total),
                   formatTransferSize(count),
                   formatTransferSize(total),
                   formatTransferSize(speed.round()),

@@ -1939,7 +1939,7 @@ List<McpTool> _containerTools(ContainerService service) {
     McpTool(
       name: 'container_start',
       recording: const ToolRecording(target: 'container'),
-      description: 'Start a stopped container.',
+      description: 'Start a stopped container, or resume a paused one.',
       inputSchema: const {
         'type': 'object',
         'properties': {
@@ -1950,8 +1950,11 @@ List<McpTool> _containerTools(ContainerService service) {
       },
       handler: (args) async {
         final container = _requireString(args, 'container');
-        await service.start(await resolveEngine(args), container);
-        return 'Started $container.';
+        // The engines refuse `start` on a paused container, and the caller
+        // only has a name, so the state decides the verb.
+        final resumed =
+            await service.startOrResume(await resolveEngine(args), container);
+        return resumed ? 'Resumed $container.' : 'Started $container.';
       },
     ),
     McpTool(

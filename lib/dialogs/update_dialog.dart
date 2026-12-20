@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/updater.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -141,7 +142,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             // The percent sign travels with the value, so no translation has
             // to carry a literal `%` next to the `%s` placeholder.
             Text('update-downloading-text'
-                .i18n(['${(progress * 100).round()}%'])),
+                .i18n([formatPercent(progress)])),
           ],
           if (_installing) ...[
             const SizedBox(height: 12.0),
