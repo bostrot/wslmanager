@@ -1,15 +1,15 @@
 {
-  "version": "2.8.2",
+  "version": "2.8.3",
   "notes": {
-    "en-us": "WSL Manager 2.8.2\n• Fix window opening off-screen on multi-monitor setups",
-    "de-de": "WSL Manager 2.8.2\n• Fenster öffnet sich bei mehreren Monitoren nicht mehr außerhalb des Bildschirms",
-    "es-es": "WSL Manager 2.8.2\n• La ventana ya no se abre fuera de la pantalla con varios monitores",
-    "hu-hu": "WSL Manager 2.8.2\n• Több monitornál az ablak már nem nyílik meg a képernyőn kívül",
-    "ja-jp": "WSL Manager 2.8.2\n• 複数モニター環境でウィンドウが画面外に開く問題を修正",
-    "pt-br": "WSL Manager 2.8.2\n• A janela não abre mais fora da tela com vários monitores",
-    "pt-pt": "WSL Manager 2.8.2\n• A janela já não abre fora do ecrã com vários monitores",
-    "tr-tr": "WSL Manager 2.8.2\n• Birden fazla monitörde pencerenin ekran dışında açılması düzeltildi",
-    "zh-cn": "WSL Manager 2.8.2\n• 修复多显示器环境下窗口在屏幕外打开的问题",
-    "zh-tw": "WSL Manager 2.8.2\n• 修正多螢幕環境下視窗在螢幕外開啟的問題"
+    "en-us": "WSL Manager 2.8.3\n• Fix copying an instance that was moved to another folder\n• Show an error when stopping an instance fails\n• Show percentages in the app language's number format\n• Resume paused containers when started through MCP",
+    "de-de": "WSL Manager 2.8.3\n• Kopieren einer verschobenen Instanz funktioniert wieder\n• Fehler beim Stoppen einer Instanz wird angezeigt\n• Prozentangaben im Zahlenformat der App-Sprache\n• Pausierte Container werden beim Start über MCP fortgesetzt",
+    "es-es": "WSL Manager 2.8.3\n• Corregida la copia de una instancia movida a otra carpeta\n• Se muestra un error cuando falla la detención de una instancia\n• Los porcentajes usan el formato numérico del idioma de la app\n• Los contenedores en pausa se reanudan al iniciarlos por MCP",
+    "hu-hu": "WSL Manager 2.8.3\n• Javítva a másik mappába áthelyezett példány másolása\n• Hibaüzenet jelenik meg, ha egy példány leállítása nem sikerül\n• A százalékok az alkalmazás nyelvének számformátumát használják\n• A szüneteltetett konténerek folytatódnak MCP-n keresztüli indításkor",
+    "ja-jp": "WSL Manager 2.8.3\n• 別のフォルダーに移動したインスタンスのコピーを修正\n• インスタンスの停止に失敗した場合にエラーを表示\n• パーセント表示をアプリの言語の数値形式に対応\n• MCP から起動した一時停止中のコンテナーを再開",
+    "pt-br": "WSL Manager 2.8.3\n• Corrigida a cópia de uma instância movida para outra pasta\n• Um erro é exibido quando a parada de uma instância falha\n• Porcentagens no formato numérico do idioma do app\n• Contêineres pausados são retomados ao iniciar via MCP",
+    "pt-pt": "WSL Manager 2.8.3\n• Corrigida a cópia de uma instância movida para outra pasta\n• É mostrado um erro quando a paragem de uma instância falha\n• Percentagens no formato numérico do idioma da aplicação\n• Contentores em pausa são retomados ao iniciar via MCP",
+    "tr-tr": "WSL Manager 2.8.3\n• Başka bir klasöre taşınan örneğin kopyalanması düzeltildi\n• Bir örneğin durdurulması başarısız olursa hata gösterilir\n• Yüzdeler uygulama dilinin sayı biçiminde gösterilir\n• Duraklatılmış kapsayıcılar MCP ile başlatıldığında devam eder",
+    "zh-cn": "WSL Manager 2.8.3\n• 修复复制已移动到其他文件夹的实例的问题\n• 停止实例失败时显示错误\n• 百分比使用应用语言的数字格式\n• 通过 MCP 启动时恢复已暂停的容器",
+    "zh-tw": "WSL Manager 2.8.3\n• 修正複製已移動到其他資料夾之執行個體的問題\n• 停止執行個體失敗時顯示錯誤\n• 百分比使用應用程式語言的數字格式\n• 透過 MCP 啟動時恢復已暫停的容器"
   }
 }

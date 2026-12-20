@@ -267,6 +267,39 @@ void main() {
       expect(shell.calls.last, ['podman', 'unpause', 'cache']);
     });
 
+    test('startOrResume picks the verb from the container state', () async {
+      final api = service();
+      shell.responses['podman container'] = 'paused';
+      expect(await api.startOrResume(ContainerEngine.podman, 'cache'), isTrue);
+      expect(shell.calls, [
+        [
+          'podman',
+          'container',
+          'inspect',
+          '--format',
+          '{{.State.Status}}',
+          'cache'
+        ],
+        ['podman', 'unpause', 'cache'],
+      ]);
+
+      shell.calls.clear();
+      shell.responses['podman container'] = 'exited';
+      expect(await api.startOrResume(ContainerEngine.podman, 'cache'), isFalse);
+      expect(shell.calls.last, ['podman', 'start', 'cache']);
+    });
+
+    test('startOrResume reports the start refusal for a missing container',
+        () async {
+      shell.exitCodes['docker container'] = 1;
+      shell.exitCodes['docker start'] = 1;
+      shell.errors['docker start'] = 'No such container: gone';
+      await expectLater(
+          service().startOrResume(ContainerEngine.docker, 'gone'),
+          throwsA(isA<ContainerException>().having(
+              (e) => e.message, 'message', contains('No such container'))));
+    });
+
     test('remove only forces when asked', () async {
       final api = service();
       await api.remove(ContainerEngine.docker, 'web');
@@ -596,6 +629,16 @@ void main() {
                 'message', contains('WSL container has no'))));
       }
       expect(shell.calls, isEmpty);
+    });
+
+    test('startOrResume sends wslc a plain start', () async {
+      // No inspect template and no unpause verb to ask for.
+      final resumed = await service(isWindows: true)
+          .startOrResume(ContainerEngine.wslc, 'web');
+      expect(resumed, isFalse);
+      expect(shell.calls, [
+        ['wslc', 'start', 'web']
+      ]);
     });
 
     test('a refusing engine is reported in its own words', () async {

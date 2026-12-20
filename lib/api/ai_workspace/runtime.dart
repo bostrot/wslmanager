@@ -3,6 +3,7 @@ import 'package:localization/localization.dart';
 import '../../components/notify.dart';
 import '../apple/apple_vm_api.dart';
 import '../apple/vm_image_catalog.dart';
+import '../number_format.dart';
 import '../execution/broker.dart';
 import '../execution/models.dart';
 import '../vm/vm_platform.dart';
@@ -341,7 +342,7 @@ class AppleWorkspaceRuntime extends WorkspaceRuntime {
         if (total > 0) {
           Notify.message(
               '${'ai-workspace-downloading-text'.i18n()} '
-              '${(received / total * 100).toStringAsFixed(0)}%',
+              '${formatPercent(received / total)}',
               loading: true);
         }
       });
