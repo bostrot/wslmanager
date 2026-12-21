@@ -44,11 +44,11 @@ winget:
 
 github:
 - changed-files:
-  - any-glob-to-any-file: ['.github']
+  - any-glob-to-any-file: ['.github/**']
 
 githooks:
 - changed-files:
-  - any-glob-to-any-file: ['.githooks']
+  - any-glob-to-any-file: ['.githooks/**']
 
 community:
 - changed-files:
