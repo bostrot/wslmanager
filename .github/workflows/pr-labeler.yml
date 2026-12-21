@@ -1,14 +1,20 @@
 name: "Pull Request Labeler"
+
+# pull_request, not pull_request_target: GitHub blocks the latter by default
+# in public repositories since 2026-12-02, and every run of it ended in
+# startup_failure. A pull_request run gets a write token only for branches of
+# this repository, so forks and bots (Dependabot's token is read-only too)
+# are skipped rather than left to fail.
 on:
-- pull_request_target
+  pull_request:
+    types: [opened, synchronize, reopened]
 
 jobs:
   triage:
+    if: github.event.pull_request.head.repo.full_name == github.repository && !endsWith(github.event.pull_request.user.login, '[bot]')
     permissions:
       contents: read
       pull-requests: write
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/labeler@v4
-      with:
-        repo-token: "${{ secrets.GITHUB_TOKEN }}"
+    - uses: actions/labeler@v7

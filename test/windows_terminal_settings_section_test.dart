@@ -91,11 +91,25 @@ void main() {
 
   /// Taps [key] and lets the service's file work actually run — it touches
   /// dart:io, which the fake clock in a widget test would otherwise hold.
+  /// A fixed wait is not enough on a loaded CI runner (macOS, 2026-12-14:
+  /// the file was written but the notice not yet posted), so it also waits
+  /// for the section to leave its busy state, which disables the buttons.
   Future<void> tapAndSettle(WidgetTester tester, Key key) async {
+    bool busy() =>
+        tester
+            .widget<Button>(find.byKey(WindowsTerminalSettingsSection.syncKey))
+            .onPressed ==
+        null;
     await tester.runAsync(() async {
       await tester.tap(find.byKey(key));
       await tester.pump();
       await Future<void>.delayed(const Duration(milliseconds: 50));
+      final deadline = DateTime.now().add(const Duration(seconds: 10));
+      while (DateTime.now().isBefore(deadline)) {
+        await tester.pump();
+        if (!busy()) break;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
     });
     await tester.pumpAndSettle();
   }

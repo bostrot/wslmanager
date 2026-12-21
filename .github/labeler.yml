@@ -1,47 +1,63 @@
 source:
-- any: ['lib/**/*', '!lib/i18n/*']
+- changed-files:
+  - all-globs-to-any-file: ['lib/**/*', '!lib/i18n/*']
 
 translation:
-- any: ['lib/i18n/*']
+- changed-files:
+  - any-glob-to-any-file: ['lib/i18n/*']
 
 dependency:
-- any: ['pubspec.yaml']
+- changed-files:
+  - any-glob-to-any-file: ['pubspec.yaml']
 
 release:
-- any: ['build/windows/runner/Release/**/*']
+- changed-files:
+  - any-glob-to-any-file: ['build/windows/runner/Release/**/*']
 
 docs:
-- any: ['docs/**/*']
+- changed-files:
+  - any-glob-to-any-file: ['docs/**/*']
 
 dlls:
-- any: ['windows-dlls/**/']
+- changed-files:
+  - any-glob-to-any-file: ['windows-dlls/**/']
 
 assets:
-- any: ['assets/**/*']
+- changed-files:
+  - any-glob-to-any-file: ['assets/**/*']
 
 test:
-- any: ['test/**/*']
+- changed-files:
+  - any-glob-to-any-file: ['test/**/*']
 
 distros:
-- any: ['images.json']
+- changed-files:
+  - any-glob-to-any-file: ['images.json']
 
 motd:
-- any: ['motd.json']
+- changed-files:
+  - any-glob-to-any-file: ['motd.json']
 
 winget:
-- any: ['manifests/**/*']
+- changed-files:
+  - any-glob-to-any-file: ['manifests/**/*']
 
 github:
-- any: ['.github']
+- changed-files:
+  - any-glob-to-any-file: ['.github/**']
 
 githooks:
-- any: ['.githooks']
+- changed-files:
+  - any-glob-to-any-file: ['.githooks/**']
 
 community:
-- any: ['CODE_OF_CONDUCT.md', 'CONTRIBUTING.md']
+- changed-files:
+  - any-glob-to-any-file: ['CODE_OF_CONDUCT.md', 'CONTRIBUTING.md']
 
 license:
-- any: ['LICENSE']
+- changed-files:
+  - any-glob-to-any-file: ['LICENSE']
 
 readme:
-- any: ['README.md', 'readme/README_*.md']
+- changed-files:
+  - any-glob-to-any-file: ['README.md', 'readme/README_*.md']
