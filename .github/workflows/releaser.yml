@@ -153,7 +153,7 @@ jobs:
             Get-ChildItem -Recurse build -ErrorAction SilentlyContinue
           }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: wsl2-distro-manager-build
@@ -161,7 +161,7 @@ jobs:
           retention-days: 5
           if-no-files-found: warn
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: wsl2-distro-manager-setup
@@ -179,7 +179,7 @@ jobs:
 
           Compress-Archive -Path ./build/windows/x64/runner/Release/* -DestinationPath ".\wsl2-distro-manager-v${{ steps.get_version.outputs.version }}-nightly.zip" -Force
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         name: Create nightly release (ZIP)
         with:
           name: wsl2-distro-manager-nightly-archive
@@ -189,7 +189,7 @@ jobs:
           compression-level: 6
           overwrite: true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         name: Create nightly release (MSIX)
         with:
           name: wsl2-distro-manager-nightly-msix
@@ -199,7 +199,7 @@ jobs:
           compression-level: 6
           overwrite: true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         name: Create nightly release (Setup EXE)
         with:
           name: wsl2-distro-manager-nightly-setup
@@ -320,7 +320,7 @@ jobs:
           Copy-Item ".\installer\wsl2-distro-manager-setup-arm64.exe" ".\wsl2-distro-manager-v$version-arm64-setup.exe" -Force
           Compress-Archive -Path ./build/windows/arm64/runner/Release/* -DestinationPath ".\wsl2-distro-manager-v$version-arm64.zip" -Force
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         name: Create nightly release (Arm64 ZIP)
         with:
           name: wsl2-distro-manager-nightly-arm64-archive
@@ -330,7 +330,7 @@ jobs:
           compression-level: 6
           overwrite: true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         name: Create nightly release (Arm64 MSIX)
         with:
           name: wsl2-distro-manager-nightly-arm64-msix
@@ -340,7 +340,7 @@ jobs:
           compression-level: 6
           overwrite: true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         name: Create nightly release (Arm64 Setup EXE)
         with:
           name: wsl2-distro-manager-nightly-arm64-setup
