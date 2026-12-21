@@ -20,7 +20,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_acrylic: ^1.1.4
-  flutter_localization: ^0.3.3
+  flutter_localization: ^1.0.0
   flutter_localizations:
     sdk: flutter
   flutter_markdown: ^0.7.7
