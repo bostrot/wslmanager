@@ -26,7 +26,7 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-14 · Bug fix · `container_start` (MCP clients and the AI chat) resumes a paused container with `unpause` instead of passing on the engine's "cannot start a paused container" refusal · https://github.com/bostrot/wslmanager/pull/363
 - 2026-12-15 · Reliability · Copy no longer fails with "File not found" when an instance's recorded folder has no `ext4.vhdx` (moved with `wsl --manage --move`, stale path); it falls back to export and import, and a finished copy is no longer called a failure because its output contains "Error" · https://github.com/bostrot/wslmanager/pull/364
 - 2026-12-16 · Localization · Percentages in download, copy, update and VM progress follow the app language (`42 %` in German, French and Spanish, `%42` in Turkish) and a download no longer reads 100% before it has finished · https://github.com/bostrot/wslmanager/pull/368
-- 2026-12-21 · User experience · Start, Stop, Keep running and Open terminal from the tray, instance-changing MCP/AI chat tool calls and the web dashboard's card actions update the Home list at once instead of after its next 5 s poll · PR_LINK
+- 2026-12-21 · User experience · Start, Stop, Keep running and Open terminal from the tray, instance-changing MCP/AI chat tool calls and the web dashboard's card actions update the Home list at once instead of after its next 5 s poll · https://github.com/bostrot/wslmanager/pull/372
 
 ## Lessons from reviews
 
