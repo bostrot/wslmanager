@@ -29,7 +29,7 @@ dependencies:
   intl: ^0.20.2
   localization: ^2.1.1
   markdown: ^7.2.2
-  package_info_plus: ^9.0.0
+  package_info_plus: ^9.0.1
   path: ^1.9.1
   plausible_analytics: ^0.4.1
   provider: ^6.1.5
