@@ -15,7 +15,7 @@ dependencies:
   desktop_window: ^0.4.2
   dio: ^5.9.0
   ffi: ^2.1.4
-  file_picker: ^10.3.7
+  file_picker: ^11.0.3
   fluent_ui: ^4.13.0
   flutter:
     sdk: flutter
