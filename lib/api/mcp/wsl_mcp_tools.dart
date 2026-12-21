@@ -226,6 +226,7 @@ List<McpTool> _genericTools(VmBackend backend) {
     ),
     McpTool(
       name: 'wsl_stop_distro',
+      changesInstances: true,
       description: 'Stop (terminate) a running WSL distro.',
       inputSchema: const {
         'type': 'object',
@@ -245,6 +246,7 @@ List<McpTool> _genericTools(VmBackend backend) {
     ),
     McpTool(
       name: 'wsl_shutdown',
+      changesInstances: true,
       description:
           'Shut down every running distro and the WSL VM at once '
           '(wsl --shutdown). Required for .wslconfig changes to apply. '
