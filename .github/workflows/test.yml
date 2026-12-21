@@ -16,7 +16,7 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       
       # The windows-latest image stopped shipping unzip (2026-12-11), and
       # subosito/flutter-action's setup.sh needs it to unpack the SDK.
@@ -66,7 +66,7 @@ jobs:
     runs-on: windows-11-arm
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Not subosito/flutter-action: Flutter publishes no Arm64 SDK archive for
       # Windows, so the action cannot resolve one here — and pinning it to x64

@@ -32,7 +32,7 @@ jobs:
       version: ${{ steps.get_version.outputs.version }}
       exists: ${{ steps.get_version.outputs.exists }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
           clean: true
@@ -229,7 +229,7 @@ jobs:
     needs: build
     runs-on: windows-11-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
           clean: true

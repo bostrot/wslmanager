@@ -27,7 +27,7 @@ jobs:
       HAS_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Same pin as test.yml — an unpinned 'stable' breaks CI with no change
       # on our side.
