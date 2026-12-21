@@ -119,7 +119,7 @@ jobs:
           .\installer\stage-payload.ps1
 
       - name: Build installer (Inno Setup Action)
-        uses: Minionguyjpro/Inno-Setup-Action@v1.2.7
+        uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
         with:
           path: installer/setup.iss
           options: /DAppVersion=${{ steps.get_version.outputs.version }}
@@ -305,7 +305,7 @@ jobs:
           .\installer\stage-payload.ps1 -Architecture arm64
 
       - name: Build installer (Inno Setup Action)
-        uses: Minionguyjpro/Inno-Setup-Action@v1.2.7
+        uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
         with:
           path: installer/setup.iss
           options: |
