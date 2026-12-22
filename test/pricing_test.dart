@@ -238,6 +238,22 @@ void main() {
       expect(again.sale!.id, 'black-friday-2026');
       expect(again.sale!.endsAt, DateTime.utc(2026, 12, 1, 8));
       expect(again.sale!.lookupKeys, ['pro_windows', 'pro_macos']);
+      expect(again.sale!.finalDay, DateTime(2026, 11, 30));
+    });
+
+    test('names the last day the website names, in the app\'s language',
+        () async {
+      final parsed = PricingSale.tryParse(sale())!;
+      expect(parsed.finalDay, DateTime(2026, 11, 30));
+      expect(await parsed.finalDayText('en'), 'November 30');
+      expect(await parsed.finalDayText('de'), '30. November');
+      expect(await parsed.finalDayText('xx'), 'November 30');
+
+      // An older document without lastDay: the day the end falls on, locally.
+      final noDay = PricingSale.tryParse({...sale(), 'lastDay': null})!;
+      expect(noDay.lastDay, isNull);
+      final end = DateTime.utc(2026, 12, 1, 8).toLocal();
+      expect(noDay.finalDay, DateTime(end.year, end.month, end.day));
     });
 
     test('the service reports a sale only while it is running', () async {

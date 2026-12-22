@@ -12,6 +12,7 @@ final _sale = PricingSale(
   startsAt: DateTime.utc(2026, 11, 23),
   endsAt: DateTime.utc(2026, 12, 1, 8),
   lookupKeys: const ['pro_windows', 'pro_macos'],
+  lastDay: DateTime(2026, 11, 30),
 );
 
 Widget _app() => const FluentApp(home: ScaffoldPage(content: SaleBanner()));
@@ -41,6 +42,8 @@ void main() {
     expect(find.byKey(const ValueKey('test-sale-banner')), findsOneWidget);
     expect(find.byKey(const ValueKey('test-sale-banner-button')),
         findsOneWidget);
+    // Untranslated in a widget test, so the key stands in for the line.
+    expect(find.textContaining('sale-ends-text'), findsOneWidget);
 
     await tester.tap(find.descendant(
         of: find.byKey(const ValueKey('test-sale-banner')),

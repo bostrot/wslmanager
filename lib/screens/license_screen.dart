@@ -5,6 +5,7 @@ import 'package:localization/localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:wsl2distromanager/api/deep_link.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/pricing.dart';
 import 'package:wsl2distromanager/api/purchase_routes.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
@@ -56,6 +57,10 @@ class _LicenseScreenState extends State<LicenseScreen> {
   /// in this machine's currency once the catalogue and the OS region have
   /// been read. A Store card never uses it: the Store page has its own.
   PricingQuote _quote = PricingQuote.bundled();
+
+  /// The running sale's last day, written out ("6 January"); empty until
+  /// the quote with the sale in it has loaded.
+  String _saleLastDay = '';
   final TextEditingController _keyController = TextEditingController();
   final DeepLinkService _deepLinks = DeepLinkService();
 
@@ -179,8 +184,12 @@ class _LicenseScreenState extends State<LicenseScreen> {
     if (_quoteRequested) return;
     _quoteRequested = true;
     final quote = await PricingService().quote();
+    final lastDay = await quote.sale?.finalDayText(numberLocale) ?? '';
     if (!mounted) return;
-    setState(() => _quote = quote);
+    setState(() {
+      _quote = quote;
+      _saleLastDay = lastDay;
+    });
   }
 
   /// What a website route is sold at right now: the live quote, or the
@@ -618,8 +627,12 @@ class _LicenseScreenState extends State<LicenseScreen> {
           // buyer's own currency itself.
           if (salePrice != null) ...[
             Text(
-              'sale-applied-text'
-                  .i18n([_quote.sale!.name, _quote.sale!.percentText]),
+              [
+                'sale-applied-text'
+                    .i18n([_quote.sale!.name, _quote.sale!.percentText]),
+                if (_saleLastDay.isNotEmpty)
+                  'sale-ends-text'.i18n([_saleLastDay]),
+              ].join(' '),
               key: const ValueKey('test-license-sale'),
               style: TextStyle(
                   fontSize: 13,

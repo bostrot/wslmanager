@@ -1405,6 +1405,7 @@
   "sale-banner-text": "%s0: %s1 de descuento en WSL Manager Pro por tiempo limitado.",
   "sale-banner-button": "Ver la oferta",
   "sale-applied-text": "%s0: %s1 de descuento, aplicado al pagar.",
+  "sale-ends-text": "Termina el %s0.",
   "vmconsolelogtooltip-text": "Ver registro de la consola",
   "vmnoconsolelog-text": "Esta VM todavía no ha escrito nada en su consola.",
   "filterinstances-text": "Filtrar instancias por nombre",

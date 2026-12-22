@@ -1405,6 +1405,7 @@
   "sale-banner-text": "%s0: WSL Manager Pro が期間限定で %s1 オフ。",
   "sale-banner-button": "セールを見る",
   "sale-applied-text": "%s0: %s1 オフ。決済画面で適用されます。",
+  "sale-ends-text": "%s0 まで。",
   "vmconsolelogtooltip-text": "コンソールログを表示",
   "vmnoconsolelog-text": "このVMはまだコンソールに何も出力していません。",
   "filterinstances-text": "名前でインスタンスを絞り込む",

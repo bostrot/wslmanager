@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/pricing.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -24,6 +25,7 @@ class SaleBanner extends StatefulWidget {
 
 class _SaleBannerState extends State<SaleBanner> {
   PricingSale? _sale;
+  String _lastDay = '';
 
   @override
   void initState() {
@@ -35,7 +37,12 @@ class _SaleBannerState extends State<SaleBanner> {
     final sale = await PricingService().runningSale();
     if (!mounted || sale == null) return;
     if (prefs.getString(SaleBanner.dismissedPref) == sale.id) return;
-    setState(() => _sale = sale);
+    final lastDay = await sale.finalDayText(numberLocale);
+    if (!mounted) return;
+    setState(() {
+      _sale = sale;
+      _lastDay = lastDay;
+    });
   }
 
   @override
@@ -46,7 +53,10 @@ class _SaleBannerState extends State<SaleBanner> {
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
       child: InfoBar(
         key: const ValueKey('test-sale-banner'),
-        title: Text('sale-banner-text'.i18n([sale.name, sale.percentText])),
+        title: Text([
+          'sale-banner-text'.i18n([sale.name, sale.percentText]),
+          'sale-ends-text'.i18n([_lastDay]),
+        ].join(' ')),
         severity: InfoBarSeverity.success,
         action: Button(
           key: const ValueKey('test-sale-banner-button'),

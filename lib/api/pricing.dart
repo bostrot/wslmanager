@@ -18,6 +18,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:wsl2distromanager/api/shell.dart';
 import 'package:wsl2distromanager/components/constants.dart';
@@ -122,6 +123,7 @@ class PricingSale {
     required this.startsAt,
     required this.endsAt,
     required this.lookupKeys,
+    this.lastDay,
   });
 
   /// Stable per sale ("black-friday-2026"): what a dismissed banner is
@@ -134,6 +136,34 @@ class PricingSale {
   final num percentOff;
   final DateTime startsAt;
   final DateTime endsAt;
+
+  /// The calendar day the website names as the last one ("6 January"),
+  /// when the document says. [endsAt] is an instant and would read as the
+  /// day after in Berlin for a sale that ends at local midnight.
+  final DateTime? lastDay;
+
+  /// The day to name as the sale's last: [lastDay], or the day [endsAt]
+  /// falls on locally, a moment before it.
+  DateTime get finalDay {
+    final day = lastDay;
+    if (day != null) return DateTime(day.year, day.month, day.day);
+    final end = endsAt.toLocal().subtract(const Duration(seconds: 1));
+    return DateTime(end.year, end.month, end.day);
+  }
+
+  /// "November 30", "30. November", "11月30日": [finalDay] in [locale].
+  Future<String> finalDayText(String locale) async {
+    try {
+      // Loads every locale's date symbols; localeExists needs them first.
+      await initializeDateFormatting();
+      final tag = Intl.verifiedLocale(locale, DateFormat.localeExists,
+              onFailure: (_) => 'en') ??
+          'en';
+      return DateFormat.MMMMd(tag).format(finalDay);
+    } catch (_) {
+      return DateFormat.MMMMd('en').format(finalDay);
+    }
+  }
 
   /// The plans it covers.
   final List<String> lookupKeys;
@@ -155,7 +185,9 @@ class PricingSale {
     }
     if (keys is! List) return null;
     final name = raw['name'];
+    final lastDay = DateTime.tryParse('${raw['lastDay']}');
     return PricingSale(
+      lastDay: lastDay,
       id: id,
       name: name is String && name.isNotEmpty ? name : 'Sale',
       percentOff: percentOff,
@@ -192,6 +224,10 @@ class PricingSale {
         'startsAt': startsAt.toUtc().toIso8601String(),
         'endsAt': endsAt.toUtc().toIso8601String(),
         'lookupKeys': lookupKeys,
+        if (lastDay != null)
+          'lastDay': '${lastDay!.year.toString().padLeft(4, '0')}-'
+              '${lastDay!.month.toString().padLeft(2, '0')}-'
+              '${lastDay!.day.toString().padLeft(2, '0')}',
       };
 }
 

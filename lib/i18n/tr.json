@@ -1405,6 +1405,7 @@
   "sale-banner-text": "%s0: WSL Manager Pro'da sınırlı süreyle %s1 indirim.",
   "sale-banner-button": "Teklifi gör",
   "sale-applied-text": "%s0: %s1 indirim, ödeme sırasında uygulanır.",
+  "sale-ends-text": "%s0 tarihinde sona erer.",
   "vmconsolelogtooltip-text": "Konsol günlüğünü görüntüle",
   "vmnoconsolelog-text": "Bu VM henüz konsoluna hiçbir şey yazmadı.",
   "filterinstances-text": "Örnekleri ada göre filtrele",
