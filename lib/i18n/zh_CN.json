@@ -1406,6 +1406,7 @@
   "sale-banner-text": "%s0：WSL Manager Pro 限时立减 %s1。",
   "sale-banner-button": "查看优惠",
   "sale-applied-text": "%s0：立减 %s1，结账时自动应用。",
+  "sale-ends-text": "%s0 结束。",
   "vmconsolelogtooltip-text": "查看控制台日志",
   "vmnoconsolelog-text": "此虚拟机尚未向控制台输出任何内容。",
   "filterinstances-text": "按名称筛选实例",

@@ -1405,6 +1405,7 @@
   "sale-banner-text": "%s0: WSL Manager Pro 기간 한정 %s1 할인.",
   "sale-banner-button": "혜택 보기",
   "sale-applied-text": "%s0: %s1 할인, 결제 시 적용됩니다.",
+  "sale-ends-text": "%s0 종료.",
   "vmconsolelogtooltip-text": "콘솔 로그 보기",
   "vmnoconsolelog-text": "이 VM은 아직 콘솔에 아무것도 출력하지 않았습니다.",
   "filterinstances-text": "이름으로 인스턴스 필터링",
