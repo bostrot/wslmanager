@@ -680,7 +680,7 @@
   "cleaningupinstance-text": "正在清理 %s，可能需要一些时间...",
   "cleaningupprogress-text": "正在清理 %s0：%s1",
   "cleanedupinstance-text": "已清理 %s。",
-  "dockerusernumber-text": "该镜像使用 ID 指定默认用户。请改为在实例设置中选择用户名。",
+  "dockeruidnoaccount-text": "实例已创建。该镜像以一个在此实例中没有可登录账户的用户 ID 运行，因此会以 root 身份打开。请在实例设置中选择用户名。",
   "unknownmanifest-text": "该 Docker 镜像使用了应用无法读取的清单格式。",
   "extractinglayersall-text": "正在解压镜像层...",
   "exportinglocalimage-text": "正在导出本地 Docker 镜像...",

@@ -679,7 +679,7 @@
   "cleaningupinstance-text": "%s temizleniyor. Bu biraz sürebilir...",
   "cleaningupprogress-text": "%s0 temizleniyor: %s1",
   "cleanedupinstance-text": "%s temizlendi.",
-  "dockerusernumber-text": "Bu imaj varsayılan kullanıcıyı kimlik numarasıyla belirtiyor. Bunun yerine dağıtım ayarlarından bir kullanıcı adı seçin.",
+  "dockeruidnoaccount-text": "Dağıtım oluşturuldu. İmaj, bu dağıtımda oturum açılabilecek bir hesabı olmayan bir kullanıcı kimliğiyle çalışıyor, bu yüzden root olarak açılıyor. Dağıtım ayarlarından bir kullanıcı adı seçin.",
   "unknownmanifest-text": "Bu Docker imajı uygulamanın okuyamadığı bir manifest biçimi kullanıyor.",
   "extractinglayersall-text": "Katmanlar çıkarılıyor...",
   "exportinglocalimage-text": "Yerel Docker imajı dışa aktarılıyor...",
