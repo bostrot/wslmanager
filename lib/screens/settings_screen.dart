@@ -1,6 +1,5 @@
 import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
-import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
@@ -36,6 +35,7 @@ import 'package:wsl2distromanager/api/wslconfig.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/debounced_text_box.dart';
 import 'package:wsl2distromanager/components/experimental_features_section.dart';
+import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/hosts_settings_section.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
@@ -978,7 +978,7 @@ class SettingsPageState extends State<SettingsPage> {
               label: 'choosefolder-text'.i18n(),
               icon: FluentIcons.open_folder_horizontal,
               onPressed: () async {
-                String? path = await FilePicker.getDirectoryPath(
+                String? path = await pickFolderPath(
                   initialDirectory: prefs.getString("DistroPath") ??
                       getDefaultStorageRootPath(),
                 );
@@ -1001,7 +1001,7 @@ class SettingsPageState extends State<SettingsPage> {
               label: 'choosefolder-text'.i18n(),
               icon: FluentIcons.open_folder_horizontal,
               onPressed: () async {
-                String? path = await FilePicker.getDirectoryPath(
+                String? path = await pickFolderPath(
                   initialDirectory: prefs.getString("DataPath") ??
                       prefs.getString("DistroPath") ??
                       getDefaultStorageRootPath(),
@@ -1029,14 +1029,8 @@ class SettingsPageState extends State<SettingsPage> {
                 label: 'choosefile-text'.i18n(),
                 icon: FluentIcons.open_folder_horizontal,
                 onPressed: () async {
-                  FilePickerResult? result =
-                      await FilePicker.pickFiles(
-                    type: FileType.custom,
-                    allowedExtensions: ['exe'],
-                  );
-                  if (result != null) {
-                    _editorController.text = result.files.single.path!;
-                  }
+                  final path = await pickFilePath(extensions: ['exe']);
+                  if (path != null) _editorController.text = path;
                 },
               ),
             ),
@@ -1055,14 +1049,8 @@ class SettingsPageState extends State<SettingsPage> {
                 label: 'choosefile-text'.i18n(),
                 icon: FluentIcons.open_folder_horizontal,
                 onPressed: () async {
-                  FilePickerResult? result =
-                      await FilePicker.pickFiles(
-                    type: FileType.custom,
-                    allowedExtensions: ['exe'],
-                  );
-                  if (result != null) {
-                    _terminalController.text = result.files.single.path!;
-                  }
+                  final path = await pickFilePath(extensions: ['exe']);
+                  if (path != null) _terminalController.text = path;
                 },
               ),
             ),
@@ -2716,13 +2704,8 @@ class SettingsPageState extends State<SettingsPage> {
       label: 'choosefile-text'.i18n(),
       icon: FluentIcons.open_folder_horizontal,
       onPressed: () async {
-        FilePickerResult? result = await FilePicker.pickFiles(
-          type: extensions == null ? FileType.any : FileType.custom,
-          allowedExtensions: extensions,
-        );
-        if (result != null) {
-          _settings[name]!.text = result.files.single.path!;
-        }
+        final path = await pickFilePath(extensions: extensions);
+        if (path != null) _settings[name]!.text = path;
       },
     );
   }

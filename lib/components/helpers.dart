@@ -567,7 +567,7 @@ int hostPhysicalMemoryBytes() {
   final status = calloc<MEMORYSTATUSEX>();
   try {
     status.ref.dwLength = sizeOf<MEMORYSTATUSEX>();
-    if (GlobalMemoryStatusEx(status) == 0) return 0;
+    if (!GlobalMemoryStatusEx(status).value) return 0;
     return status.ref.ullTotalPhys;
   } catch (_) {
     return 0;

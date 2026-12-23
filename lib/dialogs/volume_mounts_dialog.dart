@@ -1,12 +1,12 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/volume_mounts.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
+import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
@@ -84,7 +84,7 @@ class _VolumeMountsDialogState extends State<VolumeMountsDialog> {
   }
 
   Future<void> _pickFolder() async {
-    final path = await FilePicker.getDirectoryPath();
+    final path = await pickFolderPath();
     if (path == null || path.isEmpty || !mounted) return;
     setState(() {
       _hostController.text = path;

@@ -21,17 +21,19 @@ import 'package:win32/win32.dart'
         AssignProcessToJobObject,
         CloseHandle,
         CreateJobObject,
+        HANDLE,
         JobObjectExtendedLimitInformation,
         OpenProcess,
         PROCESS_SET_QUOTA,
         PROCESS_TERMINATE,
+        PointerExtension,
         SetInformationJobObject;
 
 class ProcessReaper {
   ProcessReaper._();
   static final ProcessReaper instance = ProcessReaper._();
 
-  /// JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE — absent from win32 5.15's constants.
+  /// JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE — written into raw bytes below.
   static const int _killOnJobClose = 0x2000;
 
   /// Size and LimitFlags offset of JOBOBJECT_EXTENDED_LIMIT_INFORMATION on
@@ -41,21 +43,17 @@ class ProcessReaper {
   static const int _extendedLimitInfoSize = 144;
   static const int _limitFlagsOffset = 16;
 
-  /// Job handle, 0 once we have decided it is unavailable, null until tried.
-  int? _job;
+  /// Job handle, null where there is none; settled once [_tried].
+  HANDLE? _job;
+  bool _tried = false;
 
-  int? _ensureJob() {
-    if (_job != null) return _job == 0 ? null : _job;
-    if (!Platform.isWindows) {
-      _job = 0;
-      return null;
-    }
+  HANDLE? _ensureJob() {
+    if (_tried) return _job;
+    _tried = true;
+    if (!Platform.isWindows) return null;
     try {
-      final handle = CreateJobObject(nullptr, nullptr);
-      if (handle == 0) {
-        _job = 0;
-        return null;
-      }
+      final handle = CreateJobObject(null, null).value;
+      if (handle.isNull) return null;
       final info = calloc<Uint8>(_extendedLimitInfoSize);
       try {
         (info + _limitFlagsOffset).cast<Uint32>().value = _killOnJobClose;
@@ -65,18 +63,15 @@ class ProcessReaper {
           info.cast(),
           _extendedLimitInfoSize,
         );
-        if (ok == 0) {
+        if (!ok.value) {
           CloseHandle(handle);
-          _job = 0;
           return null;
         }
       } finally {
         calloc.free(info);
       }
-      _job = handle;
-      return handle;
+      return _job = handle;
     } catch (_) {
-      _job = 0;
       return null;
     }
   }
@@ -84,7 +79,7 @@ class ProcessReaper {
   /// The app job, or null where there is none; for tests that ask Windows
   /// whether a child is in it rather than in any job at all.
   @visibleForTesting
-  int? get job => _ensureJob();
+  HANDLE? get job => _ensureJob();
 
   /// Adds [pid] to the app job so it dies with the app. No-op off Windows or
   /// on any failure — never throws, so a caller can adopt unconditionally.
@@ -94,8 +89,8 @@ class ProcessReaper {
       final job = _ensureJob();
       if (job == null) return;
       final process =
-          OpenProcess(PROCESS_TERMINATE | PROCESS_SET_QUOTA, 0, pid);
-      if (process == 0) return;
+          OpenProcess(PROCESS_TERMINATE | PROCESS_SET_QUOTA, false, pid).value;
+      if (process.isNull) return;
       try {
         AssignProcessToJobObject(job, process);
       } finally {

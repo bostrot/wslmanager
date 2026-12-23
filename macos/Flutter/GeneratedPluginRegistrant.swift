@@ -6,7 +6,7 @@ import FlutterMacOS
 import Foundation
 
 import desktop_window
-import file_picker
+import file_picker_darwin
 import macos_window_utils
 import package_info_plus
 import screen_retriever_macos

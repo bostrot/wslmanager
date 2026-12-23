@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:wsl2distromanager/api/default_user_service.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/debounced_text_box.dart';
+import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
@@ -310,9 +310,9 @@ Column settingsColumn(
             onPressed: () async {
               // Pick directory
               String? selectedDirectory =
-                  await FilePicker.getDirectoryPath(
-                dialogTitle: 'move-text'.i18n(),
-                lockParentWindow: true,
+                  await pickFolderPath(
+                title: 'move-text'.i18n(),
+                modal: true,
               );
 
               if (selectedDirectory == null) {

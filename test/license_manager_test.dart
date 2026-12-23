@@ -25,6 +25,7 @@ void main() {
 
   tearDown(() {
     LicenseManager.storeInstallCheckOverride = null;
+    LicenseManager.packageNameQueryOverride = null;
     LicenseManager.storeFreeFromOverride = null;
     LicenseManager.storeAcquisitionOverride = null;
   });
@@ -46,6 +47,50 @@ void main() {
       expect(manager.isStoreLicensed, false);
       expect(manager.plan, LicensePlan.none);
       expect(manager.getPlanText(), 'plan-free');
+    });
+
+    // What GetCurrentPackageFullName answers in each of the three ways the
+    // app ships, as plain numbers: a constant renamed or retyped by a win32
+    // update must not be able to change both sides at once.
+    // Each has the record of a paid Store copy in its prefs, which counts for
+    // the Store package only.
+    for (final (String build, int answer, bool pro) in [
+      ('a paid Store copy', 122, true), // ERROR_INSUFFICIENT_BUFFER
+      ('the installer', 15700, false), // APPMODEL_ERROR_NO_PACKAGE
+      ('the portable zip', 15700, false),
+    ]) {
+      test('$build is ${pro ? '' : 'not '}Pro by itself', () async {
+        prefs.setBool(storeGrandfatheredPref, true);
+        LicenseManager.storeInstallCheckOverride = null;
+        LicenseManager.packageNameQueryOverride = () => answer;
+
+        await LicenseManager().init();
+
+        final manager = LicenseManager();
+        expect(manager.isStoreLicensed, pro);
+        expect(manager.isPro, pro);
+        expect(manager.plan, pro ? LicensePlan.store : LicensePlan.none);
+      });
+    }
+
+    test('a free Store download is not Pro by itself', () async {
+      LicenseManager.storeInstallCheckOverride = null;
+      LicenseManager.packageNameQueryOverride = () => 122;
+      LicenseManager.storeAcquisitionOverride = () async => null;
+
+      await LicenseManager().init();
+
+      expect(LicenseManager().isPro, false);
+    });
+
+    test('a check that fails outright grants nothing', () async {
+      LicenseManager.storeInstallCheckOverride = null;
+      LicenseManager.packageNameQueryOverride =
+          () => throw ArgumentError('no such function');
+
+      await LicenseManager().init();
+
+      expect(LicenseManager().isPro, false);
     });
 
     // Regression guard for the ship-blocker: `_detectStoreInstall()` once

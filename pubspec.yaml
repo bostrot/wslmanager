@@ -15,7 +15,7 @@ dependencies:
   desktop_window: ^0.4.4
   dio: ^5.11.1
   ffi: ^2.2.0
-  file_picker: ^11.0.3
+  file_picker: ^13.6.3
   fluent_ui: ^4.18.2+1
   flutter:
     sdk: flutter
@@ -29,7 +29,7 @@ dependencies:
   intl: ^0.20.3
   localization: ^2.1.1
   markdown: ^7.4.0
-  package_info_plus: ^9.0.1
+  package_info_plus: ^10.2.2
   path: ^1.9.1
   plausible_analytics: ^0.4.1
   provider: ^6.1.6
@@ -42,8 +42,8 @@ dependencies:
   system_theme: ^3.2.0
   tar: ^2.1.0
   url_launcher: ^6.3.3
-  win32: ^5.15.0
-  win32_registry: ^2.1.0
+  win32: ^6.4.0
+  win32_registry: ^3.0.3
   window_manager: ^0.5.2
   screen_retriever: ^0.2.2
   yaml: ^3.1.4

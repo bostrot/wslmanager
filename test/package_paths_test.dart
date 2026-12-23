@@ -20,6 +20,13 @@ PackageRedirect _redirect(Set<String> existing) => PackageRedirect(
     );
 
 void main() {
+  test('package identity is read from the answer Windows gives', () {
+    // ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, APPMODEL_ERROR_NO_PACKAGE.
+    expect(hasPackageIdentity(122), isTrue);
+    expect(hasPackageIdentity(0), isTrue);
+    expect(hasPackageIdentity(15700), isFalse);
+  });
+
   group('PackageRedirect', () {
     test('names the private copy of a path under AppData', () {
       final redirect = _redirect({});

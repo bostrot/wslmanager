@@ -6,8 +6,11 @@
 /// given. That is what makes the label assertions meaningful: a control that
 /// renders `oobedefaultname-text` is going through i18n, and one that renders
 /// `defaultName` is not.
+import 'dart:io';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/distro_package.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
@@ -22,6 +25,18 @@ const String _wsl263 = 'WSL version: 2.6.3.0';
 const String _wsl243 = 'WSL version: 2.4.3.0';
 
 void main() {
+  test('a package never lands on a file that is already there', () {
+    final dir = Directory.systemTemp.createTempSync('package-path');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    String at(String name) => p.join(dir.path, name);
+
+    expect(freePackagePath(dir.path, 'dev.wsl'), at('dev.wsl'));
+    File(at('dev.wsl')).createSync();
+    expect(freePackagePath(dir.path, 'dev.wsl'), at('dev (2).wsl'));
+    File(at('dev (2).wsl')).createSync();
+    expect(freePackagePath(dir.path, 'dev.wsl'), at('dev (3).wsl'));
+  });
+
   late MockShell shell;
   final messages = <String>[];
 
