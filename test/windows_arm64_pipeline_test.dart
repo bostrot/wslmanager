@@ -276,4 +276,19 @@ void main() {
       expect(stage, contains(r'$env:PROCESSOR_ARCHITEW6432'));
     });
   });
+
+  test('every Windows build ships the native window library', () {
+    // Built by a hook since window_manager 0.7: the build is green without
+    // it, and the app then opens a window it cannot move, size or close.
+    expect(File('windows/CMakeLists.txt').readAsStringSync(),
+        contains(r'install(DIRECTORY "${NATIVE_ASSETS_DIR}"'));
+    for (final String name in <String>['releaser.yml', 'test.yml']) {
+      final YamlMap jobs = workflow(name)['jobs'] as YamlMap;
+      for (final Object? key in jobs.keys) {
+        final String steps = stepsText(jobs[key] as YamlMap);
+        if (!steps.contains('flutter build windows')) continue;
+        expect(steps, contains('cnativeapi.dll'), reason: '$name: $key');
+      }
+    }
+  });
 }

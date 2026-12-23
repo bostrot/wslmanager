@@ -89,6 +89,12 @@ jobs:
       # overrides the id bundled in lib/api/github_publish.dart; unset, the
       # bundled id ships. See doc/github-oauth-setup.md.
       - run: flutter build windows --dart-define=GITHUB_CLIENT_ID=${{ vars.WSLMANAGER_GITHUB_CLIENT_ID }}
+
+      # window_manager's native half comes from a build hook, not a plugin. The
+      # build succeeds without it and the app then has no working window.
+      - name: Verify the native window library is there
+        run: dart run scripts/check_pe_architecture.dart build\windows\x64\runner\Release\cnativeapi.dll x64
+
       - run: dart run msix:create
 
       - name: Prepare installer inputs
@@ -277,6 +283,11 @@ jobs:
       # before anything is packaged or uploaded.
       - name: Verify the binary is Arm64
         run: dart run scripts/check_pe_architecture.dart build\windows\arm64\runner\Release\wsl2distromanager.exe arm64
+
+      # window_manager's native half comes from a build hook, not a plugin. The
+      # build succeeds without it and the app then has no working window.
+      - name: Verify the native window library is there
+        run: dart run scripts/check_pe_architecture.dart build\windows\arm64\runner\Release\cnativeapi.dll arm64
 
       - run: dart run msix:create --architecture arm64
 

@@ -51,6 +51,11 @@ jobs:
       - name: Build the Windows runner
         run: flutter build windows --release
 
+      # window_manager's native half comes from a build hook, not a plugin. The
+      # build succeeds without it and the app then has no working window.
+      - name: Verify the native window library is there
+        run: dart run scripts/check_pe_architecture.dart build\windows\x64\runner\Release\cnativeapi.dll x64
+
       # Release builds pass --dart-define=GITHUB_CLIENT_ID= (empty) while the
       # optional WSLMANAGER_GITHUB_CLIENT_ID variable is unset; make sure that
       # state keeps resolving to the bundled id (doc/github-oauth-setup.md).
@@ -89,3 +94,8 @@ jobs:
 
       - name: Verify the binary is Arm64
         run: dart run scripts/check_pe_architecture.dart build\windows\arm64\runner\Release\wsl2distromanager.exe arm64
+
+      # window_manager's native half comes from a build hook, not a plugin. The
+      # build succeeds without it and the app then has no working window.
+      - name: Verify the native window library is there
+        run: dart run scripts/check_pe_architecture.dart build\windows\arm64\runner\Release\cnativeapi.dll arm64
