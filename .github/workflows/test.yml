@@ -6,10 +6,10 @@ on:
   pull_request:
     branches: [ main ]
 
-# See the note in releaser.yml: Windows Arm64 engine artifacts start at
-# Flutter 3.44.0, so the Arm64 job cannot share the pin below.
+# The Arm64 job clones this tag instead of using the action below; see the
+# note in releaser.yml. Keep both on the same version.
 env:
-  FLUTTER_ARM64_VERSION: '3.44.9'
+  FLUTTER_ARM64_VERSION: '3.50.4'
 
 jobs:
   test:
@@ -31,7 +31,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-          flutter-version: '3.41.6'
+          flutter-version: '3.50.4'
 
       - name: Check translations
         run: dart run scripts/check_translations.dart

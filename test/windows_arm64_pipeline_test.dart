@@ -104,10 +104,22 @@ void main() {
       });
     }
 
-    test('the x64 jobs keep their own, older pin', () {
-      final String releaser =
-          File('.github/workflows/releaser.yml').readAsStringSync();
-      expect(releaser, contains("flutter-version: '3.41.6'"));
+    test('every job builds with the same Flutter', () {
+      final Set<String> pins = <String>{};
+      for (final String name in <String>[
+        'releaser.yml',
+        'test.yml',
+        'macos.yml',
+      ]) {
+        final String text =
+            File('.github/workflows/$name').readAsStringSync();
+        final Iterable<RegExpMatch> found = RegExp(
+          "(?:flutter-version|FLUTTER_ARM64_VERSION): '([^']+)'",
+        ).allMatches(text);
+        expect(found, isNotEmpty, reason: '$name should pin Flutter');
+        pins.addAll(found.map((RegExpMatch m) => m.group(1)!));
+      }
+      expect(pins, hasLength(1));
     });
   });
 

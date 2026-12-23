@@ -17,13 +17,11 @@ on:
       - 'LICENSE'
       - 'pubspec.yaml'
 
-# Windows Arm64 engine artifacts exist only from Flutter 3.44.0 on, so the
-# 3.41.6 the x64 release is pinned to cannot produce that build at all. The two
-# pins are therefore deliberately different: the x64 app keeps shipping from the
-# version that has been shipping it, and the Arm64 app uses the oldest release
-# that can build it. Bump either one on its own, after a local build.
+# The Arm64 job clones this tag (the published Windows SDK is x64 only), the
+# x64 job installs `flutter-version` below. Keep every pin on the same version;
+# Windows Arm64 engine artifacts exist only from Flutter 3.44.0 on.
 env:
-  FLUTTER_ARM64_VERSION: '3.44.9'
+  FLUTTER_ARM64_VERSION: '3.50.4'
 
 jobs:
   build:
@@ -80,7 +78,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-          flutter-version: '3.41.6'
+          flutter-version: '3.50.4'
 
       - name: Check translations
         run: dart run scripts/check_translations.dart

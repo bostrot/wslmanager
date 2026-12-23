@@ -354,7 +354,6 @@ class RootPageState extends State<RootPage> with WindowListener {
             case NavigationIndicators.end:
               return const EndNavigationIndicator();
             case NavigationIndicators.sticky:
-            default:
               return const StickyNavigationIndicator();
           }
         }(),

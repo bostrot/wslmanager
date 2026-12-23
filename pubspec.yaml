@@ -5,7 +5,7 @@ publish_to: "none"
 version: 2.8.3 # Current version
 
 environment:
-  sdk: ">=2.17.0 <4.0.0"
+  sdk: ">=3.0.0 <4.0.0"
 
 dependencies:
   archive: ^4.7.1
@@ -27,7 +27,7 @@ dependencies:
   flutter_markdown: ^0.7.7
   go_router: ^17.5.0
   http: ^1.7.0
-  intl: ^0.20.2
+  intl: ^0.20.3
   localization: ^2.1.1
   markdown: ^7.4.0
   package_info_plus: ^9.0.1
