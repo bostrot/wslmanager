@@ -39,7 +39,7 @@ dependencies:
   shelf: ^1.4.3
   shelf_static: ^1.2.1
   system_info2: ^4.2.0
-  system_theme: ^3.2.0
+  system_theme: ^3.3.1
   tar: ^2.1.0
   url_launcher: ^6.3.3
   win32: ^6.4.0
