@@ -70,8 +70,8 @@ void confirmStopWsl(BuildContext context, VoidCallback onConfirmed) {
     submitText: 'stopwsl-text'.i18n(),
     submitInput: false,
     submitStyle: ButtonStyle(
-      backgroundColor: ButtonState.all(Colors.red),
-      foregroundColor: ButtonState.all(Colors.white),
+      backgroundColor: WidgetStateProperty.all(Colors.red),
+      foregroundColor: WidgetStateProperty.all(Colors.white),
     ),
     onSubmit: (_) => onConfirmed(),
   );
@@ -484,7 +484,7 @@ class SettingsPageState extends State<SettingsPage> {
                     message: 'editwslconfighint-text'.i18n(),
                     child: Button(
                         style: ButtonStyle(
-                            padding: ButtonState.all(const EdgeInsets.only(
+                            padding: WidgetStateProperty.all(const EdgeInsets.only(
                                 left: 15.0,
                                 right: 15.0,
                                 top: 10.0,
@@ -504,7 +504,7 @@ class SettingsPageState extends State<SettingsPage> {
                     child: Button(
                         key: const ValueKey('test-settings-stopwsl'),
                         style: ButtonStyle(
-                            padding: ButtonState.all(const EdgeInsets.only(
+                            padding: WidgetStateProperty.all(const EdgeInsets.only(
                                 left: 15.0,
                                 right: 15.0,
                                 top: 10.0,
@@ -537,7 +537,7 @@ class SettingsPageState extends State<SettingsPage> {
                     Button(
                         key: const ValueKey('test-settings-discard'),
                         style: ButtonStyle(
-                            padding: ButtonState.all(const EdgeInsets.only(
+                            padding: WidgetStateProperty.all(const EdgeInsets.only(
                                 left: 15.0,
                                 right: 15.0,
                                 top: 10.0,
@@ -549,7 +549,7 @@ class SettingsPageState extends State<SettingsPage> {
                   Button(
                       key: const ValueKey('test-settings-save'),
                       style: ButtonStyle(
-                          padding: ButtonState.all(const EdgeInsets.only(
+                          padding: WidgetStateProperty.all(const EdgeInsets.only(
                               left: 15.0,
                               right: 20.0,
                               top: 10.0,
@@ -1604,8 +1604,8 @@ class SettingsPageState extends State<SettingsPage> {
                       submitText: 'regeneratetoken-text'.i18n(),
                       submitInput: false,
                       submitStyle: ButtonStyle(
-                        backgroundColor: ButtonState.all(Colors.red),
-                        foregroundColor: ButtonState.all(Colors.white),
+                        backgroundColor: WidgetStateProperty.all(Colors.red),
+                        foregroundColor: WidgetStateProperty.all(Colors.white),
                       ),
                       onSubmit: (_) {
                         setState(() => _mcpService.regenerateToken());

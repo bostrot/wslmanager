@@ -293,8 +293,8 @@ Column settingsColumn(
                     submitText: 'yesoverride-text'.i18n(),
                     submitInput: false,
                     submitStyle: ButtonStyle(
-                      backgroundColor: ButtonState.all(Colors.red),
-                      foregroundColor: ButtonState.all(Colors.white),
+                      backgroundColor: WidgetStateProperty.all(Colors.red),
+                      foregroundColor: WidgetStateProperty.all(Colors.white),
                     ),
                     onSubmit: (inputText) {
                       Sync sync = Sync.instance(item);
@@ -334,8 +334,8 @@ Column settingsColumn(
                       '\n\n${native ? 'movenative-text'.i18n() : 'movelegacy-text'.i18n()}',
                   submitText: 'move-text'.i18n(),
                   submitStyle: ButtonStyle(
-                    backgroundColor: ButtonState.all(Colors.red),
-                    foregroundColor: ButtonState.all(Colors.white),
+                    backgroundColor: WidgetStateProperty.all(Colors.red),
+                    foregroundColor: WidgetStateProperty.all(Colors.white),
                   ),
                   submitInput: false,
                   onSubmit: (inputText) async {
@@ -556,9 +556,9 @@ Widget distroActionButton(
   final button = Button(
     key: key,
     style: ButtonStyle(
-      padding: ButtonState.all(
+      padding: WidgetStateProperty.all(
           const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0)),
-      foregroundColor: color == null ? null : ButtonState.all(color),
+      foregroundColor: color == null ? null : WidgetStateProperty.all(color),
     ),
     onPressed: onPressed,
     child: Row(

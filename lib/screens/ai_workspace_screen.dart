@@ -494,8 +494,8 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
           FilledButton(
             key: const ValueKey('test-ai-uninstall-confirm'),
             style: ButtonStyle(
-              backgroundColor: ButtonState.all(Colors.red),
-              foregroundColor: ButtonState.all(Colors.white),
+              backgroundColor: WidgetStateProperty.all(Colors.red),
+              foregroundColor: WidgetStateProperty.all(Colors.white),
             ),
             onPressed: () =>
                 Navigator.of(dialogContext, rootNavigator: true).pop(true),
@@ -1504,7 +1504,7 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
   /// that means "nothing here" stops being the most assertive of the four
   /// (PS-24).
   _StatusColors _statusColors(ToolStatus? status, {bool installing = false}) {
-    final dark = FluentTheme.of(context).brightness.isDark;
+    final dark = FluentTheme.of(context).brightness == Brightness.dark;
     _StatusColors of(AccentColor base, Color darkFg) => _StatusColors(
           foreground: dark ? darkFg : base.darkest,
           tint: base.normal.withValues(alpha: 0.15),

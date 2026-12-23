@@ -150,7 +150,9 @@ Trim over-explanatory comments
 - **ButtonSize:** `ButtonSize.small` is invalid — use default sizing only
 - **ProgressRing:** No `width`/`height` params — wrap in `SizedBox.square(dimension: N)` instead
 - **ToggleSwitch:** Exists in app bar but may be obscured by `WindowCaption` drag layer in tests — use `warnIfMissed: false` when tapping
-- **NavigationAppBar / NavigationPane:** May not be directly findable via `find.byType()` in integration tests due to widget tree structure — prefer `find.byType(NavigationView)` or text-based finders instead
+- **NavigationPane:** May not be directly findable via `find.byType()` in integration tests due to widget tree structure — prefer `find.byType(NavigationView)` or text-based finders instead
+- **The title bar is ours:** `ShellTitleBar` (`lib/nav/root_screen.dart`) extends fluent_ui's `TitleBar` only so `NavigationView` can ask it for its height. Do not switch to `TitleBar.onDoubleTap`: it listens across the whole bar and delays every click on the buttons in it by 300 ms.
+- **`ScaffoldPage.padding` covers header, content and footer** (24 px sides by default). The pages here bring their own side margins, so they pass `EdgeInsets.only(top: kPageDefaultVerticalPadding)`.
 - **FilledButton:** Imported from both `fluent_ui` and `material` — avoid importing `flutter/material.dart`; use `flutter/foundation.dart` if needed
 
 ## WSL / Windows Subprocess Gotchas
@@ -174,7 +176,7 @@ Trim over-explanatory comments
 
 ## Widget Structure Notes
 - App root: `WSLManager` → `FluentApp.router` with go_router shell route
-- Shell: `RootPage` wraps content in `NavigationView` with `NavigationPane` sidebar + `NavigationAppBar`
+- Shell: `RootPage` wraps content in `NavigationView` with `NavigationPane` sidebar + `ShellTitleBar`
 - Home page uses `LayoutBuilder` → `Row` (main content + optional AI panel) → `Column` (recommendations + distro list)
 - `DistroList` returns `Expanded` internally — **never** wrap it in another flex widget or Flutter throws "Competing ParentDataWidgets" error
 - Navigation items use text-based i18n labels (`'homepage-text'.i18n()`, etc.) — tap via `find.textContaining()` for navigation

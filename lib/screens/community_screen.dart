@@ -169,6 +169,8 @@ class _CommunityPageState extends State<CommunityPage> {
   @override
   Widget build(BuildContext context) {
     return ScaffoldPage(
+      // Header, content and footer each bring their own side margins.
+      padding: const EdgeInsets.only(top: kPageDefaultVerticalPadding),
       header: Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
         child: Column(
@@ -235,7 +237,7 @@ class _CommunityPageState extends State<CommunityPage> {
           );
         },
       ),
-      bottomBar: _bottomBar(context),
+      footer: _bottomBar(context),
     );
   }
 

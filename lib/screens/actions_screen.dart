@@ -216,7 +216,7 @@ class QuickPageState extends State<QuickPage> {
             if (!showInput) ...[
               Button(
                 style: ButtonStyle(
-                    padding: ButtonState.all<EdgeInsets>(const EdgeInsets.only(
+                    padding: WidgetStateProperty.all<EdgeInsets>(const EdgeInsets.only(
                         top: 8.0, bottom: 8.0, left: 20.0, right: 20.0))),
                 onPressed: () async {
                   await router.pushNamed('community');
@@ -238,7 +238,7 @@ class QuickPageState extends State<QuickPage> {
                     message: 'close-text'.i18n(),
                     child: Button(
                       style: ButtonStyle(
-                          padding: ButtonState.all<EdgeInsets>(
+                          padding: WidgetStateProperty.all<EdgeInsets>(
                               const EdgeInsets.only(
                                   top: 8.0,
                                   bottom: 8.0,
@@ -271,7 +271,7 @@ class QuickPageState extends State<QuickPage> {
                   showInput ? 'save-text'.i18n() : 'addquickaction-text'.i18n(),
               child: Button(
                 style: ButtonStyle(
-                    padding: ButtonState.all<EdgeInsets>(const EdgeInsets.only(
+                    padding: WidgetStateProperty.all<EdgeInsets>(const EdgeInsets.only(
                         top: 8.0, bottom: 8.0, left: 20.0, right: 20.0))),
                 onPressed: () async {
                   if (!showInput) {
@@ -432,9 +432,9 @@ class QuickPageState extends State<QuickPage> {
                                     submitInput: false,
                                     submitStyle: ButtonStyle(
                                       backgroundColor:
-                                          ButtonState.all(Colors.red),
+                                          WidgetStateProperty.all(Colors.red),
                                       foregroundColor:
-                                          ButtonState.all(Colors.white),
+                                          WidgetStateProperty.all(Colors.white),
                                     ),
                                     onSubmit: (inputText) {
                                       QuickAction.removeFromPrefs(
@@ -612,7 +612,7 @@ class Editor extends StatelessWidget {
               codeTheme: CodeHighlightTheme(
                   languages: languages ??
                       {'bash': CodeHighlightThemeMode(mode: langBash)},
-                  theme: FluentTheme.of(context).brightness.isDark
+                  theme: FluentTheme.of(context).brightness == Brightness.dark
                       ? atomOneDarkTheme
                       : atomOneLightTheme),
             ),

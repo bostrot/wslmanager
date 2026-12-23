@@ -79,7 +79,7 @@ class AppTheme extends ChangeNotifier {
       ].contains(effect)
           ? FluentTheme.of(context).micaBackgroundColor.withValues(alpha: 0.05)
           : Colors.transparent,
-      dark: FluentTheme.of(context).brightness.isDark,
+      dark: FluentTheme.of(context).brightness == Brightness.dark,
     );
   }
 

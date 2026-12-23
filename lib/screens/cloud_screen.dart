@@ -189,8 +189,8 @@ class _CloudPageState extends State<CloudPage> {
       submitText: 'delete-text'.i18n(),
       submitInput: false,
       submitStyle: ButtonStyle(
-        backgroundColor: ButtonState.all(Colors.red),
-        foregroundColor: ButtonState.all(Colors.white),
+        backgroundColor: WidgetStateProperty.all(Colors.red),
+        foregroundColor: WidgetStateProperty.all(Colors.white),
       ),
       onSubmit: (_) async {
         await _act(
@@ -574,7 +574,7 @@ class _CloudPageState extends State<CloudPage> {
             Button(
               key: ValueKey('test-cloud-delete-${server.id}'),
               style: ButtonStyle(
-                foregroundColor: ButtonState.all(destructiveColor(context)),
+                foregroundColor: WidgetStateProperty.all(destructiveColor(context)),
               ),
               onPressed: busy ? null : () => _confirmDelete(context, server),
               child: Row(

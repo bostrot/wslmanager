@@ -517,7 +517,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
     final color = isPro
         ? FluentTheme.of(context).accentColor
         : secondaryTextColor(context);
-    final isDark = FluentTheme.of(context).brightness.isDark;
+    final isDark = FluentTheme.of(context).brightness == Brightness.dark;
 
     return Container(
       width: double.infinity,

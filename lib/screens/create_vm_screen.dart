@@ -425,27 +425,29 @@ class _CreateVmPageState extends State<CreateVmPage> {
       children: [
         // A Wrap, not a Row: the two labels do not fit side by side in
         // every locale (or at a narrow window), and must not overflow.
-        Wrap(
-          spacing: 24,
-          runSpacing: 8,
-          children: [
-            RadioButton(
-              key: const ValueKey('test-vm-boot-cloud-image'),
-              checked: !isIso,
-              onChanged: _creating
-                  ? null
-                  : (_) => _chooseBootKind(VmBootKind.cloudImage),
-              content: Text('vmbootcloudimage-text'.i18n()),
-            ),
-            RadioButton(
-              key: const ValueKey('test-vm-boot-installer-iso'),
-              checked: isIso,
-              onChanged: _creating
-                  ? null
-                  : (_) => _chooseBootKind(VmBootKind.installerIso),
-              content: Text('vmbootinstalleriso-text'.i18n()),
-            ),
-          ],
+        RadioGroup<VmBootKind>(
+          groupValue: _bootKind,
+          onChanged: (kind) {
+            if (kind != null) _chooseBootKind(kind);
+          },
+          child: Wrap(
+            spacing: 24,
+            runSpacing: 8,
+            children: [
+              RadioButton<VmBootKind>(
+                key: const ValueKey('test-vm-boot-cloud-image'),
+                value: VmBootKind.cloudImage,
+                enabled: !_creating,
+                content: Text('vmbootcloudimage-text'.i18n()),
+              ),
+              RadioButton<VmBootKind>(
+                key: const ValueKey('test-vm-boot-installer-iso'),
+                value: VmBootKind.installerIso,
+                enabled: !_creating,
+                content: Text('vmbootinstalleriso-text'.i18n()),
+              ),
+            ],
+          ),
         ),
         InfoLabel(
           label: isIso

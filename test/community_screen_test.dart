@@ -188,7 +188,7 @@ void main() {
     await pumpPage(tester);
     await tester.tap(find.byKey(const ValueKey('test-community-distro')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Alpine').last);
+    await tester.tap(find.text('Alpine').first);
     await tester.pumpAndSettle();
 
     expect(find.text('go-toolchain'), findsOneWidget);
