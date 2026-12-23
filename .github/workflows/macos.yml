@@ -27,7 +27,7 @@ jobs:
       HAS_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Same pin as test.yml — an unpinned 'stable' breaks CI with no change
       # on our side.
@@ -145,7 +145,7 @@ jobs:
             "wsl2-distro-manager-v${{ steps.get_version.outputs.version }}-macos.zip"
 
       - name: Upload nightly artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: macos-app
           path: |

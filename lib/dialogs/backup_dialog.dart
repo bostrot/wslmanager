@@ -141,8 +141,7 @@ class _BackupDialogState extends State<BackupDialog> {
   Future<String?> _pickFolder() async {
     final injected = backupFolderPicker?.call();
     if (injected != null) return injected;
-    return FilePicker.platform
-        .getDirectoryPath(dialogTitle: 'choosefolder-text'.i18n());
+    return FilePicker.getDirectoryPath(dialogTitle: 'choosefolder-text'.i18n());
   }
 
   Future<void> _pickBackupFolder() async {

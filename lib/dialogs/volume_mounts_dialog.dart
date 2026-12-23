@@ -84,7 +84,7 @@ class _VolumeMountsDialogState extends State<VolumeMountsDialog> {
   }
 
   Future<void> _pickFolder() async {
-    final path = await FilePicker.platform.getDirectoryPath();
+    final path = await FilePicker.getDirectoryPath();
     if (path == null || path.isEmpty || !mounted) return;
     setState(() {
       _hostController.text = path;

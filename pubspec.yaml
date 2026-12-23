@@ -8,45 +8,46 @@ environment:
   sdk: ">=2.17.0 <4.0.0"
 
 dependencies:
-  archive: ^4.0.7
-  async: ^2.13.0
-  chunked_downloader: ^1.0.0
-  crypto: ^3.0.6
-  desktop_window: ^0.4.2
-  dio: ^5.9.0
-  ffi: ^2.1.4
-  file_picker: ^10.3.7
-  fluent_ui: ^4.13.0
+  archive: ^4.7.1
+  async: ^2.13.1
+  chunked_downloader: ^1.1.0
+  crypto: ^3.0.8
+  desktop_window: ^0.4.4
+  dio: ^5.11.1
+  ffi: ^2.2.0
+  file_picker: ^11.0.3
+  # 4.14 replaces NavigationView's app bar, which the window shell is built on.
+  fluent_ui: ">=4.13.0 <4.14.0"
   flutter:
     sdk: flutter
   flutter_acrylic: ^1.1.4
-  flutter_localization: ^0.3.3
+  flutter_localization: ^1.0.0
   flutter_localizations:
     sdk: flutter
   flutter_markdown: ^0.7.7
-  go_router: ^17.0.0
-  http: ^1.6.0
+  go_router: ^17.5.0
+  http: ^1.7.0
   intl: ^0.20.2
   localization: ^2.1.1
-  markdown: ^7.2.2
-  package_info_plus: ^9.0.0
+  markdown: ^7.4.0
+  package_info_plus: ^9.0.1
   path: ^1.9.1
   plausible_analytics: ^0.4.1
-  provider: ^6.1.5
+  provider: ^6.1.6
   re_editor: ^0.10.0
   re_highlight: ^0.0.3
-  shared_preferences: ^2.5.3
-  shelf: ^1.4.2
-  shelf_static: ^1.1.3
-  system_info2: ^4.1.0
-  system_theme: ^3.1.2
-  tar: ^2.0.2
-  url_launcher: ^6.3.2
+  shared_preferences: ^2.5.6
+  shelf: ^1.4.3
+  shelf_static: ^1.2.1
+  system_info2: ^4.2.0
+  system_theme: ^3.2.0
+  tar: ^2.1.0
+  url_launcher: ^6.3.3
   win32: ^5.15.0
   win32_registry: ^2.1.0
-  window_manager: ^0.5.1
-  screen_retriever: ^0.2.0
-  yaml: ^3.1.3
+  window_manager: ^0.5.2
+  screen_retriever: ^0.2.2
+  yaml: ^3.1.4
   qr_flutter: ^4.1.0
   tray_manager: ^0.5.3
 dependency_overrides:
@@ -54,12 +55,12 @@ dependency_overrides:
 
 dev_dependencies:
   flutter_lints: ^6.0.0
-  flutter_oss_licenses: ^3.0.11
+  flutter_oss_licenses: ^3.2.0
   flutter_test:
     sdk: flutter
   integration_test:
     sdk: flutter
-  msix: ^3.16.12
+  msix: ^3.18.0
 
 flutter:
   uses-material-design: true

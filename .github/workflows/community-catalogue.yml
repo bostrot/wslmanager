@@ -38,11 +38,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The branch the file is published on, checked out beside the generator
       # so the commit below touches nothing on main.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: catalogue
           path: catalogue

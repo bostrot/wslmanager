@@ -978,7 +978,7 @@ class SettingsPageState extends State<SettingsPage> {
               label: 'choosefolder-text'.i18n(),
               icon: FluentIcons.open_folder_horizontal,
               onPressed: () async {
-                String? path = await FilePicker.platform.getDirectoryPath(
+                String? path = await FilePicker.getDirectoryPath(
                   initialDirectory: prefs.getString("DistroPath") ??
                       getDefaultStorageRootPath(),
                 );
@@ -1001,7 +1001,7 @@ class SettingsPageState extends State<SettingsPage> {
               label: 'choosefolder-text'.i18n(),
               icon: FluentIcons.open_folder_horizontal,
               onPressed: () async {
-                String? path = await FilePicker.platform.getDirectoryPath(
+                String? path = await FilePicker.getDirectoryPath(
                   initialDirectory: prefs.getString("DataPath") ??
                       prefs.getString("DistroPath") ??
                       getDefaultStorageRootPath(),
@@ -1030,7 +1030,7 @@ class SettingsPageState extends State<SettingsPage> {
                 icon: FluentIcons.open_folder_horizontal,
                 onPressed: () async {
                   FilePickerResult? result =
-                      await FilePicker.platform.pickFiles(
+                      await FilePicker.pickFiles(
                     type: FileType.custom,
                     allowedExtensions: ['exe'],
                   );
@@ -1056,7 +1056,7 @@ class SettingsPageState extends State<SettingsPage> {
                 icon: FluentIcons.open_folder_horizontal,
                 onPressed: () async {
                   FilePickerResult? result =
-                      await FilePicker.platform.pickFiles(
+                      await FilePicker.pickFiles(
                     type: FileType.custom,
                     allowedExtensions: ['exe'],
                   );
@@ -2716,7 +2716,7 @@ class SettingsPageState extends State<SettingsPage> {
       label: 'choosefile-text'.i18n(),
       icon: FluentIcons.open_folder_horizontal,
       onPressed: () async {
-        FilePickerResult? result = await FilePicker.platform.pickFiles(
+        FilePickerResult? result = await FilePicker.pickFiles(
           type: extensions == null ? FileType.any : FileType.custom,
           allowedExtensions: extensions,
         );
