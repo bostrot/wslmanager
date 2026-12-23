@@ -17,7 +17,7 @@ dependencies:
   ffi: ^2.2.0
   file_picker: ^11.0.3
   # 4.14 replaces NavigationView's app bar, which the window shell is built on.
-  fluent_ui: ">=4.13.0 <4.14.0"
+  fluent_ui: ^4.18.2+1
   flutter:
     sdk: flutter
   flutter_acrylic: ^1.1.4
@@ -40,16 +40,16 @@ dependencies:
   shelf: ^1.4.3
   shelf_static: ^1.2.1
   system_info2: ^4.2.0
-  system_theme: ^3.2.0
+  system_theme: ^3.3.1
   tar: ^2.1.0
   url_launcher: ^6.3.3
   win32: ^5.15.0
   win32_registry: ^2.1.0
-  window_manager: ^0.5.2
-  screen_retriever: ^0.2.2
+  window_manager: ^0.7.2
+  screen_retriever: ^0.4.2
   yaml: ^3.1.4
   qr_flutter: ^4.1.0
-  tray_manager: ^0.5.3
+  tray_manager: ^0.9.2
 dependency_overrides:
   http: ^1.1.0
 
