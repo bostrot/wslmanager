@@ -300,7 +300,7 @@ class PackagePageState extends State<PackagePage> {
   }
 
   Future<void> _pickOutput() async {
-    final path = await FilePicker.platform.saveFile(
+    final path = await FilePicker.saveFile(
       dialogTitle: 'packageoutput-text'.i18n(),
       fileName: _outputController.text.isEmpty
           ? 'distro.wsl'
@@ -317,7 +317,7 @@ class PackagePageState extends State<PackagePage> {
       setState(() => _installFile = injected);
       return;
     }
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       dialogTitle: 'installfromfile-text'.i18n(),
       type: FileType.any,
     );

@@ -5,7 +5,6 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   desktop_window
   flutter_acrylic
-  flutter_localization
   screen_retriever_linux
   system_theme
   tray_manager

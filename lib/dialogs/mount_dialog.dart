@@ -206,7 +206,7 @@ class _MountDialogState extends State<MountDialog> {
                   onPressed: () async {
                     Navigator.pop(dialogContext); // Close error dialog
                     FilePickerResult? result =
-                        await FilePicker.platform.pickFiles(
+                        await FilePicker.pickFiles(
                       type: FileType.custom,
                       allowedExtensions: ['vhdx', 'vhd'],
                     );
@@ -551,7 +551,7 @@ class _MountDialogState extends State<MountDialog> {
                     icon: FluentIcons.open_folder_horizontal,
                     onPressed: () async {
                       FilePickerResult? result =
-                          await FilePicker.platform.pickFiles(
+                          await FilePicker.pickFiles(
                         type: FileType.custom,
                         allowedExtensions: ['vhdx', 'vhd'],
                       );

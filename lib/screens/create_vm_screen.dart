@@ -120,7 +120,7 @@ class _CreateVmPageState extends State<CreateVmPage> {
 
   Future<void> _pickFile(
       TextEditingController target, List<String> extensions) async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: extensions,
     );

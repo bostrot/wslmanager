@@ -310,7 +310,7 @@ Column settingsColumn(
             onPressed: () async {
               // Pick directory
               String? selectedDirectory =
-                  await FilePicker.platform.getDirectoryPath(
+                  await FilePicker.getDirectoryPath(
                 dialogTitle: 'move-text'.i18n(),
                 lockParentWindow: true,
               );

@@ -70,7 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             scripts/publish_store.sh
@@ -90,7 +90,7 @@ jobs:
           scripts/test_publish_store.sh
 
       - name: Download release asset
-        uses: dsaltares/fetch-gh-release-asset@master
+        uses: dsaltares/fetch-gh-release-asset@1.1.2
         with:
           version: tags/${{ steps.resolve.outputs.tag }}
           file: wsl2-distro-manager-${{ steps.resolve.outputs.tag }}-unsigned.msix
@@ -133,7 +133,7 @@ jobs:
       # so listing edits on it can be made again by hand.
       - name: Keep the replaced draft
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: store-draft
           path: ${{ runner.temp }}/store-draft

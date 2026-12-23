@@ -963,7 +963,7 @@ class _CreateWidgetState extends State<CreateWidget> {
                               icon: FluentIcons.open_folder_horizontal,
                               onPressed: () async {
                                 FilePickerResult? result =
-                                    await FilePicker.platform.pickFiles(
+                                    await FilePicker.pickFiles(
                                   type: FileType.custom,
                                   allowedExtensions:
                                       sourceType == CreateSourceType.vhdx
@@ -1033,7 +1033,7 @@ class _CreateWidgetState extends State<CreateWidget> {
                           iconSize: 15.0,
                           onPressed: () async {
                             String? path =
-                                await FilePicker.platform.getDirectoryPath();
+                                await FilePicker.getDirectoryPath();
                             if (path != null) {
                               widget.locationController.text = path;
                             } else {
