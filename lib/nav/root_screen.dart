@@ -1,3 +1,5 @@
+// WindowListener: see app_window.dart.
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:io';
 
@@ -7,7 +9,9 @@ import 'package:flutter/services.dart';
 import 'package:localization/localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart' show WindowListener, windowManager;
+import 'package:window_manager/window_manager.dart'
+    show DragToMoveArea, WindowCaption;
 import 'package:wsl2distromanager/api/ai_service.dart';
 import 'package:wsl2distromanager/api/app_window.dart';
 import 'package:wsl2distromanager/api/background/keep_alive.dart';
@@ -15,7 +19,6 @@ import 'package:wsl2distromanager/api/background/tray_service.dart';
 import 'package:wsl2distromanager/api/experimental_features.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
 import 'package:wsl2distromanager/api/sandbox_service.dart';
-import 'package:wsl2distromanager/api/window_placement.dart';
 import 'package:wsl2distromanager/components/ai_chat_dock.dart';
 import 'package:wsl2distromanager/components/ai_chat_panel.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -171,6 +174,7 @@ class RootPageState extends State<RootPage> with WindowListener {
   @override
   void dispose() {
     _messageTimer?.cancel();
+    _boundsTimer?.cancel();
     windowManager.removeListener(this);
     LicenseManager().removeListener(_onLicenseChanged);
     AiService.featuresChanged.removeListener(_onLicenseChanged);
@@ -332,10 +336,10 @@ class RootPageState extends State<RootPage> with WindowListener {
   }
 
   @override
-  void onWindowResized() => _saveWindowBounds();
+  void onWindowResized() => _windowBoundsChanged();
 
   @override
-  void onWindowMoved() => _saveWindowBounds();
+  void onWindowMoved() => _windowBoundsChanged();
 
   @override
   void onWindowMaximize() => prefs.setBool('WindowMaximized', true);
@@ -343,32 +347,30 @@ class RootPageState extends State<RootPage> with WindowListener {
   @override
   void onWindowUnmaximize() => prefs.setBool('WindowMaximized', false);
 
+  Timer? _boundsTimer;
+
+  /// Both events come for every step of a drag; only where it ends is worth
+  /// writing down.
+  void _windowBoundsChanged() {
+    _boundsTimer?.cancel();
+    _boundsTimer = Timer(const Duration(milliseconds: 500), _saveWindowBounds);
+  }
+
   /// Persist the current geometry so the next start reopens where the user
   /// left off. Skipped while maximized, otherwise the restored-down size would
   /// be lost.
   Future<void> _saveWindowBounds() async {
-    if (await appWindow.isMaximized()) return;
+    _boundsTimer?.cancel();
+    if (await appWindow.isMaximized() || await appWindow.isMinimized()) return;
     final bounds = await appWindow.getBounds();
-    // The ratio the bounds were divided by, read with them: on a mixed-DPI
-    // desktop the position means nothing without it (#365).
-    final scale = appWindow.devicePixelRatio;
+    if (bounds.isEmpty) return;
     await prefs.setDouble('WindowWidth', bounds.width);
     await prefs.setDouble('WindowHeight', bounds.height);
     await prefs.setDouble('WindowLeft', bounds.left);
     await prefs.setDouble('WindowTop', bounds.top);
-    if (!Platform.isWindows) return;
-    await prefs.setDouble('WindowScale', scale);
-    try {
-      final physical = Rect.fromLTWH(bounds.left * scale, bounds.top * scale,
-          bounds.width * scale, bounds.height * scale);
-      final display =
-          displayContaining(physical, await currentPlacementDisplays());
-      if (display != null) {
-        await prefs.setString('WindowDisplay', display.id);
-      } else {
-        await prefs.remove('WindowDisplay');
-      }
-    } catch (_) {}
+    // How versions up to 2.8.3 told one monitor's coordinates from another's.
+    await prefs.remove('WindowScale');
+    await prefs.remove('WindowDisplay');
   }
 
   @override
