@@ -26,12 +26,13 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-14 · Bug fix · `container_start` (MCP clients and the AI chat) resumes a paused container with `unpause` instead of passing on the engine's "cannot start a paused container" refusal · https://github.com/bostrot/wslmanager/pull/363
 - 2026-12-15 · Reliability · Copy no longer fails with "File not found" when an instance's recorded folder has no `ext4.vhdx` (moved with `wsl --manage --move`, stale path); it falls back to export and import, and a finished copy is no longer called a failure because its output contains "Error" · https://github.com/bostrot/wslmanager/pull/364
 - 2026-12-16 · Localization · Percentages in download, copy, update and VM progress follow the app language (`42 %` in German, French and Spanish, `%42` in Turkish) and a download no longer reads 100% before it has finished · https://github.com/bostrot/wslmanager/pull/368
+- 2026-12-23 · Accessibility · Status bar messages (started, stopped, failed, downloaded) and the Add instance failure banner are announced to Narrator, NVDA and VoiceOver, with progress paced to one reading every 20 s · https://github.com/bostrot/wslmanager/pull/386
 
 ## Lessons from reviews
 
-- None yet: #323–#358 merged without review comments, no
-  `daily-improvement` PR has been closed unmerged, and the open #363/#364
-  have no comments either (checked 2026-12-16).
+- None yet: #323–#368 merged without review comments, no
+  `daily-improvement` PR has been closed unmerged, and the open #372/#383
+  have no comments either (checked 2026-12-23).
 
 ## Ideas backlog
 
@@ -70,6 +71,23 @@ One line per run of the daily improvement job: date · area · change · PR.
 - **Ctrl+E / Ctrl+I.** Not bound: no instance has an export action of its
   own (Save as template is the closest), and importing lives inside Add
   instance, which Ctrl+N already opens. Bind them if either gets a button.
+- **Announce the other inline banners.** Status messages and the Add instance
+  failure go through `StatusAnnouncer`; the error InfoBars inside dialogs
+  (backup, mount, file transfer, VM resize, create container, snippet
+  sharing) and the AI chat's replies still appear silently for a screen
+  reader. A shared error-banner widget that announces itself once would cover
+  them.
+- **Listen to the announcements on Windows.** Nobody has run the app with
+  Narrator or NVDA since the row buttons were named (#310) and status
+  messages were announced. Worth ten minutes by ear, including whether two
+  messages in quick succession are both read.
+- **`license_screen_widget_test.dart` depends on test order.** Two tests need
+  an earlier one in the file to have set `Notify.message`, so
+  `flutter test --total-shards` fails on them. A stub in `setUpAll` fixes it.
+- **WSL 3.1 preview.** Press coverage (https://phoronix.com/news/Windows-WSL-3.1-Released)
+  reports automatic container restart and network management in `wslc`. Once
+  it is stable, check whether the create-container dialog's options should
+  offer a restart policy for `wslc` as well.
 - **Settings check for the TurnKey address.** The same three answers
   (`rootfsListingProblem`) could validate "Extra repo for Distros" as it is
   saved, instead of only when the TurnKey Linux source is next opened.
