@@ -201,6 +201,9 @@ class RootPageState extends State<RootPage> with WindowListener {
   @override
   Widget build(BuildContext context) {
     final appTheme = context.watch<AppTheme>();
+    // `i18n()` depends on nothing, so without this the pane keeps the raw keys
+    // it was built with while a newly picked language was still loading.
+    Localizations.localeOf(context);
 
     final navigationView = NavigationView(
       key: viewKey,
