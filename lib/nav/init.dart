@@ -137,7 +137,7 @@ initRoot(NotifyMessage statusMsg) async {
   if (updater.canSelfUpdate) {
     updater.checkOnStartup().then((info) {
       if (info == null) return;
-      statusMsg('',
+      statusMsg('newversion-text'.i18n(),
           useWidget: true,
           duration: const Duration(minutes: 1),
           widget: Text.rich(
@@ -161,7 +161,7 @@ initRoot(NotifyMessage statusMsg) async {
   } else {
     app.checkUpdate(currentVersion).then((updateUrl) {
       if (updateUrl != '') {
-        statusMsg('',
+        statusMsg('newversion-text'.i18n(),
             useWidget: true,
             duration: const Duration(minutes: 1),
             // Text.rich rather than RichText: the spans with no colour of
