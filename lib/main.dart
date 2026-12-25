@@ -377,7 +377,7 @@ class WSLManager extends StatelessWidget {
                         ? Colors.transparent
                         : null,
                   ),
-                  child: child!,
+                  child: MaterialThemeBridge(child: child!),
                 ),
               ),
             );

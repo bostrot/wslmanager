@@ -33,7 +33,8 @@ void main() {
 
   testWidgets('the pane follows a language picked while it is on screen',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1320, 850));
+    // Wide, because the test font is: Windows has one more footer button.
+    await tester.binding.setSurfaceSize(const Size(2200, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     /// Reading the language file is real I/O, which a pump does not wait for.
