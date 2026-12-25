@@ -91,11 +91,24 @@ void main() {
       'wsl_shutdown',
       'wsl_unregister_distro',
       'wsl_run_command',
+      'wsl_terminal_start',
     ]) {
       expect(tools[name]?.changesInstances, isTrue, reason: name);
     }
     for (final name in ['wsl_list_distros', 'wsl_distro_info']) {
       expect(tools[name]?.changesInstances, isFalse, reason: name);
     }
+  });
+
+  test('sandbox tools that can start the sandbox count', () {
+    final backend = FakeBackend();
+    final tools = {
+      for (final t in buildSandboxTools(
+          backend, WslTerminalManager(wslApi: backend), 'box'))
+        t.name: t
+    };
+    expect(tools['sandbox_run_command']?.changesInstances, isTrue);
+    expect(tools['sandbox_terminal_start']?.changesInstances, isTrue);
+    expect(tools['sandbox_terminal_read']?.changesInstances, isFalse);
   });
 }

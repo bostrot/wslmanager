@@ -1632,6 +1632,7 @@ List<McpTool> _terminalTools(WslTerminalManager terminalManager) {
   return [
     McpTool(
       name: 'wsl_terminal_start',
+      changesInstances: true,
       description:
           'Start a persistent interactive shell session in a WSL distro. '
           'Unlike wsl_run_command, the session stays open across multiple '
@@ -2917,6 +2918,7 @@ List<McpTool> buildSandboxTools(
   return [
     McpTool(
       name: 'sandbox_run_command',
+      changesInstances: true,
       description:
           'Run a shell command inside the sandbox and return its output. '
           'There is no other machine or distro you can reach.',
@@ -3003,6 +3005,7 @@ List<McpTool> buildSandboxTools(
     ),
     McpTool(
       name: 'sandbox_terminal_start',
+      changesInstances: true,
       description:
           'Open a persistent shell in the sandbox; returns a session_id for '
           'sandbox_terminal_send / _read / _close.',
