@@ -6,6 +6,7 @@ import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/busy_button.dart';
 import 'package:wsl2distromanager/components/form_card.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/dialogs/create_dialog.dart';
 import 'package:wsl2distromanager/nav/router.dart';
@@ -20,14 +21,17 @@ enum _LeaveChoice { stop, background, stay }
 /// image layers: that can run for minutes, and a dialog both hides the
 /// progress notifications behind it and invites an accidental dismiss.
 class CreatePage extends StatefulWidget {
-  const CreatePage({super.key});
+  const CreatePage({super.key, this.api});
+
+  /// Injected by tests; the app always drives the real `wsl.exe`.
+  final WSLApi? api;
 
   @override
   State<CreatePage> createState() => _CreatePageState();
 }
 
 class _CreatePageState extends State<CreatePage> {
-  final WSLApi _api = WSLApi();
+  late final WSLApi _api = widget.api ?? WSLApi();
   final TextEditingController _autoSuggestBox = TextEditingController();
   final TextEditingController _locationController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
@@ -66,7 +70,17 @@ class _CreatePageState extends State<CreatePage> {
   @override
   void initState() {
     super.initState();
+    _createError.addListener(_announceError);
     plausible.event(page: 'create');
+  }
+
+  /// The banner opens at the top of the form while focus is still on Create,
+  /// so a screen reader has to be told about it.
+  void _announceError() {
+    final failure = _createError.value;
+    if (failure == null) return;
+    StatusAnnouncer.instance
+        .announce(failure.message, severity: InfoBarSeverity.error);
   }
 
   @override
