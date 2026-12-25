@@ -376,8 +376,9 @@ class DockerImage {
 
               // A uid is named after the import, from the instance's own
               // /etc/passwd (resolveImageUid).
-              if (user is String && distroName != null) {
-                await rememberImageUser(distroName!, user);
+              if (distroName != null) {
+                await rememberImageUser(
+                    distroName!, user is String ? user : null);
               }
 
               // Handle Env, Entrypoint, Cmd

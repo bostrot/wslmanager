@@ -42,15 +42,23 @@ String? dockerUserName(String? raw) {
 
 /// Remember an image's `User` for [instance]: a name as its start user, a uid
 /// for [resolveImageUid] to name after the import.
+///
+/// Replaces whatever is stored: a create that failed after its download leaves
+/// its image's user behind, and the next image tried under the same instance
+/// name must not inherit it.
 Future<void> rememberImageUser(String instance, String? raw) async {
   final name = dockerUserName(raw);
-  if (name != null) {
-    await prefs.setString('StartUser_$instance', name);
-    await prefs.remove(startUidPrefKey(instance));
-    return;
-  }
   final uid = dockerUserUid(raw);
-  if (uid != null) await prefs.setInt(startUidPrefKey(instance), uid);
+  // Both changes reach the prefs cache before the first await, so a caller
+  // that cannot await still reads a consistent pair.
+  await Future.wait([
+    name != null
+        ? prefs.setString('StartUser_$instance', name)
+        : prefs.remove('StartUser_$instance'),
+    uid != null
+        ? prefs.setInt(startUidPrefKey(instance), uid)
+        : prefs.remove(startUidPrefKey(instance)),
+  ]);
 }
 
 /// Whether a terminal opened as [account] would stay open.

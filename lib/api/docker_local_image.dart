@@ -438,11 +438,8 @@ class DockerLocalImages {
       return;
     }
 
-    if (config.user != null) {
-      await prefs.setString('StartUser_$instanceName', config.user!);
-    } else if (config.uid != null) {
-      await prefs.setInt(startUidPrefKey(instanceName), config.uid!);
-    }
+    await rememberImageUser(
+        instanceName, config.user ?? config.uid?.toString());
     if (config.startCmd != null) {
       await prefs.setString('StartCmd_$instanceName', config.startCmd!);
     }

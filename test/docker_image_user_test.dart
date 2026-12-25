@@ -59,6 +59,17 @@ void main() {
       expect(prefs.getString('StartUser_web'), isNull);
       expect(prefs.getInt(startUidPrefKey('web')), 1001);
     });
+
+    test('replaces what a failed create left under the same name', () async {
+      await rememberImageUser('web', 'node');
+      await rememberImageUser('web', '1001');
+      expect(prefs.getString('StartUser_web'), isNull);
+      expect(prefs.getInt(startUidPrefKey('web')), 1001);
+
+      await rememberImageUser('web', null);
+      expect(prefs.getString('StartUser_web'), isNull);
+      expect(prefs.getInt(startUidPrefKey('web')), isNull);
+    });
   });
 
   group('resolveImageUid', () {
