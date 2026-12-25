@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/vm/instance_changes.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/recipes/recipe_service.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
@@ -72,7 +73,13 @@ class DistroListState extends State<DistroList> {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
     _filterFocus.addListener(_onFilterFocusChange);
+    // The tray, MCP clients, the AI chat and the web dashboard start and
+    // stop instances too; their changes get the same quick look as a row's.
+    _instanceChanges =
+        InstanceChanges.stream.listen((_) => _reloadAfterAction());
   }
+
+  StreamSubscription<void>? _instanceChanges;
 
   // Lives here, not in the builder: the 5s poll rebuilds the rows, and the
   // typed filter has to survive every one of those rebuilds.
@@ -115,6 +122,7 @@ class DistroListState extends State<DistroList> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _instanceChanges?.cancel();
     _followUpReload?.cancel();
     _filterFocus.dispose();
     _filterController.dispose();

@@ -36,6 +36,7 @@ import 'package:wsl2distromanager/api/mcp/mcp_server.dart';
 import 'package:wsl2distromanager/api/mcp/wsl_mcp_tools.dart';
 import 'package:wsl2distromanager/api/mcp/wsl_terminal_manager.dart';
 import 'package:wsl2distromanager/api/quick_actions.dart';
+import 'package:wsl2distromanager/api/vm/instance_changes.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/web/web_dashboard_page.dart';
@@ -340,7 +341,7 @@ class WebDashboardService {
             status: 400);
       }
       try {
-        final text = await tool.handler(arguments);
+        final text = await tool.invoke(arguments);
         return _json({'ok': true, 'text': text});
       } catch (e) {
         return _json({'ok': false, 'error': e.toString()});
@@ -596,12 +597,16 @@ class WebDashboardService {
     }
   }
 
+  /// Runs one of the card actions (start, stop, copy, shut down) and tells
+  /// the Home list on the host to look again, failed or not.
   Future<Response> _attempt(Future<Object?> Function() action) async {
     try {
       final result = await action();
       return _json({'ok': true, 'text': result?.toString() ?? ''});
     } catch (e) {
       return _json({'ok': false, 'error': e.toString()});
+    } finally {
+      InstanceChanges.notify();
     }
   }
 

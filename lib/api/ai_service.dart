@@ -497,7 +497,7 @@ You also have a task queue (todo_list, todo_add, todo_set_done, todo_remove). Wh
     if (tool == null) return 'Error: unknown tool "$name".';
     String out;
     try {
-      out = await tool.handler(args);
+      out = await tool.invoke(args);
     } catch (e) {
       return 'Error: $e';
     }

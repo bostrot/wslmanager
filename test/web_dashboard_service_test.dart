@@ -13,6 +13,7 @@ import 'package:wsl2distromanager/api/license_manager.dart';
 import 'package:wsl2distromanager/api/mcp/cloudflare_tunnel_service.dart';
 import 'package:wsl2distromanager/api/mcp/wsl_mcp_tools.dart';
 import 'package:wsl2distromanager/api/mcp/wsl_terminal_manager.dart';
+import 'package:wsl2distromanager/api/vm/instance_changes.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/web/web_dashboard_page.dart';
 import 'package:wsl2distromanager/api/web/web_dashboard_service.dart';
@@ -427,6 +428,24 @@ void main() {
       expect(copy['ok'], true);
       expect(backend.calls,
           containsAll(['stop Ubuntu', 'copy Ubuntu Ubuntu-2', 'shutdown']));
+    });
+
+    test('each card action tells the Home list on the host to look again',
+        () async {
+      final svc = service();
+      await svc.start();
+      var notified = 0;
+      final sub = InstanceChanges.stream.listen((_) => notified++);
+      addTearDown(sub.cancel);
+
+      await call('/api/instances/Debian/start',
+          method: 'POST', token: svc.token);
+      await call('/api/instances/Ubuntu/stop',
+          method: 'POST', token: svc.token);
+      await call('/api/shutdown', method: 'POST', token: svc.token);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notified, 3);
     });
 
     test('copy without a new name is a 400, not a backend call', () async {
