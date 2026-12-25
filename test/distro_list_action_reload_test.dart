@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wsl2distromanager/api/vm/instance_changes.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -141,5 +142,35 @@ void main() {
     expect(stopShown(tester), isTrue,
         reason: 'the follow-up look must not wait for the 5 s poll');
     await drain(tester);
+  });
+
+  testWidgets('a stop from outside the list (tray, MCP, web) shows at once',
+      (tester) async {
+    final backend = _Backend(running: true);
+    await pumpList(tester, backend);
+    expect(stopShown(tester), isTrue);
+
+    // What the tray's Stop does: the backend call, then the notice.
+    await backend.stop('alpine');
+    InstanceChanges.notify();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+
+    expect(stopShown(tester), isFalse,
+        reason: 'the row must not wait for the 5 s poll');
+    await drain(tester);
+  });
+
+  testWidgets('a disposed list stops listening', (tester) async {
+    final backend = _Backend(running: true);
+    await pumpList(tester, backend);
+    await drain(tester);
+    final before = backend.listCalls;
+
+    InstanceChanges.notify();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(kActionFollowUpReload);
+
+    expect(backend.listCalls, before);
   });
 }

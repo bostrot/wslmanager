@@ -26,11 +26,13 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-14 · Bug fix · `container_start` (MCP clients and the AI chat) resumes a paused container with `unpause` instead of passing on the engine's "cannot start a paused container" refusal · https://github.com/bostrot/wslmanager/pull/363
 - 2026-12-15 · Reliability · Copy no longer fails with "File not found" when an instance's recorded folder has no `ext4.vhdx` (moved with `wsl --manage --move`, stale path); it falls back to export and import, and a finished copy is no longer called a failure because its output contains "Error" · https://github.com/bostrot/wslmanager/pull/364
 - 2026-12-16 · Localization · Percentages in download, copy, update and VM progress follow the app language (`42 %` in German, French and Spanish, `%42` in Turkish) and a download no longer reads 100% before it has finished · https://github.com/bostrot/wslmanager/pull/368
+- 2026-12-21 · User experience · Start, Stop, Keep running and Open terminal from the tray, instance-changing MCP/AI chat tool calls and the web dashboard's card actions update the Home list at once instead of after its next 5 s poll · https://github.com/bostrot/wslmanager/pull/372
 - 2026-12-23 · Accessibility · Status bar messages (started, stopped, failed, downloaded) and the Add instance failure banner are announced to Narrator, NVDA and VoiceOver, with progress paced to one reading every 20 s · https://github.com/bostrot/wslmanager/pull/386
 
 ## Lessons from reviews
 
-- None yet: #323–#368 merged without review comments, no
+- None yet: #323–#368 merged without review comments on the code (the two
+  comments on #356/#357 were CI and merge-order notes), no
   `daily-improvement` PR has been closed unmerged, and the open #372/#383
   have no comments either (checked 2026-12-23).
 
@@ -106,10 +108,6 @@ One line per run of the daily improvement job: date · area · change · PR.
   still MCP/terminal-only. A per-row "Convert to WSL 1/2" needs a
   confirmation and a progress state (it rewrites the disk), so it is a run
   of its own.
-- **Row actions outside the row.** The tray menu, the MCP tools and the web
-  dashboard start and stop instances too; Home still waits for its poll
-  after those. A change notifier on the backend (or `KeepAliveService`'s
-  reconcile) could tell the list the same way the row's `onChanged` does.
 - **`wslc` pause/unpause.** Check on a WSL 2.9.3+ host whether `wslc` has
   `pause`/`unpause` (Microsoft's docs list neither) and lift the refusal in
   `ContainerService.unpause` — and the `wslc` skip in `startOrResume` — if
@@ -136,3 +134,13 @@ One line per run of the daily improvement job: date · area · change · PR.
   `--allow-unsafe`), and 3.0.2 reportedly turned the refusal into a warning.
   A per-row action needs that warning in a confirmation, a stopped instance
   and a WSL-version gate, so it is a run of its own.
+- **Don't poll while hidden in the tray.** Home's 5 s `wsl --list` poll keeps
+  running while the window is closed to the tray, which spawns `wsl.exe`
+  around the clock for a window nobody sees. WSL Dashboard
+  (https://gitpedia.pages.dev/changelog/owu/wsl-dashboard, v0.5.0) stops its
+  refresh in that state; ours could pause `reloadEvery5Seconds` while
+  hidden and fire `InstanceChanges.notify()` on show.
+- **More `InstanceChanges` sources.** The container screen's actions and the
+  Cloud screen's pull-back (a new local instance) don't notify yet; the
+  pull-back should, since it creates an instance Home only finds at its
+  next poll.

@@ -7,6 +7,7 @@ import 'package:localization/localization.dart';
 import 'package:tray_manager/legacy.dart';
 import 'package:wsl2distromanager/api/app_window.dart';
 import 'package:wsl2distromanager/api/background/keep_alive.dart';
+import 'package:wsl2distromanager/api/vm/instance_changes.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -289,8 +290,19 @@ class TrayService with TrayListener {
       }
     } catch (e, s) {
       logError(e, s, 'tray');
+    } finally {
+      if (_changesInstances(action)) InstanceChanges.notify();
     }
   }
+
+  /// The menu entries after which Home's list is out of date: the ones that
+  /// start or stop an instance. Keep running counts: pinning starts the
+  /// instance it pins.
+  static bool _changesInstances(TrayAction? action) =>
+      action == TrayAction.openTerminal ||
+      action == TrayAction.start ||
+      action == TrayAction.stop ||
+      action == TrayAction.keepRunning;
 
   Future<void> quit() async {
     final handler = onQuit;
