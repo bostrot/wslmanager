@@ -20,6 +20,7 @@ import 'package:wsl2distromanager/components/ai_chat_dock.dart';
 import 'package:wsl2distromanager/components/ai_chat_panel.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/dialogs/bug_dialog.dart';
 import 'package:wsl2distromanager/main.dart';
@@ -93,6 +94,8 @@ class RootPageState extends State<RootPage> with WindowListener {
 
     _messageTimer?.cancel();
     _statusPostedAt = DateTime.now();
+    StatusAnnouncer.instance
+        .announce(msg, severity: severity, loading: loading);
 
     setState(() {
       status = useWidget ? 'WIDGET' : msg;
