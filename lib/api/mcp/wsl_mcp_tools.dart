@@ -226,6 +226,7 @@ List<McpTool> _genericTools(VmBackend backend) {
     ),
     McpTool(
       name: 'wsl_stop_distro',
+      changesInstances: true,
       description: 'Stop (terminate) a running WSL distro.',
       inputSchema: const {
         'type': 'object',
@@ -245,6 +246,7 @@ List<McpTool> _genericTools(VmBackend backend) {
     ),
     McpTool(
       name: 'wsl_shutdown',
+      changesInstances: true,
       description:
           'Shut down every running distro and the WSL VM at once '
           '(wsl --shutdown). Required for .wslconfig changes to apply. '
@@ -1630,6 +1632,7 @@ List<McpTool> _terminalTools(WslTerminalManager terminalManager) {
   return [
     McpTool(
       name: 'wsl_terminal_start',
+      changesInstances: true,
       description:
           'Start a persistent interactive shell session in a WSL distro. '
           'Unlike wsl_run_command, the session stays open across multiple '
@@ -2915,6 +2918,7 @@ List<McpTool> buildSandboxTools(
   return [
     McpTool(
       name: 'sandbox_run_command',
+      changesInstances: true,
       description:
           'Run a shell command inside the sandbox and return its output. '
           'There is no other machine or distro you can reach.',
@@ -3001,6 +3005,7 @@ List<McpTool> buildSandboxTools(
     ),
     McpTool(
       name: 'sandbox_terminal_start',
+      changesInstances: true,
       description:
           'Open a persistent shell in the sandbox; returns a session_id for '
           'sandbox_terminal_send / _read / _close.',

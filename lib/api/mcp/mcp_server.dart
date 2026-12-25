@@ -4,6 +4,8 @@
 // Transport-agnostic — operates on decoded JSON maps so the protocol logic
 // is unit testable without a server.
 
+import 'package:wsl2distromanager/api/vm/instance_changes.dart';
+
 const String mcpProtocolVersion = '2025-06-18';
 
 /// How a call of one tool goes into the record of an AI chat run — the
@@ -43,13 +45,33 @@ class McpTool {
   /// [ToolRecording]. Null for read-only tools.
   final ToolRecording? recording;
 
+  final bool? _changesInstances;
+
+  /// Whether a call can change what the Home list shows — which instances
+  /// exist and which of them run. Every recorded tool counts (running a
+  /// command starts a stopped distro); tools that change state without
+  /// being worth a record, like a stop, say so with `changesInstances`.
+  bool get changesInstances => _changesInstances ?? recording != null;
+
   const McpTool({
     required this.name,
     required this.description,
     required this.inputSchema,
     required this.handler,
     this.recording,
-  });
+    bool? changesInstances,
+  }) : _changesInstances = changesInstances;
+
+  /// Runs [handler] and, for a tool that [changesInstances], tells the Home
+  /// list to look again — whether the call succeeded or not. Every caller
+  /// (the MCP server, the AI chat, the web dashboard) goes through here.
+  Future<String> invoke(Map<String, dynamic> arguments) async {
+    try {
+      return await handler(arguments);
+    } finally {
+      if (changesInstances) InstanceChanges.notify();
+    }
+  }
 }
 
 class McpServer {
@@ -116,7 +138,7 @@ class McpServer {
         }
 
         try {
-          final text = await tool.handler(arguments);
+          final text = await tool.invoke(arguments);
           return _result(id, {
             'content': [
               {'type': 'text', 'text': text}
