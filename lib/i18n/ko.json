@@ -679,7 +679,7 @@
   "cleaningupinstance-text": "%s 정리 중입니다. 시간이 다소 걸릴 수 있습니다...",
   "cleaningupprogress-text": "%s0 정리 중: %s1",
   "cleanedupinstance-text": "%s을(를) 정리했습니다.",
-  "dockerusernumber-text": "이 이미지는 기본 사용자를 ID로 지정합니다. 대신 인스턴스 설정에서 사용자 이름을 선택하세요.",
+  "dockeruidnoaccount-text": "인스턴스를 만들었습니다. 이 이미지는 인스턴스에 로그인할 수 있는 계정이 없는 사용자 ID로 실행되므로 root로 열립니다. 인스턴스 설정에서 사용자 이름을 선택하세요.",
   "unknownmanifest-text": "이 Docker 이미지는 앱이 읽을 수 없는 매니페스트 형식을 사용합니다.",
   "extractinglayersall-text": "레이어 추출 중...",
   "exportinglocalimage-text": "로컬 Docker 이미지를 내보내는 중...",

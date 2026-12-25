@@ -679,7 +679,7 @@
   "cleaningupinstance-text": "Cleaning up %s. This might take a while...",
   "cleaningupprogress-text": "Cleaning up %s0: %s1",
   "cleanedupinstance-text": "Cleaned up %s.",
-  "dockerusernumber-text": "This image sets its default user by ID. Pick a user name in the instance settings instead.",
+  "dockeruidnoaccount-text": "Created instance. The image runs as a user ID with no account this instance can log in as, so it opens as root. Pick a user name in the instance settings.",
   "unknownmanifest-text": "This Docker image uses a manifest format the app cannot read.",
   "extractinglayersall-text": "Extracting layers...",
   "exportinglocalimage-text": "Exporting the local Docker image...",

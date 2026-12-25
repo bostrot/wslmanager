@@ -680,7 +680,7 @@
   "cleaningupinstance-text": "正在清理 %s，可能需要一段時間...",
   "cleaningupprogress-text": "正在清理 %s0：%s1",
   "cleanedupinstance-text": "已清理 %s。",
-  "dockerusernumber-text": "此映像檔以 ID 指定預設使用者。請改在執行個體設定中選擇使用者名稱。",
+  "dockeruidnoaccount-text": "已建立執行個體。此映像檔以在此執行個體中沒有可登入帳戶的使用者 ID 執行，因此會以 root 身分開啟。請在執行個體設定中選擇使用者名稱。",
   "unknownmanifest-text": "此 Docker 映像檔使用應用程式無法讀取的資訊清單格式。",
   "extractinglayersall-text": "正在解壓縮映像層...",
   "exportinglocalimage-text": "正在匯出本機 Docker 映像檔...",

@@ -137,6 +137,17 @@ class DefaultUserService {
     return null;
   }
 
+  /// The account [distro]'s `/etc/passwd` gives [uid], or null when there is
+  /// none or the file could not be read.
+  Future<PasswdEntry?> accountForUid(String distro, int uid) async {
+    final accounts = await _accounts(distro);
+    if (accounts == null) return null;
+    for (final account in accounts) {
+      if (account.uid == uid) return account;
+    }
+    return null;
+  }
+
   /// The `[user] default` currently written in [distro]'s `/etc/wsl.conf`.
   ///
   /// Null when there is no such line — which is the state that gives the root

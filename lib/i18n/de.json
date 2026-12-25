@@ -680,7 +680,7 @@
   "cleaningupinstance-text": "%s wird bereinigt. Das kann eine Weile dauern...",
   "cleaningupprogress-text": "%s0 wird bereinigt: %s1",
   "cleanedupinstance-text": "%s wurde bereinigt.",
-  "dockerusernumber-text": "Dieses Image legt seinen Standardbenutzer über eine ID fest. Wähle stattdessen einen Benutzernamen in den Instanzeinstellungen.",
+  "dockeruidnoaccount-text": "Instanz erstellt. Das Image läuft unter einer Benutzer-ID ohne Konto, mit dem sich diese Instanz anmelden kann, daher startet sie als root. Wähle einen Benutzernamen in den Instanzeinstellungen.",
   "unknownmanifest-text": "Dieses Docker-Image nutzt ein Manifestformat, das die App nicht lesen kann.",
   "extractinglayersall-text": "Layer werden entpackt...",
   "exportinglocalimage-text": "Lokales Docker-Image wird exportiert...",

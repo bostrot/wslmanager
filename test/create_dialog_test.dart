@@ -12,6 +12,8 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/cloud_init.dart';
+import 'package:wsl2distromanager/api/docker_image_user.dart';
+import 'package:wsl2distromanager/api/docker_images.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
@@ -271,4 +273,76 @@ void main() {
       error.dispose();
     });
   });
+
+  // An image built to run as a uid (`USER 1001`, Bitnami and distroless
+  // images) used to come out opening as root, with a notice asking the user
+  // to find the account name themselves.
+  group('a Docker image that runs as a uid', () {
+    late Directory dir;
+    late MockShell shell;
+    late WSLApi api;
+
+    setUp(() async {
+      dir = Directory.systemTemp.createTempSync('create-docker-uid-');
+      SharedPreferences.setMockInitialValues({'DataPath': dir.path});
+      prefs = await SharedPreferences.getInstance();
+      shell = MockShell();
+      api = WSLApi(shell: shell);
+    });
+
+    tearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+
+    Future<bool> create({String user = ''}) => createInstance(
+          TextEditingController(text: 'web'),
+          TextEditingController(text: '${dir.path}/instances'),
+          api,
+          TextEditingController(text: 'dockerhub:bitnami/nginx:latest'),
+          TextEditingController(text: user),
+          dockerImage: _UidImage('1001'),
+        );
+
+    test('opens as the account /etc/passwd gives that uid', () async {
+      shell.writtenDistroFiles['/etc/passwd'] =
+          'root:x:0:0:root:/root:/bin/bash\napp:x:1001:0::/app:/bin/sh\n';
+
+      expect(await create(), isTrue, reason: messages.join('\n'));
+      expect(prefs.getString('StartUser_web'), 'app');
+      expect(messages.last, 'createdinstance-text');
+    });
+
+    test('says it opens as root when the uid has no account', () async {
+      shell.writtenDistroFiles['/etc/passwd'] =
+          'root:x:0:0:root:/root:/bin/bash\n';
+
+      expect(await create(), isTrue, reason: messages.join('\n'));
+      expect(prefs.getString('StartUser_web'), isNull);
+      expect(messages.last, 'dockeruidnoaccount-text');
+    });
+  });
+}
+
+/// A registry image that is always there and whose download only records the
+/// image's `User`, the way [DockerImage.getRootfs] does from its config.
+class _UidImage extends DockerImage {
+  _UidImage(this.user);
+
+  final String user;
+
+  @override
+  Future<bool> isDownloaded(String image, {String? tag = 'latest'}) async =>
+      false;
+
+  @override
+  Future<bool> hasImage(String image, {String? tag}) async => true;
+
+  @override
+  Future<bool> getRootfs(String name, String image,
+      {String? tag,
+      required TotalProgressCallback progress,
+      bool skipDownload = false}) async {
+    await rememberImageUser(name, user);
+    return true;
+  }
 }
