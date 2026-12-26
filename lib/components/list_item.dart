@@ -13,6 +13,7 @@ import 'package:wsl2distromanager/api/vm_resize.dart';
 import 'package:wsl2distromanager/api/volume_mounts.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
+import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/ai_diagnosis.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'analytics.dart';
@@ -94,9 +95,37 @@ class ListItemState extends State<ListItem> {
   /// both controls report it instead of silently queueing a second `wsl.exe`.
   /// Which row action is in flight, or null. Only that action's button
   /// shows a spinner; the others merely disable — one press must not turn
-  /// the whole strip into progress rings.
-  String? busyAction;
-  bool get isBusy => busyAction != null;
+  /// the whole strip into progress rings. Lasts until the list shows the
+  /// result, see [ActionGuard].
+  String? get busyAction => actionGuard.actionOn(widget.item,
+      running: isRunning(widget.item, widget.running));
+
+  bool _blocked(String action) => actionGuard.isBlocked(widget.item, action,
+      running: isRunning(widget.item, widget.running));
+
+  /// The buttons that start or open the instance.
+  bool get isBusy => _blocked('start');
+  bool get isStopBusy => _blocked('stop');
+
+  /// A copy, export, deletion or compaction is under way.
+  bool get isDiskBusy => ActionGuard.diskActions.contains(busyAction);
+
+  /// Fires when the current block runs out, so the buttons come back.
+  Timer? _guardTimer;
+
+  void _armGuard() {
+    _guardTimer?.cancel();
+    final left = actionGuard.timeLeft(widget.item,
+        running: isRunning(widget.item, widget.running));
+    _guardTimer = left == null
+        ? null
+        : Timer(left + const Duration(milliseconds: 1), _guardChanged);
+  }
+
+  void _guardChanged() {
+    if (!mounted) return;
+    setState(_armGuard);
+  }
 
   /// The Expander's header is one big HoverButton, and its focus ring is drawn
   /// around the chevron alone — 1,100px from the name it belongs to (IA-05) —
@@ -123,6 +152,14 @@ class ListItemState extends State<ListItem> {
   void initState() {
     super.initState();
     widget.rows?[widget.item] = this;
+    actionGuard.addListener(_guardChanged);
+    _armGuard();
+  }
+
+  @override
+  void didUpdateWidget(ListItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _armGuard();
   }
 
   /// The row's note button.
@@ -134,6 +171,8 @@ class ListItemState extends State<ListItem> {
   @override
   void dispose() {
     if (widget.rows?[widget.item] == this) widget.rows?.remove(widget.item);
+    actionGuard.removeListener(_guardChanged);
+    _guardTimer?.cancel();
     _metaFocus.dispose();
     super.dispose();
   }
@@ -180,17 +219,24 @@ class ListItemState extends State<ListItem> {
   }
 
   void stopShortcut() {
-    if (isBusy || !isRunning(widget.item, widget.running)) return;
+    if (isStopBusy || !isRunning(widget.item, widget.running)) return;
     stopInstance();
   }
 
   void rename() => renameInstanceDialog(widget.item,
       hostContext: context, onDone: widget.onChanged);
 
-  void duplicate() => copyDialog(widget.item, hostContext: context);
+  void duplicate() {
+    if (isDiskBusy) return;
+    actionGuard.once('${widget.item}/copy',
+        () async => await copyDialog(widget.item, hostContext: context));
+  }
 
-  void delete() => deleteInstanceDialog(api, widget.item,
-      hostContext: context, onDone: widget.onChanged);
+  void delete() {
+    if (isDiskBusy) return;
+    deleteInstanceDialog(api, widget.item,
+        hostContext: context, onDone: widget.onChanged);
+  }
 
   void syncing(var item) {
     setState(() {
@@ -356,24 +402,32 @@ class ListItemState extends State<ListItem> {
               maintainSize: true,
               maintainAnimation: true,
               maintainState: true,
-              child: MergeSemantics(
-                child: Tooltip(
-                  message: withShortcut('stop-text'.i18n(), AppKeys.stop),
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: IconButton(
-                      key: const ValueKey('test-listitem-stop'),
-                      icon: busyAction == 'stop'
-                          ? const SizedBox.square(
-                              dimension: 16.0,
-                              child: ProgressRing(strokeWidth: 2.0))
-                          : const Icon(FluentIcons.stop, size: 16.0),
-                      onPressed:
-                          (isBusy || !isRunning(widget.item, widget.running))
-                              ? null
-                              : () {
-                                  stopInstance();
-                                },
+              maintainInteractivity: true,
+              // Hidden, it still takes the second half of a double click on
+              // Stop, which would otherwise open the row.
+              child: IgnorePointer(
+                ignoring: !isRunning(widget.item, widget.running) &&
+                    busyAction != 'stop',
+                child: MergeSemantics(
+                  child: Tooltip(
+                    message: withShortcut('stop-text'.i18n(), AppKeys.stop),
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: IconButton(
+                        key: const ValueKey('test-listitem-stop'),
+                        icon: busyAction == 'stop'
+                            ? const SizedBox.square(
+                                dimension: 16.0,
+                                child: ProgressRing(strokeWidth: 2.0))
+                            : const Icon(FluentIcons.stop, size: 16.0),
+                        onPressed:
+                            (isStopBusy ||
+                                    !isRunning(widget.item, widget.running))
+                                ? null
+                                : () {
+                                    stopInstance();
+                                  },
+                      ),
                     ),
                   ),
                 ),
@@ -460,7 +514,7 @@ class ListItemState extends State<ListItem> {
                   widget: widget,
                   hasNote: note.trim().isNotEmpty,
                   onEditNote: editNote,
-                  isCleaning: isCleaning,
+                  isCleaning: isCleaning || isDiskBusy,
                   onCleaningChanged: (value) {
                     if (mounted) {
                       setState(() {
@@ -530,14 +584,19 @@ class ListItemState extends State<ListItem> {
     );
   }
 
-  void _setBusy(String? action) {
-    if (mounted) setState(() => busyAction = action);
+  /// Blocks the row for [action], or null when it already is. [until] is what
+  /// the list has to show before the action counts as done; an instance that
+  /// is there already only has the double click to ignore.
+  ActionHold? _begin(String action, {bool? until}) {
+    final running = isRunning(widget.item, widget.running);
+    return actionGuard.begin(widget.item, action,
+        until: until == running ? null : until, running: running);
   }
 
-  /// Ends a start, stop or console boot: the spinner goes and the list
-  /// re-reads which instances run, whether or not the action worked.
-  void _finish() {
-    _setBusy(null);
+  /// Ends a start, stop or console boot: the list re-reads which instances
+  /// run, whether or not the action worked.
+  void _finish(ActionHold hold) {
+    hold.done();
     widget.onChanged?.call();
   }
 
@@ -549,7 +608,8 @@ class ListItemState extends State<ListItem> {
   /// also the one failure that can be repaired from here: the same dialog a
   /// snippet run uses installs the key, and the terminal opens after all.
   Future<void> openTerminal() async {
-    _setBusy('console');
+    final hold = _begin('console');
+    if (hold == null) return;
     try {
       final vmApi = api as AppleVmApi;
       try {
@@ -567,38 +627,45 @@ class ListItemState extends State<ListItem> {
           '${'startfailed-text'.i18n([distroLabel(widget.item)])} $error',
           severity: InfoBarSeverity.error);
     } finally {
-      _setBusy(null);
+      hold.done();
     }
   }
 
   /// Attach Terminal.app to the VM's serial console, booting it headless
   /// first when needed — the fully windowless path.
   Future<void> openConsole() async {
-    _setBusy('console');
+    final hold = _begin('console', until: true);
+    if (hold == null) return;
     try {
       await (api as AppleVmApi).openConsole(widget.item);
     } catch (error) {
+      hold.failed();
       Notify.message(
           '${'startfailed-text'.i18n([distroLabel(widget.item)])} $error',
           severity: InfoBarSeverity.error);
     } finally {
-      _finish();
+      _finish(hold);
     }
   }
 
   /// Front (or first-open) the running VM's display window.
   Future<void> showDisplay() async {
+    final hold = _begin('display');
+    if (hold == null) return;
     try {
       await (api as AppleVmApi).showDisplay(widget.item);
     } catch (error) {
       Notify.message('${'vmshowdisplay-text'.i18n()}: $error',
           severity: InfoBarSeverity.error);
+    } finally {
+      hold.done();
     }
   }
 
   Future<void> stopInstance() async {
+    final hold = _begin('stop', until: false);
+    if (hold == null) return;
     plausible.event(name: "wsl_stopped");
-    _setBusy('stop');
     try {
       Notify.message('stoppinginstance-text'.i18n([distroLabel(widget.item)]),
           loading: true);
@@ -608,6 +675,7 @@ class ListItemState extends State<ListItem> {
           loading: false,
           duration: const Duration(seconds: 3));
     } catch (e) {
+      hold.failed();
       final failure = WslFailure.from(e);
       // An unmapped failure here is nearly always a hung instance (`accept4
       // failed 110`), which a second try a minute later or Stop WSL clears.
@@ -619,11 +687,13 @@ class ListItemState extends State<ListItem> {
           severity: InfoBarSeverity.error);
       diagnoseWithAi(failure.details);
     } finally {
-      _finish();
+      _finish(hold);
     }
   }
 
   void startInstance() async {
+    final hold = _begin('start', until: true);
+    if (hold == null) return;
     plausible.event(name: "wsl_started");
     String? startPath = prefs.getString('StartPath_${widget.item}') ?? '';
     String? startName = prefs.getString('StartUser_${widget.item}') ?? '';
@@ -636,7 +706,6 @@ class ListItemState extends State<ListItem> {
       // Replace faulty semicolons (e.g. "; ;" or ";;")
       startCmd = startCmd.replaceAll(RegExp(r';[ ]*;'), ';');
     }
-    _setBusy('start');
     try {
       Notify.message('startinginstance-text'.i18n([distroLabel(widget.item)]),
           loading: true);
@@ -659,6 +728,7 @@ class ListItemState extends State<ListItem> {
           duration: const Duration(seconds: 3));
       recordSuccessfulAction();
     } catch (e) {
+      hold.failed();
       recordFailedAction();
       final failure = WslFailure.from(e);
       Notify.message(
@@ -666,7 +736,7 @@ class ListItemState extends State<ListItem> {
           severity: InfoBarSeverity.error);
       diagnoseWithAi(failure.details);
     } finally {
-      _finish();
+      _finish(hold);
     }
   }
 }
@@ -685,6 +755,10 @@ class Bar extends StatelessWidget {
   final Function(bool) onCleaningChanged;
   final bool hasNote;
   final VoidCallback? onEditNote;
+
+  /// A second click on a button that opens something opens it once.
+  VoidCallback _once(String name, FutureOr<void> Function() body) =>
+      () => actionGuard.once('${widget.item}/$name', body);
 
   /// Open the VM's serial console log — the only record of a boot that
   /// went wrong while nobody had the console open.
@@ -740,7 +814,7 @@ class Bar extends StatelessWidget {
                       child: Icon(FluentIcons.play),
                     ),
                   ),
-                  onPressed: () async {
+                  onPressed: _once('snippet', () async {
                     plausible.event(name: "wsl_quickaction_run");
                     // An Apple VM installed from an ISO has no key for the
                     // app yet; this installs it once instead of letting the
@@ -763,7 +837,7 @@ class Bar extends StatelessWidget {
                     api.runCommands(
                         widget.item, quickSettingsContents[i].split('\n'),
                         user: guestRunUser(widget.item, user), env: env);
-                  },
+                  }),
                   text: MouseRegion(
                       cursor: SystemMouseCursors.click,
                       child: Text(quickSettingsTitles[i])),
@@ -815,8 +889,9 @@ class Bar extends StatelessWidget {
                       // Distinct from copy's two-pages silhouette four
                       // positions along (audit LN-06).
                       icon: const Icon(FluentIcons.archive, size: 16.0),
-                      onPressed: () =>
-                          // Open remove dialog
+                      onPressed: isCleaning
+                          ? null
+                          : _once('template', () =>
                           dialog(
                               item: widget.item,
                               title: 'savesatemplatequestion-text'
@@ -828,9 +903,11 @@ class Bar extends StatelessWidget {
                                 backgroundColor: WidgetStateProperty.all(Colors.red),
                                 foregroundColor: WidgetStateProperty.all(Colors.white),
                               ),
-                              onSubmit: (inputText) async {
-                                await Templates().saveTemplate(widget.item);
-                              }),
+                              onSubmit: (inputText) => actionGuard.run(
+                                  widget.item,
+                                  'template',
+                                  () => Templates()
+                                      .saveTemplate(widget.item)))),
                     ),
                   ),
                 ),
@@ -867,7 +944,7 @@ class Bar extends StatelessWidget {
                       child: IconButton(
                         key: ValueKey('test-listitem-consolelog-${widget.item}'),
                         icon: const Icon(FluentIcons.text_document, size: 16.0),
-                        onPressed: () => _openConsoleLog(api),
+                        onPressed: _once('consolelog', () => _openConsoleLog(api)),
                       ),
                     ),
                   ),
@@ -890,11 +967,11 @@ class Bar extends StatelessWidget {
                         // strip's near-identical glyphs were not (audit
                         // LN-06).
                         icon: const Icon(FluentIcons.export, size: 16.0),
-                        onPressed: () {
+                        onPressed: _once('transfer', () {
                           plausible.event(name: "wsl_transfer_files");
-                          showFileTransferDialog(
+                          return showFileTransferDialog(
                               transferContext, widget.item);
-                        },
+                        }),
                       );
                     }),
                   ),
@@ -908,10 +985,10 @@ class Bar extends StatelessWidget {
                     child: IconButton(
                       icon: const Icon(FluentIcons.open_folder_horizontal,
                           size: 16.0),
-                      onPressed: () {
+                      onPressed: _once('explorer', () {
                         plausible.event(name: "wsl_explorer");
                         api.startExplorer(widget.item);
-                      },
+                      }),
                     ),
                   ),
                 ),
@@ -928,13 +1005,13 @@ class Bar extends StatelessWidget {
                       // and pulled the eye to the least important action
                       // (audit LN-05).
                       icon: const Icon(FluentIcons.file_code, size: 16.0),
-                      onPressed: () {
+                      onPressed: _once('vscode', () {
                         plausible.event(name: "wsl_vscode");
                         // Get path
                         String? path =
                             prefs.getString('StartPath_${widget.item}') ?? '';
-                        WSLApi().startVSCode(widget.item, path: path);
-                      },
+                        return WSLApi().startVSCode(widget.item, path: path);
+                      }),
                     ),
                   ),
                 ),
@@ -946,9 +1023,12 @@ class Bar extends StatelessWidget {
                     cursor: SystemMouseCursors.click,
                     child: IconButton(
                       icon: const Icon(FluentIcons.copy, size: 16.0),
-                      onPressed: () {
-                        copyDialog(widget.item, hostContext: context);
-                      },
+                      onPressed: isCleaning
+                          ? null
+                          : _once(
+                              'copy',
+                              () async => await copyDialog(widget.item,
+                                  hostContext: context)),
                     ),
                   ),
                 ),
@@ -1048,7 +1128,8 @@ class Bar extends StatelessWidget {
                                     ),
                                     submitInput: false,
                                     cancelText: 'cancel-text'.i18n(),
-                                    onSubmit: (inputText) async {
+                                    onSubmit: (inputText) => actionGuard.run(
+                                        widget.item, 'cleanup', () async {
                                       onCleaningChanged(true);
                                       // Show initial notification
                                       Notify.message(
@@ -1080,7 +1161,7 @@ class Bar extends StatelessWidget {
                                       } finally {
                                         onCleaningChanged(false);
                                       }
-                                    });
+                                    }));
                               }),
                   ),
                 ),
@@ -1143,8 +1224,10 @@ class Bar extends StatelessWidget {
                         icon: const Icon(FluentIcons.favorite_star, size: 16.0),
                         onPressed: widget.isDefault
                             ? null
-                            : () => makeDefaultInstance(api, widget.item,
-                                onDone: widget.onChanged)),
+                            : _once(
+                                'default',
+                                () => makeDefaultInstance(api, widget.item,
+                                    onDone: widget.onChanged))),
                   ),
                 ),
               ),
@@ -1182,8 +1265,11 @@ class Bar extends StatelessWidget {
                     child: IconButton(
                         icon: Icon(FluentIcons.delete,
                             size: 16.0, color: destructiveColor(context)),
-                        onPressed: () => deleteInstanceDialog(api, widget.item,
-                            hostContext: context, onDone: widget.onChanged)),
+                        onPressed: isCleaning
+                            ? null
+                            : () => deleteInstanceDialog(api, widget.item,
+                                hostContext: context,
+                                onDone: widget.onChanged)),
                   ),
                 ),
               ),
@@ -1231,7 +1317,7 @@ void deleteInstanceDialog(VmBackend api, String item,
         backgroundColor: WidgetStateProperty.all(Colors.red),
         foregroundColor: WidgetStateProperty.all(Colors.white),
       ),
-      onSubmit: (inputText) async {
+      onSubmit: (inputText) => actionGuard.run(item, 'delete', () async {
         try {
           Notify.message('deletinginstance-text'.i18n([distroLabel(item)]),
               loading: true);
@@ -1247,7 +1333,7 @@ void deleteInstanceDialog(VmBackend api, String item,
           diagnoseWithAi(failure.details);
         }
         onDone?.call();
-      });
+      }));
 }
 
 /// Make [item] the instance a bare `wsl` opens, and say how that went.
