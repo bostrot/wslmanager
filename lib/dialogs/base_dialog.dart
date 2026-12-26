@@ -46,6 +46,9 @@ dialog({
       // the input changes, because a complaint about a state that no longer
       // exists is noise.
       String? validation;
+      // A double click on the submit button submits once, and must not pop
+      // the page underneath as well.
+      var closed = false;
       return StatefulBuilder(builder: (context, setState) {
         return ContentDialog(
           constraints: const BoxConstraints(maxHeight: 500.0, maxWidth: 500.0),
@@ -101,11 +104,13 @@ dialog({
                 ? FilledButton(
                     style: submitStyle,
                     onPressed: () {
+                      if (closed) return;
                       final message = validateInput?.call(controller.text);
                       if (message != null) {
                         setState(() => validation = message);
                         return;
                       }
+                      closed = true;
                       Navigator.pop(context);
                       if (onSubmit != null) {
                         onSubmit(controller.text);
@@ -123,6 +128,8 @@ dialog({
                 child:
                     Text(cancelText == '' ? 'cancel-text'.i18n() : cancelText),
                 onPressed: () {
+                  if (closed) return;
+                  closed = true;
                   if (onCancel != null) {
                     onCancel();
                   }

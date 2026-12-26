@@ -11,6 +11,7 @@ dependencies:
   archive: ^4.7.1
   async: ^2.13.1
   chunked_downloader: ^1.1.0
+  clock: ^1.1.2
   crypto: ^3.0.8
   desktop_window: ^0.4.4
   dio: ^5.11.1

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:wsl2distromanager/api/default_user_service.dart';
@@ -78,6 +79,11 @@ settingsDialog(item) {
   // the route does.
   final loaded = ValueNotifier<bool>(false);
 
+  // Saving takes seconds. A second click must neither write twice nor pop the
+  // page under the dialog once the first one closed it.
+  var saving = false;
+  var closed = false;
+
   showDialog(
     context: context,
     builder: (childcontext) {
@@ -105,6 +111,8 @@ settingsDialog(item) {
                 onPressed: !isLoaded
                     ? null
                     : () async {
+                        if (saving || closed) return;
+                        saving = true;
                         final navigator = Navigator.of(childcontext);
                         prefs.setString('StartPath_$item', pathController.text);
                         prefs.setString(
@@ -113,6 +121,8 @@ settingsDialog(item) {
                         for (final setting in await draft.flush(item)) {
                           _reportWrite(false, setting);
                         }
+                        if (closed) return;
+                        closed = true;
                         navigator.pop();
                       },
                 child: Text('save-text'.i18n())),
@@ -120,6 +130,8 @@ settingsDialog(item) {
           Button(
               child: Text('cancel-text'.i18n()),
               onPressed: () {
+                if (closed) return;
+                closed = true;
                 draft.clear();
                 Navigator.pop(childcontext);
               }),
@@ -237,7 +249,7 @@ Column settingsColumn(
             label: 'terminatedistro-text'.i18n(),
             icon: FluentIcons.power_button,
             destructive: true,
-            onPressed: () async {
+            onPressed: () => actionGuard.once('$item/terminate', () async {
               try {
                 await wslApiBuilder().stop(item);
                 Notify.message('instancestopped-text'.i18n([distroLabel(item)]),
@@ -248,7 +260,7 @@ Column settingsColumn(
                         .trim(),
                     severity: InfoBarSeverity.error);
               }
-            },
+            }),
           ),
           if (Sync().hasPath(item))
             // Says which of the two it will do. One label used to name both
@@ -264,7 +276,7 @@ Column settingsColumn(
                   ? FluentIcons.stop
                   : FluentIcons.upload,
               tooltip: 'startstopservinghint-text'.i18n(),
-              onPressed: () async {
+              onPressed: () => actionGuard.once('$item/serve', () async {
                 plausible.event(name: "network_uploaded");
                 Sync sync = Sync.instance(item);
                 if (Sync.servingDistro != item) {
@@ -275,7 +287,7 @@ Column settingsColumn(
                   Notify.message('stoppedserving-text'.i18n([item]));
                 }
                 setState(() {});
-              },
+              }),
             ),
           if (Sync().hasPath(item))
             distroActionButton(
@@ -307,7 +319,7 @@ Column settingsColumn(
             label: 'move-text'.i18n(),
             icon: FluentIcons.move,
             destructive: true,
-            onPressed: () async {
+            onPressed: () => actionGuard.once('$item/move', () async {
               // Pick directory
               String? selectedDirectory =
                   await pickFolderPath(
@@ -338,7 +350,7 @@ Column settingsColumn(
                     foregroundColor: WidgetStateProperty.all(Colors.white),
                   ),
                   submitInput: false,
-                  onSubmit: (inputText) async {
+                  onSubmit: (inputText) => actionGuard.run(item, 'move', () async {
                     // No Cancel: stopping a move half way is the state the
                     // move itself works hard never to leave a distro in.
                     final status = TransferStatus(
@@ -368,8 +380,8 @@ Column settingsColumn(
                                 ]),
                           severity: InfoBarSeverity.error);
                     }
-                  });
-            },
+                  }));
+            }),
           ),
         ],
       ),

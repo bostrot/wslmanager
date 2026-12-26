@@ -6,6 +6,7 @@ import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
+import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/transfer_status.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
@@ -52,7 +53,7 @@ copyDialog(item, {BuildContext? hostContext}) async {
         }
         return null;
       },
-      onSubmit: (inputText) async {
+      onSubmit: (inputText) => actionGuard.run(item, 'copy', () async {
         // The same sanitiser Create uses (audit CI-05).
         inputText = sanitizeDistroName(inputText);
         final useRemoteWsl = prefs.getBool('UseRemoteWSL') ?? false;
@@ -120,5 +121,5 @@ copyDialog(item, {BuildContext? hostContext}) async {
             'donecopyinginstance-text'.i18n([distroLabel(item), inputText]),
             severity: InfoBarSeverity.success,
             loading: false);
-      });
+      }));
 }
