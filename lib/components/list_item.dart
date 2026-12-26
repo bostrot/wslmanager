@@ -227,12 +227,16 @@ class ListItemState extends State<ListItem> {
         child: Semantics(
           selected: widget.selected,
           child: Container(
-            foregroundDecoration: widget.selected
-                ? BoxDecoration(
-                    border: Border.all(color: accent, width: 2.0),
-                    borderRadius: BorderRadius.circular(6.0),
-                  )
-                : null,
+            // Always there, only the colour changes: a [Container] without a
+            // decoration has one widget fewer, so adding it on selection
+            // rebuilt the whole row from scratch between pointer-down and
+            // pointer-up, and the first click on any button was lost.
+            foregroundDecoration: BoxDecoration(
+              border: Border.all(
+                  color: widget.selected ? accent : Colors.transparent,
+                  width: 2.0),
+              borderRadius: BorderRadius.circular(6.0),
+            ),
             child: watchFocus(
         // The ring the header would have drawn round its chevron is switched
         // off and redrawn around the whole row; the buttons inside restore the
