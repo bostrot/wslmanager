@@ -257,7 +257,7 @@ void main() {
           accentColor: Colors.blue,
           tenFootScreen: false,
         );
-        final focus = FocusThemeData.fromTheme(theme).merge(theme.focusTheme);
+        final focus = FocusThemeData.standard(theme).merge(theme.focusTheme);
 
         expect(focus.primaryBorder?.width, greaterThanOrEqualTo(2.0));
         expect(focus.secondaryBorder?.width, greaterThanOrEqualTo(2.0));

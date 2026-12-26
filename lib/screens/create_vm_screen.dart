@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/number_format.dart';
@@ -13,6 +12,7 @@ import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/busy_button.dart';
 import 'package:wsl2distromanager/components/cloud_init_picker.dart';
 import 'package:wsl2distromanager/components/error_view.dart';
+import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/form_card.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
@@ -120,11 +120,7 @@ class _CreateVmPageState extends State<CreateVmPage> {
 
   Future<void> _pickFile(
       TextEditingController target, List<String> extensions) async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: extensions,
-    );
-    final path = result?.files.single.path;
+    final path = await pickFilePath(extensions: extensions);
     if (path != null && mounted) {
       setState(() => target.text = path);
     }
@@ -425,27 +421,29 @@ class _CreateVmPageState extends State<CreateVmPage> {
       children: [
         // A Wrap, not a Row: the two labels do not fit side by side in
         // every locale (or at a narrow window), and must not overflow.
-        Wrap(
-          spacing: 24,
-          runSpacing: 8,
-          children: [
-            RadioButton(
-              key: const ValueKey('test-vm-boot-cloud-image'),
-              checked: !isIso,
-              onChanged: _creating
-                  ? null
-                  : (_) => _chooseBootKind(VmBootKind.cloudImage),
-              content: Text('vmbootcloudimage-text'.i18n()),
-            ),
-            RadioButton(
-              key: const ValueKey('test-vm-boot-installer-iso'),
-              checked: isIso,
-              onChanged: _creating
-                  ? null
-                  : (_) => _chooseBootKind(VmBootKind.installerIso),
-              content: Text('vmbootinstalleriso-text'.i18n()),
-            ),
-          ],
+        RadioGroup<VmBootKind>(
+          groupValue: _bootKind,
+          onChanged: (kind) {
+            if (kind != null) _chooseBootKind(kind);
+          },
+          child: Wrap(
+            spacing: 24,
+            runSpacing: 8,
+            children: [
+              RadioButton<VmBootKind>(
+                key: const ValueKey('test-vm-boot-cloud-image'),
+                value: VmBootKind.cloudImage,
+                enabled: !_creating,
+                content: Text('vmbootcloudimage-text'.i18n()),
+              ),
+              RadioButton<VmBootKind>(
+                key: const ValueKey('test-vm-boot-installer-iso'),
+                value: VmBootKind.installerIso,
+                enabled: !_creating,
+                content: Text('vmbootinstalleriso-text'.i18n()),
+              ),
+            ],
+          ),
         ),
         InfoLabel(
           label: isIso

@@ -4,7 +4,12 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:win32/win32.dart'
-    show CloseHandle, IsProcessInJob, OpenProcess, PROCESS_QUERY_INFORMATION;
+    show
+        CloseHandle,
+        IsProcessInJob,
+        OpenProcess,
+        PROCESS_QUERY_INFORMATION,
+        PointerExtension;
 import 'package:wsl2distromanager/api/process_reaper.dart';
 import 'package:wsl2distromanager/api/shell.dart';
 
@@ -37,14 +42,14 @@ void main() {
       addTearDown(() => proc.kill());
       ProcessReaper.instance.adopt(proc.pid);
 
-      final handle = OpenProcess(PROCESS_QUERY_INFORMATION, 0, proc.pid);
-      expect(handle, isNot(0));
+      final handle = OpenProcess(PROCESS_QUERY_INFORMATION, false, proc.pid).value;
+      expect(handle.isNull, isFalse);
       final result = calloc<Int32>();
       try {
         // JobHandle null = "is it in ANY job?". Proves adopt() assigned it,
         // not that it merely failed to throw.
-        final ok = IsProcessInJob(handle, 0, result);
-        expect(ok, isNot(0));
+        final ok = IsProcessInJob(handle, null, result);
+        expect(ok.value, isTrue);
         expect(result.value, 1);
       } finally {
         calloc.free(result);
@@ -64,13 +69,13 @@ void main() {
           mode: ProcessStartMode.detached);
       addTearDown(() => Process.killPid(proc.pid));
 
-      final handle = OpenProcess(PROCESS_QUERY_INFORMATION, 0, proc.pid);
-      expect(handle, isNot(0));
+      final handle = OpenProcess(PROCESS_QUERY_INFORMATION, false, proc.pid).value;
+      expect(handle.isNull, isFalse);
       final result = calloc<Int32>();
       try {
         // The app's own job, not "any job": CI runners and SSH sessions put
         // every process in one of their own.
-        expect(IsProcessInJob(handle, job, result), isNot(0));
+        expect(IsProcessInJob(handle, job, result).value, isTrue);
         expect(result.value, 0);
       } finally {
         calloc.free(result);

@@ -1,5 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/foundation.dart';
+// ignore: deprecated_member_use, for the packages that still read it
+import 'package:flutter/material.dart' as material;
 import 'package:system_theme/system_theme.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -79,7 +81,7 @@ class AppTheme extends ChangeNotifier {
       ].contains(effect)
           ? FluentTheme.of(context).micaBackgroundColor.withValues(alpha: 0.05)
           : Colors.transparent,
-      dark: FluentTheme.of(context).brightness.isDark,
+      dark: FluentTheme.of(context).brightness == Brightness.dark,
     );
   }
 
@@ -148,6 +150,39 @@ FluentThemeData buildAppTheme({
       glowFactor: tenFootScreen ? 2.0 : 0.0,
     ),
   );
+}
+
+/// Hands the app's colours to packages that still read Flutter's own Material
+/// theme (re_editor, flutter_markdown). fluent_ui only sets the one from
+/// `material_ui`, so without this they draw black text in dark mode.
+class MaterialThemeBridge extends StatelessWidget {
+  const MaterialThemeBridge({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final scheme = theme.brightness == Brightness.dark
+        ? const material.ColorScheme.dark()
+        : const material.ColorScheme.light();
+    return material.Theme(
+      data: material.ThemeData(
+        colorScheme: scheme.copyWith(
+          primary: theme.accentColor,
+          secondary: theme.accentColor,
+          error: theme.resources.systemFillColorCritical,
+        ),
+        canvasColor: theme.cardColor,
+        cardColor: theme.resources.cardBackgroundFillColorDefault,
+        textSelectionTheme: material.TextSelectionThemeData(
+          selectionColor: theme.selectionColor,
+          cursorColor: theme.inactiveColor,
+        ),
+      ),
+      child: child,
+    );
+  }
 }
 
 /// The CJK scripts the app ships translations for, in the order a non-CJK

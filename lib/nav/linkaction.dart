@@ -12,25 +12,27 @@ class LinkPaneItemAction extends PaneItem {
   final String link;
 
   @override
-  Widget build(
-    BuildContext context,
-    bool selected,
-    VoidCallback? onPressed, {
-    PaneDisplayMode? displayMode,
-    bool showTextOnTop = true,
+  Widget build({
+    required BuildContext context,
+    required bool selected,
+    required VoidCallback? onPressed,
+    required PaneDisplayMode? displayMode,
+    required int itemIndex,
     bool? autofocus,
-    int? itemIndex,
+    bool showTextOnTop = true,
+    int depth = 0,
   }) {
     return Link(
       uri: Uri.parse(link),
       builder: (context, followLink) => super.build(
-        context,
-        selected,
-        followLink,
+        context: context,
+        selected: selected,
+        onPressed: followLink,
         displayMode: displayMode,
         showTextOnTop: showTextOnTop,
         itemIndex: itemIndex,
         autofocus: autofocus,
+        depth: depth,
       ),
     );
   }

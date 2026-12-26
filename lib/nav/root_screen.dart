@@ -1,3 +1,5 @@
+// WindowListener: see app_window.dart.
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:io';
 
@@ -7,7 +9,9 @@ import 'package:flutter/services.dart';
 import 'package:localization/localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart' show WindowListener, windowManager;
+import 'package:window_manager/window_manager.dart'
+    show DragToMoveArea, WindowCaption;
 import 'package:wsl2distromanager/api/ai_service.dart';
 import 'package:wsl2distromanager/api/app_window.dart';
 import 'package:wsl2distromanager/api/background/keep_alive.dart';
@@ -15,7 +19,6 @@ import 'package:wsl2distromanager/api/background/tray_service.dart';
 import 'package:wsl2distromanager/api/experimental_features.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
 import 'package:wsl2distromanager/api/sandbox_service.dart';
-import 'package:wsl2distromanager/api/window_placement.dart';
 import 'package:wsl2distromanager/components/ai_chat_dock.dart';
 import 'package:wsl2distromanager/components/ai_chat_panel.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -174,6 +177,7 @@ class RootPageState extends State<RootPage> with WindowListener {
   @override
   void dispose() {
     _messageTimer?.cancel();
+    _boundsTimer?.cancel();
     windowManager.removeListener(this);
     LicenseManager().removeListener(_onLicenseChanged);
     AiService.featuresChanged.removeListener(_onLicenseChanged);
@@ -199,81 +203,20 @@ class RootPageState extends State<RootPage> with WindowListener {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = FluentLocalizations.of(context);
     final appTheme = context.watch<AppTheme>();
+    // `i18n()` depends on nothing, so without this the pane keeps the raw keys
+    // it was built with while a newly picked language was still loading.
+    Localizations.localeOf(context);
 
     final navigationView = NavigationView(
       key: viewKey,
-      appBar: NavigationAppBar(
-        height: shellAppBarHeight,
-        automaticallyImplyLeading: false,
+      titleBar: ShellTitleBar(
         // Every pane destination is a `go()` on the shell route, so on most
         // screens there is nothing to pop. A permanently disabled arrow was
         // still a tab stop on every screen and still rendered near-white —
         // enabled-looking — in dark (audit IA-03, LN-13), so it is only built
         // when it can actually do something.
-        leading: () {
-          // With the native macOS title bar hidden (main.dart), the traffic
-          // lights float over the app bar's left edge; everything the bar
-          // puts there has to start to their right.
-          const macTrafficLightInset = 70.0;
-          final needsMacInset = !kIsWeb && Platform.isMacOS;
-          if (widget.shellContext == null || !router.canPop()) {
-            return needsMacInset
-                ? const SizedBox(width: macTrafficLightInset)
-                : null;
-          }
-
-          final Widget back = Builder(
-            builder: (context) => PaneItem(
-              icon: const Center(child: Icon(FluentIcons.back, size: 12.0)),
-              title: Text(localizations.backButtonTooltip),
-              body: const SizedBox.shrink(),
-            ).build(
-              context,
-              false,
-              () async {
-                // Back is an exit route like any other, so it asks the screen
-                // it is leaving first (audit ST-01).
-                if (!await UnsavedChangesGuard.confirmLeave()) return;
-                if (!mounted) return;
-                if (router.canPop()) {
-                  router.pop();
-                  setState(() {});
-                }
-              },
-              displayMode: PaneDisplayMode.compact,
-            ),
-          );
-          if (needsMacInset) {
-            return Padding(
-              padding:
-                  const EdgeInsetsDirectional.only(start: macTrafficLightInset),
-              child: back,
-            );
-          }
-          return back;
-        }(),
-        title: () {
-          if (kIsWeb) {
-            return Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(appTitle),
-            );
-          }
-          return DragToMoveArea(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(appTitle),
-            ),
-          );
-        }(),
-        // Not on macOS: the native title bar already has its own window
-        // controls there, and WindowCaption queries the window plugin at
-        // build time, which asserts when nothing initialised it (tests).
-        actions: ShellAppBarActions(
-          windowButtons: !kIsWeb && !Platform.isMacOS,
-        ),
+        onBack: widget.shellContext == null || !router.canPop() ? null : _back,
       ),
       paneBodyBuilder: (item, child) {
         final name =
@@ -352,12 +295,12 @@ class RootPageState extends State<RootPage> with WindowListener {
         size: const NavigationPaneSize(openWidth: 220),
         selected: _calculateSelectedIndex(context),
         displayMode: appTheme.displayMode,
+        toggleButtonPosition: PaneToggleButtonPreferredPosition.pane,
         indicator: () {
           switch (appTheme.indicator) {
             case NavigationIndicators.end:
               return const EndNavigationIndicator();
             case NavigationIndicators.sticky:
-            default:
               return const StickyNavigationIndicator();
           }
         }(),
@@ -382,6 +325,15 @@ class RootPageState extends State<RootPage> with WindowListener {
     );
   }
 
+  /// Back is an exit route like any other, so it asks the screen it is leaving
+  /// first (audit ST-01).
+  Future<void> _back() async {
+    if (!await UnsavedChangesGuard.confirmLeave()) return;
+    if (!mounted || !router.canPop()) return;
+    router.pop();
+    setState(() {});
+  }
+
   @override
   void onWindowFocus() {
     // Alt-tabbing away and back dropped focus to the root scope, and no key
@@ -390,10 +342,10 @@ class RootPageState extends State<RootPage> with WindowListener {
   }
 
   @override
-  void onWindowResized() => _saveWindowBounds();
+  void onWindowResized() => _windowBoundsChanged();
 
   @override
-  void onWindowMoved() => _saveWindowBounds();
+  void onWindowMoved() => _windowBoundsChanged();
 
   @override
   void onWindowMaximize() => prefs.setBool('WindowMaximized', true);
@@ -401,32 +353,30 @@ class RootPageState extends State<RootPage> with WindowListener {
   @override
   void onWindowUnmaximize() => prefs.setBool('WindowMaximized', false);
 
+  Timer? _boundsTimer;
+
+  /// Both events come for every step of a drag; only where it ends is worth
+  /// writing down.
+  void _windowBoundsChanged() {
+    _boundsTimer?.cancel();
+    _boundsTimer = Timer(const Duration(milliseconds: 500), _saveWindowBounds);
+  }
+
   /// Persist the current geometry so the next start reopens where the user
   /// left off. Skipped while maximized, otherwise the restored-down size would
   /// be lost.
   Future<void> _saveWindowBounds() async {
-    if (await appWindow.isMaximized()) return;
+    _boundsTimer?.cancel();
+    if (await appWindow.isMaximized() || await appWindow.isMinimized()) return;
     final bounds = await appWindow.getBounds();
-    // The ratio the bounds were divided by, read with them: on a mixed-DPI
-    // desktop the position means nothing without it (#365).
-    final scale = appWindow.devicePixelRatio;
+    if (bounds.isEmpty) return;
     await prefs.setDouble('WindowWidth', bounds.width);
     await prefs.setDouble('WindowHeight', bounds.height);
     await prefs.setDouble('WindowLeft', bounds.left);
     await prefs.setDouble('WindowTop', bounds.top);
-    if (!Platform.isWindows) return;
-    await prefs.setDouble('WindowScale', scale);
-    try {
-      final physical = Rect.fromLTWH(bounds.left * scale, bounds.top * scale,
-          bounds.width * scale, bounds.height * scale);
-      final display =
-          displayContaining(physical, await currentPlacementDisplays());
-      if (display != null) {
-        await prefs.setString('WindowDisplay', display.id);
-      } else {
-        await prefs.remove('WindowDisplay');
-      }
-    } catch (_) {}
+    // How versions up to 2.8.3 told one monitor's coordinates from another's.
+    await prefs.remove('WindowScale');
+    await prefs.remove('WindowDisplay');
   }
 
   @override
@@ -460,20 +410,76 @@ class RootPageState extends State<RootPage> with WindowListener {
   }
 }
 
-/// fluent_ui's default app bar height, spelled out so the actions row can be
-/// sized to it (see [ShellAppBarActions]).
+/// The height of the title bar, and of the actions row in it.
 const double shellAppBarHeight = 50.0;
 
-/// The bug report button and the dark mode switch at the app bar's end,
+/// The bar across the top of the window: back, the title, which doubles as the
+/// handle the window is dragged by, and [ShellAppBarActions].
+///
+/// A [TitleBar] by type, because [NavigationView] asks one for its height, but
+/// laid out here: fluent_ui's own keeps the title as wide as its text, and
+/// listens for the double click that maximises across the whole bar, which
+/// delays every click on the buttons in it.
+class ShellTitleBar extends TitleBar {
+  const ShellTitleBar({super.key, this.onBack, this.windowButtons})
+      : super(height: shellAppBarHeight);
+
+  /// Leaves the current page; null when there is nothing to go back to.
+  final VoidCallback? onBack;
+
+  /// See [ShellAppBarActions.windowButtons]; null decides by platform.
+  final bool? windowButtons;
+
+  /// With the native macOS title bar hidden (main.dart), the traffic lights
+  /// float over the bar's left edge; everything the bar puts there has to
+  /// start to their right.
+  static const double macTrafficLightInset = 70.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final view = NavigationView.dataOf(context);
+    final isMac = !kIsWeb && Platform.isMacOS;
+    final title = Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16.0),
+        child: DefaultTextStyle.merge(
+          style: FluentTheme.of(context).typography.caption,
+          maxLines: 1,
+          softWrap: false,
+          child: Text(appTitle),
+        ),
+      ),
+    );
+
+    return SafeArea(
+      bottom: false,
+      child: SizedBox(
+        height: shellAppBarHeight,
+        child: Row(
+          children: [
+            if (isMac) const SizedBox(width: macTrafficLightInset),
+            if (onBack != null) PaneBackButton(onPressed: onBack),
+            // Only on a narrow window, where the pane is hidden entirely.
+            if (view.toggleButtonPosition == PaneToggleButtonPosition.titleBar)
+              if (view.pane?.toggleButton case final Widget toggle) toggle,
+            Expanded(child: kIsWeb ? title : DragToMoveArea(child: title)),
+            // Not on macOS: the native title bar already has its own window
+            // controls there, and WindowCaption queries the window plugin at
+            // build time, which asserts when nothing initialised it (tests).
+            ShellAppBarActions(windowButtons: windowButtons ?? !(kIsWeb || isMac)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The bug report button and the dark mode switch at the title bar's end,
 /// followed by the caption buttons where the app draws its own.
 ///
-/// fluent_ui aligns the actions widget to the *top* end corner of the bar,
-/// not the centre. On Windows the 50px [WindowButtons] stretched the row to
-/// the bar's full height and the row centred the switch in it; on macOS and
-/// the web nothing did, so the row was as tall as the switch and sat hard
-/// against the top edge, 8px from the window corner (ai-tasks#15). The row
-/// is sized to the bar explicitly, and the switch keeps a real margin to the
-/// window edge when no caption buttons follow it.
+/// The row is sized to the bar explicitly, and the switch keeps a real margin
+/// to the window edge when no caption buttons follow it (ai-tasks#15).
 class ShellAppBarActions extends StatelessWidget {
   const ShellAppBarActions({super.key, required this.windowButtons});
 
@@ -492,7 +498,7 @@ class ShellAppBarActions extends StatelessWidget {
     final appTheme = context.watch<AppTheme>();
     return SizedBox(
       height: shellAppBarHeight,
-      child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
         Padding(
             padding: const EdgeInsetsDirectional.only(end: innerEndInset),
             child: MergeSemantics(
@@ -510,7 +516,7 @@ class ShellAppBarActions extends StatelessWidget {
           child: ToggleSwitch(
             // Was the one hardcoded-English label in the nav (audit LN-14).
             content: Text('darkmode-text'.i18n()),
-            checked: FluentTheme.of(context).brightness.isDark,
+            checked: FluentTheme.of(context).brightness == Brightness.dark,
             onChanged: (v) {
               appTheme.mode = v ? ThemeMode.dark : ThemeMode.light;
             },

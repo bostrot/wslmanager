@@ -78,7 +78,9 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(400, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
-          const FluentApp(home: ScaffoldPage(content: AiChatPanel())));
+          const FluentApp(
+          home: ScaffoldPage(
+              padding: EdgeInsets.zero, content: AiChatPanel())));
       await tester.pumpAndSettle();
     }
 

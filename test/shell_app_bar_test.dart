@@ -8,6 +8,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:window_manager/window_manager.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/nav/root_screen.dart';
 import 'package:wsl2distromanager/theme.dart';
@@ -22,11 +23,14 @@ void main() {
     appTheme = AppTheme();
   });
 
-  /// A shell-shaped NavigationView: the real app bar height, the real
-  /// actions widget, an open pane, the theme mode bound to [AppTheme] as
+  /// A shell-shaped NavigationView: the real title bar, an open pane, the theme mode bound to [AppTheme] as
   /// main.dart binds it — but no window plugin, so the caption buttons
   /// (which query it at build time) stay out.
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    PaneDisplayMode displayMode = PaneDisplayMode.expanded,
+    VoidCallback? onBack,
+  }) async {
     await tester.binding.setSurfaceSize(surface);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -38,14 +42,11 @@ void main() {
             theme: FluentThemeData.light(),
             darkTheme: FluentThemeData.dark(),
             home: NavigationView(
-              appBar: const NavigationAppBar(
-                height: shellAppBarHeight,
-                automaticallyImplyLeading: false,
-                title: Text('WSL Manager'),
-                actions: ShellAppBarActions(windowButtons: false),
-              ),
+              titleBar: ShellTitleBar(windowButtons: false, onBack: onBack),
               pane: NavigationPane(
-                displayMode: PaneDisplayMode.open,
+                selected: 0,
+                displayMode: displayMode,
+                toggleButtonPosition: PaneToggleButtonPreferredPosition.pane,
                 items: [
                   PaneItem(
                     icon: const Icon(FluentIcons.home),
@@ -63,6 +64,47 @@ void main() {
   }
 
   final toggle = find.byType(ToggleSwitch);
+
+  group('ShellTitleBar', () {
+    final drag = find.byType(DragToMoveArea);
+
+    testWidgets('is the full height and its title fills it as a drag handle',
+        (tester) async {
+      await pump(tester);
+      expect(tester.getSize(find.byType(ShellTitleBar)),
+          Size(surface.width, shellAppBarHeight));
+      expect(tester.getSize(drag).height, shellAppBarHeight);
+      expect(tester.getRect(drag).right,
+          tester.getRect(find.byType(ShellAppBarActions)).left);
+      expect(tester.getRect(drag).width, greaterThan(400));
+    });
+
+    testWidgets('has a back button only when there is somewhere to go',
+        (tester) async {
+      await pump(tester);
+      expect(find.byType(PaneBackButton), findsNothing);
+
+      var backs = 0;
+      await pump(tester, onBack: () => backs++);
+      expect(tester.getRect(find.byType(PaneBackButton)).right,
+          lessThanOrEqualTo(tester.getRect(drag).left));
+      await tester.tap(find.byType(PaneBackButton));
+      expect(backs, 1);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('holds the menu button only while the pane is hidden',
+        (tester) async {
+      Finder inBar() => find.descendant(
+          of: find.byType(ShellTitleBar),
+          matching: find.byType(PaneToggleButton));
+      await pump(tester, displayMode: PaneDisplayMode.compact);
+      expect(inBar(), findsNothing);
+      expect(find.byType(PaneToggleButton), findsOneWidget);
+      await pump(tester, displayMode: PaneDisplayMode.minimal);
+      expect(inBar(), findsOneWidget);
+    });
+  });
 
   group('ShellAppBarActions without caption buttons', () {
     testWidgets('centres the dark mode switch in the app bar', (tester) async {

@@ -81,6 +81,8 @@ class _PlaybooksPageState extends State<PlaybooksPage> {
   @override
   Widget build(BuildContext context) {
     return ScaffoldPage(
+      // Header, content and footer each bring their own side margins.
+      padding: const EdgeInsets.only(top: kPageDefaultVerticalPadding),
       header: Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
         child: Row(
@@ -450,6 +452,8 @@ class _PlaybookEditorPageState extends State<PlaybookEditorPage> {
   @override
   Widget build(BuildContext context) {
     return ScaffoldPage(
+      // Header, content and footer each bring their own side margins.
+      padding: const EdgeInsets.only(top: kPageDefaultVerticalPadding),
       header: Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
         child: Column(
@@ -496,7 +500,7 @@ class _PlaybookEditorPageState extends State<PlaybookEditorPage> {
           ],
         ),
       ),
-      bottomBar: Padding(
+      footer: Padding(
         padding: const EdgeInsets.fromLTRB(24, 10, 24, 14),
         child: Row(
           children: [
@@ -675,6 +679,8 @@ class _PlaybookApplyPageState extends State<PlaybookApplyPage> {
     // Steps before this one have a result; this one is the running one.
     final done = report?.results.length ?? 0;
     return ScaffoldPage(
+      // Header, content and footer each bring their own side margins.
+      padding: const EdgeInsets.only(top: kPageDefaultVerticalPadding),
       header: Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
         child: Column(
@@ -720,7 +726,7 @@ class _PlaybookApplyPageState extends State<PlaybookApplyPage> {
           ],
         ),
       ),
-      bottomBar: Padding(
+      footer: Padding(
         padding: const EdgeInsets.fromLTRB(24, 10, 24, 14),
         child: Row(
           children: [

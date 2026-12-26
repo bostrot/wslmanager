@@ -7,8 +7,7 @@ import 'package:localization/localization.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:system_theme/system_theme.dart';
-import 'package:screen_retriever/screen_retriever.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/window_manager.dart' show TitleBarStyle;
 import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
 import 'package:wsl2distromanager/api/ai_workspace/config_service.dart';
@@ -50,18 +49,14 @@ Future<void> restoreWindowBounds() async {
   final left = prefs.getDouble('WindowLeft');
   final top = prefs.getDouble('WindowTop');
   final saved = width != null && height != null && left != null && top != null
-      ? SavedWindowBounds(
-          logical: Rect.fromLTWH(left, top, width, height),
-          scale: _placesInPhysicalPixels ? prefs.getDouble('WindowScale') : null,
-          displayId: prefs.getString('WindowDisplay'),
-        )
+      ? Rect.fromLTWH(left, top, width, height)
       : null;
 
   WindowPlacement? placement;
   try {
     placement = placeWindow(
       saved: saved,
-      displays: await currentPlacementDisplays(),
+      displays: currentPlacementDisplays(),
       defaultSize: defaultWindowSize,
     );
   } catch (_) {
@@ -73,47 +68,12 @@ Future<void> restoreWindowBounds() async {
     await appWindow.setSize(defaultWindowSize);
     await appWindow.center();
   } else {
-    await _applyPlacement(placement);
+    await appWindow.setBounds(placement.bounds);
   }
 
   if (prefs.getBool('WindowMaximized') ?? false) {
     await appWindow.maximize();
   }
-}
-
-/// Windows uses physical pixels as the common unit; see window_placement.dart.
-bool get _placesInPhysicalPixels =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
-
-/// The connected displays, in the unit [placeWindow] compares in.
-Future<List<PlacementDisplay>> currentPlacementDisplays() async {
-  final displays = await screenRetriever.getAllDisplays();
-  String? primaryId;
-  try {
-    primaryId = displayKey(await screenRetriever.getPrimaryDisplay());
-  } catch (_) {}
-  return placementDisplays(displays,
-      physicalPixels: _placesInPhysicalPixels, primaryId: primaryId);
-}
-
-Future<void> _applyPlacement(WindowPlacement placement) async {
-  if (!_placesInPhysicalPixels) {
-    await appWindow.setBounds(placement.bounds);
-    return;
-  }
-  // window_manager multiplies by the ratio of the monitor the window is on
-  // *now*. Moving it to a monitor with another scale changes that ratio (and
-  // the runner rescales the window on WM_DPICHANGED), so set it once to get
-  // it there, give the new ratio a moment to arrive, and set it again in
-  // that ratio.
-  await appWindow.setBounds(placement.toLogical(appWindow.devicePixelRatio));
-  final target = placement.display.scale;
-  for (var i = 0;
-      i < 20 && (appWindow.devicePixelRatio - target).abs() > 0.01;
-      i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 25));
-  }
-  await appWindow.setBounds(placement.toLogical(appWindow.devicePixelRatio));
 }
 
 /// Checks if the current environment is a desktop environment.
@@ -417,7 +377,7 @@ class WSLManager extends StatelessWidget {
                         ? Colors.transparent
                         : null,
                   ),
-                  child: child!,
+                  child: MaterialThemeBridge(child: child!),
                 ),
               ),
             );

@@ -76,6 +76,8 @@ class _CloudInitPageState extends State<CloudInitPage> {
   @override
   Widget build(BuildContext context) {
     return ScaffoldPage(
+      // Header, content and footer each bring their own side margins.
+      padding: const EdgeInsets.only(top: kPageDefaultVerticalPadding),
       header: Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
         child: Row(
@@ -331,6 +333,8 @@ class _CloudInitEditorPageState extends State<CloudInitEditorPage> {
   @override
   Widget build(BuildContext context) {
     return ScaffoldPage(
+      // Header, content and footer each bring their own side margins.
+      padding: const EdgeInsets.only(top: kPageDefaultVerticalPadding),
       header: Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
         child: Column(
@@ -384,7 +388,7 @@ class _CloudInitEditorPageState extends State<CloudInitEditorPage> {
           ],
         ),
       ),
-      bottomBar: Padding(
+      footer: Padding(
         padding: const EdgeInsets.fromLTRB(24, 10, 24, 14),
         child: Row(
           children: [

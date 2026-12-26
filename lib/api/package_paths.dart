@@ -3,7 +3,15 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
-import 'package:win32/win32.dart' show GetCurrentPackageFullName;
+import 'package:win32/win32.dart' as win32;
+
+/// Whether [result], what `GetCurrentPackageFullName` answers when it is asked
+/// without a buffer, means this process runs from an MSIX package.
+///
+/// Pro hangs on this: a Store install is packaged and answers "buffer too
+/// small"; the installer's and the zip's copy are not and answer "no package".
+bool hasPackageIdentity(int result) =>
+    result != win32.APPMODEL_ERROR_NO_PACKAGE;
 
 /// Where a packaged (Store) install really keeps the files it writes under
 /// `AppData`, so that a path can be handed to WSL.
@@ -91,19 +99,18 @@ class PackageRedirect {
     return parts.length < 2 ? fullName : '${parts.first}_${parts.last}';
   }
 
-  /// GetCurrentPackageFullName's "no package identity" code
-  /// (APPMODEL_ERROR_NO_PACKAGE).
-  static const int _noPackage = 15700;
-
   static String? _currentPackageFullName() {
     try {
       return using((arena) {
         final length = arena<Uint32>();
-        if (GetCurrentPackageFullName(length, nullptr) == _noPackage) {
+        if (!hasPackageIdentity(
+            win32.GetCurrentPackageFullName(length, null))) {
           return null;
         }
         final buffer = arena.allocate<Utf16>(length.value * 2);
-        if (GetCurrentPackageFullName(length, buffer) != 0) return null;
+        final result =
+            win32.GetCurrentPackageFullName(length, win32.PWSTR(buffer));
+        if (result != win32.ERROR_SUCCESS) return null;
         return buffer.toDartString();
       });
     } catch (_) {

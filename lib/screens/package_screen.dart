@@ -22,15 +22,17 @@
 
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:localization/localization.dart';
+import 'package:path/path.dart' as p;
 import 'package:wsl2distromanager/api/distro_package.dart';
 import 'package:wsl2distromanager/api/wsl_capabilities.dart';
 import 'package:wsl2distromanager/api/wsl_distribution_conf.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/debounced_text_box.dart';
+import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
@@ -124,6 +126,19 @@ class PackagePage extends StatefulWidget {
 
   @override
   State<PackagePage> createState() => PackagePageState();
+}
+
+/// Where a package called [name] goes in [folder]. The folder dialog cannot ask
+/// before replacing a file, so a name that is taken gets a number instead.
+@visibleForTesting
+String freePackagePath(String folder, String name) {
+  final stem = p.basenameWithoutExtension(name);
+  final extension = p.extension(name);
+  var path = p.join(folder, name);
+  for (var i = 2; FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound; i++) {
+    path = p.join(folder, '$stem ($i)$extension');
+  }
+  return path;
 }
 
 class PackagePageState extends State<PackagePage> {
@@ -300,15 +315,14 @@ class PackagePageState extends State<PackagePage> {
   }
 
   Future<void> _pickOutput() async {
-    final path = await FilePicker.saveFile(
-      dialogTitle: 'packageoutput-text'.i18n(),
-      fileName: _outputController.text.isEmpty
-          ? 'distro.wsl'
-          : _outputController.text.split(Platform.pathSeparator).last,
-      type: FileType.any,
+    final current = _outputController.text.trim();
+    final folder = await pickFolderPath(
+      title: 'packageoutput-text'.i18n(),
+      initialDirectory: current.isEmpty ? null : p.dirname(current),
     );
-    if (path == null || !mounted) return;
-    setState(() => _outputController.text = path);
+    if (folder == null || !mounted) return;
+    setState(() => _outputController.text = freePackagePath(folder,
+        current.isEmpty ? 'distro.wsl' : p.basename(current)));
   }
 
   Future<void> _pickInstallFile() async {
@@ -317,11 +331,7 @@ class PackagePageState extends State<PackagePage> {
       setState(() => _installFile = injected);
       return;
     }
-    final result = await FilePicker.pickFiles(
-      dialogTitle: 'installfromfile-text'.i18n(),
-      type: FileType.any,
-    );
-    final path = result?.files.single.path;
+    final path = await pickFilePath(title: 'installfromfile-text'.i18n());
     if (path == null || !mounted) return;
     setState(() => _installFile = path);
   }
@@ -596,7 +606,7 @@ class PackagePageState extends State<PackagePage> {
             const SizedBox(width: 8),
             Button(
               onPressed: _busy ? null : _pickOutput,
-              child: Text('selectfile-text'.i18n()),
+              child: Text('choosefolder-text'.i18n()),
             ),
           ],
         ),

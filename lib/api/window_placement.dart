@@ -1,21 +1,17 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:screen_retriever/screen_retriever.dart';
+import 'package:screen_retriever/screen_retriever.dart' show DisplayManager;
+import 'package:window_manager/window_manager.dart' show RectangleToRect;
 
 /// Where the window goes at startup, decided against the displays that are
 /// connected *now* (bostrot/wsl2-distro-manager#365).
 ///
-/// On Windows the two plugins involved do not share a coordinate space.
-/// `window_manager` divides the window's physical rectangle by the scale of
-/// the monitor the window is on, while `screen_retriever` divides every
-/// monitor's rectangle by that monitor's *own* scale. With a 150% primary
-/// next to a 100% secondary, a position saved on the secondary is multiplied
-/// by 1.5 on restore — the window lands far to the right of every screen —
-/// and a check comparing those two "logical" spaces still finds an overlap.
-/// So everything here is compared in physical pixels on Windows. macOS and
-/// Linux already report windows and screens in one global point space, so
-/// there the unit is simply that, with every scale taken as 1.
+/// Windows and displays share one space of logical pixels, in which monitors
+/// that touch on the desk touch too, whatever their scaling. Up to 2.8.3 they
+/// did not on Windows, so a position saved by such a version on a second
+/// monitor with its own scaling can come out elsewhere; it is checked like any
+/// other, and the window is never opened out of reach.
 
 /// Height of the app bar the user drags the window by, in logical pixels.
 const double kWindowTitleBarHeight = 32;
@@ -24,38 +20,12 @@ const double kWindowTitleBarHeight = 32;
 /// logical pixels (or the whole bar for a narrower window).
 const double kWindowMinGrabWidth = 120;
 
-/// A display's work area (the screen minus the taskbar), in the common unit.
+/// A display's work area: the screen minus the taskbar.
 class PlacementDisplay {
-  const PlacementDisplay({
-    required this.id,
-    required this.workArea,
-    required this.scale,
-    this.primary = false,
-  });
+  const PlacementDisplay({required this.workArea, this.primary = false});
 
-  final String id;
   final Rect workArea;
-
-  /// Logical-to-common factor for a window on this display: the monitor's
-  /// DPI scale on Windows, 1 elsewhere.
-  final double scale;
   final bool primary;
-}
-
-/// The geometry the previous session wrote.
-class SavedWindowBounds {
-  const SavedWindowBounds({required this.logical, this.scale, this.displayId});
-
-  /// `WindowLeft`/`WindowTop`/`WindowWidth`/`WindowHeight`, in logical pixels
-  /// of the display the window was on.
-  final Rect logical;
-
-  /// The window's device pixel ratio when it was saved (`WindowScale`).
-  /// Absent for prefs written before 2.8.2.
-  final double? scale;
-
-  /// The display the window was on (`WindowDisplay`).
-  final String? displayId;
 }
 
 class WindowPlacement {
@@ -65,91 +35,49 @@ class WindowPlacement {
     required this.restored,
   });
 
-  /// Target rectangle in the common unit: its size is already the size the
-  /// window will have once it is on [display].
   final Rect bounds;
   final PlacementDisplay display;
 
   /// False when the saved geometry was unusable (or absent) and [bounds] is
   /// the default size centred on the primary display.
   final bool restored;
-
-  /// [bounds] converted to the logical pixels `window_manager` takes from a
-  /// window whose current device pixel ratio is [devicePixelRatio].
-  Rect toLogical(double devicePixelRatio) => Rect.fromLTWH(
-        bounds.left / devicePixelRatio,
-        bounds.top / devicePixelRatio,
-        bounds.width / devicePixelRatio,
-        bounds.height / devicePixelRatio,
-      );
 }
 
-/// Turns `screen_retriever`'s displays into [PlacementDisplay]s.
-///
-/// With [physicalPixels] (Windows) each work area is multiplied back by its
-/// monitor's scale, undoing the per-monitor division the plugin applied.
-List<PlacementDisplay> placementDisplays(
-  List<Display> displays, {
-  required bool physicalPixels,
-  String? primaryId,
-}) {
-  return [
-    for (final display in displays)
-      () {
-        final scale =
-            physicalPixels ? (display.scaleFactor ?? 1).toDouble() : 1.0;
-        final origin = display.visiblePosition ?? Offset.zero;
-        final size = display.visibleSize ?? display.size;
-        return PlacementDisplay(
-          id: displayKey(display),
-          workArea: Rect.fromLTWH(
-            origin.dx * scale,
-            origin.dy * scale,
-            size.width * scale,
-            size.height * scale,
-          ),
-          scale: scale <= 0 ? 1.0 : scale,
-          primary: primaryId != null && displayKey(display) == primaryId,
-        );
-      }(),
-  ];
-}
+/// The displays connected right now.
+List<PlacementDisplay> currentPlacementDisplays() => [
+      for (final display in DisplayManager.instance.getAll())
+        PlacementDisplay(
+          workArea: display.workArea.toRect(),
+          primary: display.isPrimary,
+        ),
+    ];
 
-/// A stable name for a display: the device id, or its name when the platform
-/// reports no id.
-String displayKey(Display display) =>
-    display.id.isNotEmpty ? display.id : (display.name ?? '');
-
-/// How much of [bounds]' title bar is reachable on [display], as an area in
-/// the common unit; 0 when it is not reachable there.
+/// How much of [bounds]' title bar is reachable on [display], as an area; 0
+/// when it is not reachable there.
 double titleBarReach(Rect bounds, PlacementDisplay display) {
-  final barHeight = kWindowTitleBarHeight * display.scale;
-  final bar = Rect.fromLTWH(bounds.left, bounds.top, bounds.width, barHeight);
+  final bar = Rect.fromLTWH(
+      bounds.left, bounds.top, bounds.width, kWindowTitleBarHeight);
   final visible = bar.intersect(display.workArea);
   if (visible.width <= 0 || visible.height <= 0) return 0;
-  final minWidth = math.min(bounds.width, kWindowMinGrabWidth * display.scale);
-  if (visible.width < minWidth - 1) return 0;
+  if (visible.width < math.min(bounds.width, kWindowMinGrabWidth) - 1) return 0;
   // At least half the bar's height: a sliver along the top edge of a screen
   // cannot be grabbed.
-  if (visible.height < barHeight / 2) return 0;
+  if (visible.height < kWindowTitleBarHeight / 2) return 0;
   return visible.width * visible.height;
 }
 
-/// Decides where the window opens. Returns null only when no display is
-/// known at all, in which case the caller should leave placement to the
-/// platform.
+/// Decides where the window opens: where it was [saved] if that is still in
+/// reach, else at [defaultSize] in the middle of the primary display. Returns
+/// null only when no display is known at all, in which case the caller should
+/// leave placement to the platform.
 WindowPlacement? placeWindow({
-  required SavedWindowBounds? saved,
+  required Rect? saved,
   required List<PlacementDisplay> displays,
   required Size defaultSize,
 }) {
   if (displays.isEmpty) return null;
 
-  if (saved != null &&
-      saved.logical.width > 0 &&
-      saved.logical.height > 0 &&
-      saved.logical.left.isFinite &&
-      saved.logical.top.isFinite) {
+  if (saved != null && saved.isFinite && !saved.isEmpty) {
     final kept = _restore(saved, displays);
     if (kept != null) return kept;
   }
@@ -159,69 +87,38 @@ WindowPlacement? placeWindow({
     orElse: () => displays.first,
   );
   final size = _clampSize(defaultSize, primary);
-  final work = primary.workArea;
   return WindowPlacement(
-    bounds: Rect.fromLTWH(
-      work.left + (work.width - size.width) / 2,
-      work.top + (work.height - size.height) / 2,
-      size.width,
-      size.height,
-    ),
+    bounds: Rect.fromCenter(
+        center: primary.workArea.center,
+        width: size.width,
+        height: size.height),
     display: primary,
     restored: false,
   );
 }
 
-WindowPlacement? _restore(
-  SavedWindowBounds saved,
-  List<PlacementDisplay> displays,
-) {
+WindowPlacement? _restore(Rect saved, List<PlacementDisplay> displays) {
   PlacementDisplay? best;
-  Rect? bestRect;
-  var bestScore = 0.0;
-  var bestIsSaved = false;
-
+  var bestReach = 0.0;
   for (final display in displays) {
-    // The saved position is in the logical pixels of the display it was
-    // saved on. Prefs from before `WindowScale` existed do not say which
-    // scale that was; for those, try the reading that would put the window
-    // on this very display.
-    final positionScale = saved.scale ?? display.scale;
-    if (saved.scale == null && positionScale != display.scale) continue;
-    final rect = Rect.fromLTWH(
-      saved.logical.left * positionScale,
-      saved.logical.top * positionScale,
-      // Logical size survives the move; on this display it becomes:
-      saved.logical.width * display.scale,
-      saved.logical.height * display.scale,
-    );
-    final score = titleBarReach(rect, display);
-    if (score <= 0) continue;
-    final isSaved = saved.displayId != null && display.id == saved.displayId;
-    if (best == null ||
-        (isSaved && !bestIsSaved) ||
-        (isSaved == bestIsSaved && score > bestScore)) {
+    final reach = titleBarReach(saved, display);
+    if (reach > bestReach) {
       best = display;
-      bestRect = rect;
-      bestScore = score;
-      bestIsSaved = isSaved;
+      bestReach = reach;
     }
   }
-  if (best == null || bestRect == null) return null;
+  if (best == null) return null;
 
-  final size = _clampSize(
-    Size(bestRect.width / best.scale, bestRect.height / best.scale),
-    best,
-  );
-  var left = bestRect.left;
-  var top = bestRect.top;
+  final size = _clampSize(saved.size, best);
   final work = best.workArea;
+  var left = saved.left;
+  var top = saved.top;
   // Only a window that had to shrink is moved; one that merely hangs over an
   // edge with its title bar in reach stays where the user put it.
-  if (size.width < bestRect.width) {
+  if (size.width < saved.width) {
     left = left.clamp(work.left, work.right - size.width).toDouble();
   }
-  if (size.height < bestRect.height) {
+  if (size.height < saved.height) {
     top = top.clamp(work.top, work.bottom - size.height).toDouble();
   }
   return WindowPlacement(
@@ -231,29 +128,8 @@ WindowPlacement? _restore(
   );
 }
 
-/// [logical] in the common unit of [display], no larger than its work area.
-Size _clampSize(Size logical, PlacementDisplay display) {
-  return Size(
-    math.min(logical.width * display.scale, display.workArea.width),
-    math.min(logical.height * display.scale, display.workArea.height),
-  );
-}
-
-/// The display that holds most of [bounds] (common unit), or null.
-PlacementDisplay? displayContaining(
-  Rect bounds,
-  List<PlacementDisplay> displays,
-) {
-  PlacementDisplay? best;
-  var bestArea = 0.0;
-  for (final display in displays) {
-    final overlap = bounds.intersect(display.workArea);
-    if (overlap.width <= 0 || overlap.height <= 0) continue;
-    final area = overlap.width * overlap.height;
-    if (area > bestArea) {
-      best = display;
-      bestArea = area;
-    }
-  }
-  return best;
-}
+/// [size], no larger than [display]'s work area.
+Size _clampSize(Size size, PlacementDisplay display) => Size(
+      math.min(size.width, display.workArea.width),
+      math.min(size.height, display.workArea.height),
+    );

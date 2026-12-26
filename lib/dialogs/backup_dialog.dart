@@ -18,12 +18,12 @@
 // earlier ones fail". Both live here, next to the Cancel that stops the run
 // between instances.
 
-import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/backup_service.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
+import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 
@@ -141,7 +141,7 @@ class _BackupDialogState extends State<BackupDialog> {
   Future<String?> _pickFolder() async {
     final injected = backupFolderPicker?.call();
     if (injected != null) return injected;
-    return FilePicker.getDirectoryPath(dialogTitle: 'choosefolder-text'.i18n());
+    return pickFolderPath(title: 'choosefolder-text'.i18n());
   }
 
   Future<void> _pickBackupFolder() async {

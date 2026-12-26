@@ -821,8 +821,8 @@ class Bar extends StatelessWidget {
                               submitText: 'saveastemplate-text'.i18n(),
                               submitInput: false,
                               submitStyle: ButtonStyle(
-                                backgroundColor: ButtonState.all(Colors.red),
-                                foregroundColor: ButtonState.all(Colors.white),
+                                backgroundColor: WidgetStateProperty.all(Colors.red),
+                                foregroundColor: WidgetStateProperty.all(Colors.white),
                               ),
                               onSubmit: (inputText) async {
                                 await Templates().saveTemplate(widget.item);
@@ -1038,9 +1038,9 @@ class Bar extends StatelessWidget {
                                     submitText: 'continue-text'.i18n(),
                                     submitStyle: ButtonStyle(
                                       backgroundColor:
-                                          ButtonState.all(Colors.red),
+                                          WidgetStateProperty.all(Colors.red),
                                       foregroundColor:
-                                          ButtonState.all(Colors.white),
+                                          WidgetStateProperty.all(Colors.white),
                                     ),
                                     submitInput: false,
                                     cancelText: 'cancel-text'.i18n(),
@@ -1224,8 +1224,8 @@ void deleteInstanceDialog(VmBackend api, String item,
       submitText: 'delete-text'.i18n(),
       submitInput: false,
       submitStyle: ButtonStyle(
-        backgroundColor: ButtonState.all(Colors.red),
-        foregroundColor: ButtonState.all(Colors.white),
+        backgroundColor: WidgetStateProperty.all(Colors.red),
+        foregroundColor: WidgetStateProperty.all(Colors.white),
       ),
       onSubmit: (inputText) async {
         try {

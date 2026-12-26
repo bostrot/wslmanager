@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:win32_registry/win32_registry.dart';
 
@@ -51,17 +52,19 @@ abstract class RunKeyStore {
   void delete(String name);
 }
 
-class _RegistryRunKeyStore implements RunKeyStore {
+/// The real one, `HKCU\…\CurrentVersion\Run`.
+@visibleForTesting
+class RegistryRunKeyStore implements RunKeyStore {
   static const _path = r'Software\Microsoft\Windows\CurrentVersion\Run';
 
-  RegistryKey _open() => Registry.openPath(RegistryHive.currentUser,
-      path: _path, desiredAccessRights: AccessRights.allAccess);
+  RegistryKey _open() => CURRENT_USER.open(_path,
+      config: const RegistryOpenConfig(access: RegistryAccess.all));
 
   @override
   String? read(String name) {
     final key = _open();
     try {
-      return key.getStringValue(name);
+      return key.getString(name);
     } finally {
       key.close();
     }
@@ -71,7 +74,7 @@ class _RegistryRunKeyStore implements RunKeyStore {
   void write(String name, String value) {
     final key = _open();
     try {
-      key.createValue(RegistryValue.string(name, value));
+      key.setValue(name, RegistryValue.string(value));
     } finally {
       key.close();
     }
@@ -81,7 +84,7 @@ class _RegistryRunKeyStore implements RunKeyStore {
   void delete(String name) {
     final key = _open();
     try {
-      if (key.getValue(name) != null) key.deleteValue(name);
+      if (key.getValue(name) != null) key.removeValue(name);
     } finally {
       key.close();
     }
@@ -93,7 +96,7 @@ class _RegistryRunKeyStore implements RunKeyStore {
 /// value disappears with the uninstaller's own cleanup of nothing else.
 class RunKeyAutostart implements Autostart {
   RunKeyAutostart({RunKeyStore? store, String? executable})
-      : _store = store ?? _RegistryRunKeyStore(),
+      : _store = store ?? RegistryRunKeyStore(),
         _executable = executable ?? Platform.resolvedExecutable;
 
   static const String valueName = 'WSL Manager';
@@ -107,7 +110,7 @@ class RunKeyAutostart implements Autostart {
 
   @override
   Future<AutostartState> state() async {
-    if (!Platform.isWindows && _store is _RegistryRunKeyStore) {
+    if (!Platform.isWindows && _store is RegistryRunKeyStore) {
       return AutostartState.unavailable;
     }
     try {

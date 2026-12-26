@@ -1,9 +1,9 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/mount_service.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/error_view.dart';
+import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
@@ -205,15 +205,12 @@ class _MountDialogState extends State<MountDialog> {
                   child: Text('selectfile-text'.i18n()),
                   onPressed: () async {
                     Navigator.pop(dialogContext); // Close error dialog
-                    FilePickerResult? result =
-                        await FilePicker.pickFiles(
-                      type: FileType.custom,
-                      allowedExtensions: ['vhdx', 'vhd'],
-                    );
-                    if (result != null) {
+                    final path = await pickFilePath(
+                        extensions: ['vhdx', 'vhd']);
+                    if (path != null) {
                       setState(() => _loading = true);
                       try {
-                        await _mountService.unmount(result.files.single.path!);
+                        await _mountService.unmount(path);
                         if (mounted) {
                           Notify.message('diskunmounted-text'.i18n());
                           Navigator.pop(context); // Close mount dialog
@@ -550,14 +547,11 @@ class _MountDialogState extends State<MountDialog> {
                     label: 'choosefile-text'.i18n(),
                     icon: FluentIcons.open_folder_horizontal,
                     onPressed: () async {
-                      FilePickerResult? result =
-                          await FilePicker.pickFiles(
-                        type: FileType.custom,
-                        allowedExtensions: ['vhdx', 'vhd'],
-                      );
-                      if (result != null) {
+                      final path = await pickFilePath(
+                          extensions: ['vhdx', 'vhd']);
+                      if (path != null) {
                         setState(() {
-                          _vhdPathController.text = result.files.single.path!;
+                          _vhdPathController.text = path;
                           _fieldError = null;
                         });
                       }

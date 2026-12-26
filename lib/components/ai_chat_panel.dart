@@ -521,8 +521,8 @@ class _AiChatPanelState extends State<AiChatPanel> {
                           submitText: 'clear-text'.i18n(),
                           submitInput: false,
                           submitStyle: ButtonStyle(
-                            backgroundColor: ButtonState.all(Colors.red),
-                            foregroundColor: ButtonState.all(Colors.white),
+                            backgroundColor: WidgetStateProperty.all(Colors.red),
+                            foregroundColor: WidgetStateProperty.all(Colors.white),
                           ),
                           onSubmit: (_) {
                             _sandbox == null

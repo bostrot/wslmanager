@@ -248,7 +248,7 @@ class _TemplatePageState extends State<TemplatePage> {
                       key: ValueKey('test-template-delete-$name'),
                       style: ButtonStyle(
                         foregroundColor:
-                            ButtonState.all(destructiveColor(context)),
+                            WidgetStateProperty.all(destructiveColor(context)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -271,8 +271,8 @@ class _TemplatePageState extends State<TemplatePage> {
                             submitText: 'delete-text'.i18n(),
                             submitInput: false,
                             submitStyle: ButtonStyle(
-                              backgroundColor: ButtonState.all(Colors.red),
-                              foregroundColor: ButtonState.all(Colors.white),
+                              backgroundColor: WidgetStateProperty.all(Colors.red),
+                              foregroundColor: WidgetStateProperty.all(Colors.white),
                             ),
                             onSubmit: (inputText) async {
                               await Templates().deleteTemplate(name);

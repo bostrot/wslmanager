@@ -64,8 +64,8 @@ Eric
               shareUsageData(prefs),
               Button(
                   style: ButtonStyle(
-                    backgroundColor: ButtonState.all(Colors.blue),
-                    foregroundColor: ButtonState.all(Colors.white),
+                    backgroundColor: WidgetStateProperty.all(Colors.blue),
+                    foregroundColor: WidgetStateProperty.all(Colors.white),
                   ),
                   onPressed: () {
                     Navigator.pop(context);

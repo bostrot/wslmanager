@@ -236,18 +236,18 @@ class DpapiInstallIdStore implements InstallIdStore {
         ..cbData = data.length
         ..pbData = buffer;
       final output = arena<CRYPT_INTEGER_BLOB>();
-      final ok = protect
-          ? CryptProtectData(input, nullptr, nullptr, nullptr, nullptr,
+      final result = protect
+          ? CryptProtectData(input, null, null, null,
               _cryptProtectUiForbidden, output)
-          : CryptUnprotectData(input, nullptr, nullptr, nullptr, nullptr,
+          : CryptUnprotectData(input, null, null, null,
               _cryptProtectUiForbidden, output);
-      if (ok == 0) {
-        throw WindowsException(HRESULT_FROM_WIN32(GetLastError()));
+      if (!result.value) {
+        throw WindowsException(result.error.toHRESULT());
       }
       try {
         return List<int>.of(output.ref.pbData.asTypedList(output.ref.cbData));
       } finally {
-        LocalFree(output.ref.pbData);
+        LocalFree(HLOCAL(output.ref.pbData));
       }
     });
   }

@@ -244,7 +244,7 @@ by hand.
 ---
 
 ## Build pins to re-check before release
-- Flutter `3.41.6` in both workflows (`re_editor` breaks on newer). Local
+- Flutter `3.50.4` in every workflow. Local
   toolchain matches.
 - `releaser.yml` pins `CodeDependencies.iss` to commit `7ab4aac4…` because
   upstream edited `master` and broke the checksum.

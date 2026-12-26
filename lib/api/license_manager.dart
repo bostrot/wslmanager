@@ -43,6 +43,7 @@ import 'package:win32/win32.dart';
 // compareVersions only; the grandfather rule reads the version this install
 // last ran, and there is no second implementation of that ordering.
 import 'package:wsl2distromanager/api/install_id.dart';
+import 'package:wsl2distromanager/api/package_paths.dart';
 import 'package:wsl2distromanager/api/store_acquisition.dart';
 import 'package:wsl2distromanager/api/updater.dart' show compareVersions;
 import 'package:wsl2distromanager/components/constants.dart';
@@ -136,10 +137,6 @@ class LicenseDeviceList {
 
   bool get ok => error == null;
 }
-
-/// GetCurrentPackageFullName's "this process has no package identity" code
-/// (APPMODEL_ERROR_NO_PACKAGE) — not exported by package:win32.
-const int _appModelErrorNoPackage = 15700;
 
 /// Where the answer to [storeGrandfathers] is kept once it has been earned.
 const String storeGrandfatheredPref = 'StoreProGrandfathered';
@@ -281,6 +278,12 @@ class LicenseManager extends ChangeNotifier {
   /// is never packaged. Reset to null in tearDown.
   @visibleForTesting
   static bool Function()? storeInstallCheckOverride;
+
+  /// Test seam one level below [storeInstallCheckOverride]: stands in for
+  /// what Windows answers to `GetCurrentPackageFullName`, so the reading of
+  /// that answer is tested too. Reset to null in tearDown.
+  @visibleForTesting
+  static int Function()? packageNameQueryOverride;
 
   /// Test seam for the licence service. Reset to null in tearDown.
   @visibleForTesting
@@ -806,16 +809,13 @@ class LicenseManager extends ChangeNotifier {
       return true;
     }
 
-    if (!Platform.isWindows) return false;
+    final query = packageNameQueryOverride;
+    if (query == null && !Platform.isWindows) return false;
 
     try {
-      return using((arena) {
-        final length = arena<Uint32>();
-        // Without identity: APPMODEL_ERROR_NO_PACKAGE. With it:
-        // ERROR_INSUFFICIENT_BUFFER, since we pass no buffer.
-        final result = GetCurrentPackageFullName(length, nullptr);
-        return result != _appModelErrorNoPackage;
-      });
+      if (query != null) return hasPackageIdentity(query());
+      return using((arena) => hasPackageIdentity(
+          GetCurrentPackageFullName(arena<Uint32>(), null)));
     } catch (_) {
       // Assume unpackaged rather than crashing the gate.
       return false;

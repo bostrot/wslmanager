@@ -14,7 +14,7 @@ import 'package:wsl2distromanager/api/docker_local_image.dart';
 import 'package:wsl2distromanager/api/app.dart';
 import 'package:wsl2distromanager/api/rootfs_repo.dart';
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
@@ -977,20 +977,14 @@ class _CreateWidgetState extends State<CreateWidget> {
                               label: 'choosefile-text'.i18n(),
                               icon: FluentIcons.open_folder_horizontal,
                               onPressed: () async {
-                                FilePickerResult? result =
-                                    await FilePicker.pickFiles(
-                                  type: FileType.custom,
-                                  allowedExtensions:
+                                final path = await pickFilePath(
+                                  extensions:
                                       sourceType == CreateSourceType.vhdx
                                           ? ['vhdx']
-                                          : ['*'],
+                                          : null,
                                 );
-
-                                if (result != null) {
-                                  widget.autoSuggestBox.text =
-                                      result.files.single.path!;
-                                } else {
-                                  // User canceled the picker
+                                if (path != null) {
+                                  widget.autoSuggestBox.text = path;
                                 }
                               },
                             )
@@ -1048,7 +1042,7 @@ class _CreateWidgetState extends State<CreateWidget> {
                           iconSize: 15.0,
                           onPressed: () async {
                             String? path =
-                                await FilePicker.getDirectoryPath();
+                                await pickFolderPath();
                             if (path != null) {
                               widget.locationController.text = path;
                             } else {

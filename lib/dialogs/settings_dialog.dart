@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:wsl2distromanager/api/default_user_service.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/debounced_text_box.dart';
+import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
@@ -293,8 +293,8 @@ Column settingsColumn(
                     submitText: 'yesoverride-text'.i18n(),
                     submitInput: false,
                     submitStyle: ButtonStyle(
-                      backgroundColor: ButtonState.all(Colors.red),
-                      foregroundColor: ButtonState.all(Colors.white),
+                      backgroundColor: WidgetStateProperty.all(Colors.red),
+                      foregroundColor: WidgetStateProperty.all(Colors.white),
                     ),
                     onSubmit: (inputText) {
                       Sync sync = Sync.instance(item);
@@ -310,9 +310,9 @@ Column settingsColumn(
             onPressed: () async {
               // Pick directory
               String? selectedDirectory =
-                  await FilePicker.getDirectoryPath(
-                dialogTitle: 'move-text'.i18n(),
-                lockParentWindow: true,
+                  await pickFolderPath(
+                title: 'move-text'.i18n(),
+                modal: true,
               );
 
               if (selectedDirectory == null) {
@@ -334,8 +334,8 @@ Column settingsColumn(
                       '\n\n${native ? 'movenative-text'.i18n() : 'movelegacy-text'.i18n()}',
                   submitText: 'move-text'.i18n(),
                   submitStyle: ButtonStyle(
-                    backgroundColor: ButtonState.all(Colors.red),
-                    foregroundColor: ButtonState.all(Colors.white),
+                    backgroundColor: WidgetStateProperty.all(Colors.red),
+                    foregroundColor: WidgetStateProperty.all(Colors.white),
                   ),
                   submitInput: false,
                   onSubmit: (inputText) async {
@@ -556,9 +556,9 @@ Widget distroActionButton(
   final button = Button(
     key: key,
     style: ButtonStyle(
-      padding: ButtonState.all(
+      padding: WidgetStateProperty.all(
           const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0)),
-      foregroundColor: color == null ? null : ButtonState.all(color),
+      foregroundColor: color == null ? null : WidgetStateProperty.all(color),
     ),
     onPressed: onPressed,
     child: Row(

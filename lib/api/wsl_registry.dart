@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:win32_registry/win32_registry.dart';
 
 const String lxssBaseKey = r'Software\Microsoft\Windows\CurrentVersion\Lxss';
@@ -5,20 +6,21 @@ const String lxssBaseKey = r'Software\Microsoft\Windows\CurrentVersion\Lxss';
 /// Registry Helper class to get WSL info
 class WslRegistry {
   /// Get the distribution path from the registry by [distributionName]
-  static String? getDistributionPath(String distributionName) {
+  static String? getDistributionPath(String distributionName,
+      {@visibleForTesting String baseKey = lxssBaseKey}) {
     RegistryKey? key;
     try {
-      key = Registry.openPath(RegistryHive.currentUser, path: lxssBaseKey);
+      key = CURRENT_USER.open(baseKey);
 
       // Iterate through subkeys (distributions)
-      for (var subkeyName in key.subkeyNames) {
+      for (var subkeyName in key.keys) {
         RegistryKey? subkey;
         try {
-          subkey = key.createKey(subkeyName);
-          final distroName = subkey.getStringValue('DistributionName');
+          subkey = key.open(subkeyName);
+          final distroName = subkey.getString('DistributionName');
           if (distroName == distributionName) {
             // Get BasePath
-            return subkey.getStringValue('BasePath');
+            return subkey.getString('BasePath');
           }
         } catch (e) {
           // Ignore errors opening subkeys

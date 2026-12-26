@@ -1,8 +1,10 @@
+// The bridge tray_manager keeps for its old API.
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:io';
 
 import 'package:localization/localization.dart';
-import 'package:tray_manager/tray_manager.dart';
+import 'package:tray_manager/legacy.dart';
 import 'package:wsl2distromanager/api/app_window.dart';
 import 'package:wsl2distromanager/api/background/keep_alive.dart';
 import 'package:wsl2distromanager/api/vm/instance_changes.dart';
@@ -226,9 +228,7 @@ class TrayService with TrayListener {
     );
     await trayManager
         .setContextMenu(Menu(items: entries.map(_toItem).toList()));
-    // Without the foreground, the menu does not close on a click elsewhere.
-    // ignore: deprecated_member_use
-    await trayManager.popUpContextMenu(bringAppToFront: true);
+    await trayManager.popUpContextMenu();
   }
 
   MenuItem _toItem(TrayEntry entry) {

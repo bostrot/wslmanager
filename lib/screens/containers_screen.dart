@@ -138,8 +138,8 @@ class _ContainersPageState extends State<ContainersPage> {
       submitText: 'delete-text'.i18n(),
       submitInput: false,
       submitStyle: ButtonStyle(
-        backgroundColor: ButtonState.all(Colors.red),
-        foregroundColor: ButtonState.all(Colors.white),
+        backgroundColor: WidgetStateProperty.all(Colors.red),
+        foregroundColor: WidgetStateProperty.all(Colors.white),
       ),
       onSubmit: (_) async {
         await _act(
@@ -452,7 +452,7 @@ class _ContainersPageState extends State<ContainersPage> {
             Button(
               key: ValueKey('test-container-delete-${container.ref}'),
               style: ButtonStyle(
-                foregroundColor: ButtonState.all(destructiveColor(context)),
+                foregroundColor: WidgetStateProperty.all(destructiveColor(context)),
               ),
               onPressed: busy ? null : () => _confirmRemove(context, container),
               child: Row(

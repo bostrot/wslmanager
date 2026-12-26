@@ -210,7 +210,7 @@ List<NavigationPaneItem> get footerItems => [
             // in five places and "buy this" here, and measured 1.35:1 on the
             // light wash besides (audit PS-09, TL-05).
             : Builder(builder: (context) {
-                final dark = FluentTheme.of(context).brightness.isDark;
+                final dark = FluentTheme.of(context).brightness == Brightness.dark;
                 return Semantics(
                   label: 'new-badge-label-text'.i18n(),
                   excludeSemantics: true,
