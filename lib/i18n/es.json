@@ -679,7 +679,7 @@
   "cleaningupinstance-text": "Limpiando %s. Esto puede tardar un rato...",
   "cleaningupprogress-text": "Limpiando %s0: %s1",
   "cleanedupinstance-text": "%s se ha limpiado.",
-  "dockerusernumber-text": "Esta imagen define su usuario predeterminado por ID. Elige un nombre de usuario en los ajustes de la instancia.",
+  "dockeruidnoaccount-text": "Instancia creada. La imagen se ejecuta con un ID de usuario sin una cuenta con la que esta instancia pueda iniciar sesión, así que se abre como root. Elige un nombre de usuario en los ajustes de la instancia.",
   "unknownmanifest-text": "Esta imagen de Docker usa un formato de manifiesto que la aplicación no puede leer.",
   "extractinglayersall-text": "Extrayendo capas...",
   "exportinglocalimage-text": "Exportando la imagen local de Docker...",

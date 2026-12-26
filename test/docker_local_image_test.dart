@@ -171,6 +171,8 @@ void main() {
         'config': {'User': '1000:1000'}
       });
       expect(config.user, isNull);
+      // Kept for the create flow to name from the instance's /etc/passwd.
+      expect(config.uid, 1000);
     });
 
     test('keeps the account out of a user:group pair', () {

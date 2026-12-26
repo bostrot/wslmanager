@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive.dart';
+import 'package:wsl2distromanager/api/docker_image_user.dart';
 import 'package:wsl2distromanager/api/downloader.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -373,18 +374,11 @@ class DockerImage {
               final entrypoint = parsedConfig['Entrypoint'];
               final user = parsedConfig['User'];
 
-              // Handle User
-              if (user != null && user is String && user.isNotEmpty) {
-                var userStr = user;
-                if (userStr.contains(':')) {
-                  userStr = userStr.split(':')[0];
-                }
-                if (int.tryParse(userStr) == null) {
-                  prefs.setString('StartUser_$distroName', userStr);
-                } else {
-                  Notify.message('dockerusernumber-text'.i18n(),
-                      severity: InfoBarSeverity.warning);
-                }
+              // A uid is named after the import, from the instance's own
+              // /etc/passwd (resolveImageUid).
+              if (distroName != null) {
+                await rememberImageUser(
+                    distroName!, user is String ? user : null);
               }
 
               // Handle Env, Entrypoint, Cmd
@@ -506,19 +500,11 @@ class DockerImage {
             }
             // Default user
             if (element.contains("USER")) {
-              var user = element.split(' ')[1];
-              if (user.contains(':')) {
-                user = user.split(':')[0];
-              }
-              user = int.tryParse(user) ?? user;
-              if (user is String) {
-                // Add to shared preferences
-                prefs.setString('StartUser_$distroName', user);
-              } else {
-                // User is a number
-                // TODO: implement docker user is a number
-                Notify.message('dockerusernumber-text'.i18n(),
-                    severity: InfoBarSeverity.warning);
+              final String user = element.split(' ')[1];
+              if (distroName != null) {
+                // The prefs cache updates synchronously; only the disk write
+                // is left behind by not awaiting it inside this forEach.
+                unawaited(rememberImageUser(distroName!, user));
               }
             }
           });

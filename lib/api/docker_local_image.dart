@@ -25,6 +25,7 @@ import 'dart:io';
 import 'package:tar/tar.dart';
 import 'package:wsl2distromanager/api/docker_images.dart'
     show TotalProgressCallback;
+import 'package:wsl2distromanager/api/docker_image_user.dart';
 import 'package:wsl2distromanager/api/layer_processor.dart';
 import 'package:wsl2distromanager/api/safe_paths.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -132,6 +133,10 @@ class DockerImageConfig {
   /// The default user, when the image names one that is not a bare uid.
   final String? user;
 
+  /// The default user, when the image names it by uid. Named after the
+  /// import from the instance's `/etc/passwd` (`resolveImageUid`).
+  final int? uid;
+
   /// The image's environment, entrypoint and command, as one shell line.
   final String? startCmd;
 
@@ -143,6 +148,7 @@ class DockerImageConfig {
 
   const DockerImageConfig({
     this.user,
+    this.uid,
     this.startCmd,
     this.userCmds = const [],
     this.groupCmds = const [],
@@ -150,15 +156,15 @@ class DockerImageConfig {
 
   factory DockerImageConfig.fromJson(Map<String, dynamic> json) {
     String? user;
+    int? uid;
     String? startCmd;
 
     final config = json['config'] ?? json['Config'];
     if (config is Map) {
       final rawUser = config['User'] ?? config['user'];
-      if (rawUser is String && rawUser.isNotEmpty) {
-        final candidate = rawUser.split(':').first;
-        // A numeric `User` names a uid, not an account WSL can switch to.
-        if (int.tryParse(candidate) == null) user = candidate;
+      if (rawUser is String) {
+        user = dockerUserName(rawUser);
+        uid = dockerUserUid(rawUser);
       }
 
       final env = config['Env'] ?? config['env'];
@@ -198,6 +204,7 @@ class DockerImageConfig {
 
     return DockerImageConfig(
         user: user,
+        uid: uid,
         startCmd: startCmd,
         userCmds: userCmds,
         groupCmds: groupCmds);
@@ -431,9 +438,8 @@ class DockerLocalImages {
       return;
     }
 
-    if (config.user != null) {
-      await prefs.setString('StartUser_$instanceName', config.user!);
-    }
+    await rememberImageUser(
+        instanceName, config.user ?? config.uid?.toString());
     if (config.startCmd != null) {
       await prefs.setString('StartCmd_$instanceName', config.startCmd!);
     }

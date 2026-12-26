@@ -5,6 +5,7 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/cloud_init.dart';
 import 'package:wsl2distromanager/api/default_user_service.dart';
+import 'package:wsl2distromanager/api/docker_image_user.dart';
 import 'package:wsl2distromanager/api/docker_images.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
@@ -431,6 +432,15 @@ Future<bool> createInstance(
         }
       }
       String user = userController.text.trim();
+      // An image that runs as a uid (`USER 1001`) is named from its own
+      // /etc/passwd now that the instance exists. A user typed into the form
+      // wins, so the lookup is skipped (and its preference dropped) then.
+      var imageUid = ImageUidOutcome.none;
+      if (isDockerImage && user == '') {
+        imageUid = await resolveImageUid(api, name);
+      } else {
+        await prefs.remove(startUidPrefKey(name));
+      }
       if (user != '') {
         // One script that detects the distro's package manager and userland
         // instead of five hard-coded apt-get/useradd lines. Those worked on
@@ -495,6 +505,11 @@ Future<bool> createInstance(
           prefs.setBool('TurnkeyFirstStart_$name', true);
           Notify.message('createdinstance-text'.i18n(),
               severity: InfoBarSeverity.success);
+        } else if (imageUid == ImageUidOutcome.unresolved) {
+          // Created, but `wsl` will open it as root rather than as the
+          // account the image was built to run as.
+          Notify.message('dockeruidnoaccount-text'.i18n(),
+              severity: InfoBarSeverity.warning);
         } else {
           Notify.message('createdinstance-text'.i18n(),
               severity: InfoBarSeverity.success);

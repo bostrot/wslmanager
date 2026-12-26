@@ -387,6 +387,7 @@ const List<String> distroPrefKeyPrefixes = [
   'StartPath_',
   'StartUser_',
   'StartCmd_',
+  'StartUid_',
   'DistroName_',
   'DistroSize_',
   'UserCmds_',

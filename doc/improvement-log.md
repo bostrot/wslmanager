@@ -27,6 +27,7 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-15 · Reliability · Copy no longer fails with "File not found" when an instance's recorded folder has no `ext4.vhdx` (moved with `wsl --manage --move`, stale path); it falls back to export and import, and a finished copy is no longer called a failure because its output contains "Error" · https://github.com/bostrot/wslmanager/pull/364
 - 2026-12-16 · Localization · Percentages in download, copy, update and VM progress follow the app language (`42 %` in German, French and Spanish, `%42` in Turkish) and a download no longer reads 100% before it has finished · https://github.com/bostrot/wslmanager/pull/368
 - 2026-12-21 · User experience · Start, Stop, Keep running and Open terminal from the tray, instance-changing MCP/AI chat tool calls and the web dashboard's card actions update the Home list at once instead of after its next 5 s poll · https://github.com/bostrot/wslmanager/pull/372
+- 2026-12-22 · Bug fix · A Docker image that runs as a uid (`USER 1001`, Bitnami and distroless images) opens as that uid's account from the new instance's `/etc/passwd`, instead of as root behind a "pick a user name yourself" notice; if the uid has no account, the create says so · https://github.com/bostrot/wslmanager/pull/383
 - 2026-12-23 · Accessibility · Status bar messages (started, stopped, failed, downloaded) and the Add instance failure banner are announced to Narrator, NVDA and VoiceOver, with progress paced to one reading every 20 s · https://github.com/bostrot/wslmanager/pull/386
 
 ## Lessons from reviews
@@ -38,6 +39,16 @@ One line per run of the daily improvement job: date · area · change · PR.
 
 ## Ideas backlog
 
+- **Docker image defaults are skipped for a cached image.** When the
+  image's rootfs is already downloaded, `createInstance` skips
+  `DockerImage.getRootfs`, and with it the `config.json` read that sets the
+  start user, start command and (now) the uid. A second instance from the
+  same image therefore opens as root with no start command. Reading the
+  cached `config.json` (or keeping it next to the tarball) would fix both.
+- **Schema-1 manifests take the oldest `USER`.** The V1 history loop in
+  `docker_images.dart` matches any `Cmd` element containing `USER` and lets
+  the last one written win, which is the oldest layer. Schema 1 is almost
+  gone from registries, so this is low priority.
 - **Close issue #321.** The setting it asks for ("don't recreate the
   ai-workspace distro after I delete it") shipped in `2c2e2d0`
   (`AiWorkspaceService.autoProvisionPrefKey`), but the issue is still open.
