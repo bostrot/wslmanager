@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wsl2distromanager/components/wsl_conf_settings.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
@@ -110,7 +111,24 @@ final _functions = [
       next: [_sees('test-memory')]),
   _Function('disk use',
       classic: [_open('Debian'), _icon(FluentIcons.pie_single)],
-      next: [_open('Debian'), _sees('test-disk')]),
+      next: [_press('test-tab-disk'), _sees('test-disk-used')]),
+  _Function('resize the disk', classic: [
+    _open('Debian'),
+    _icon(FluentIcons.pie_single)
+  ], next: [
+    _press('test-tab-disk'),
+    _press('test-advanced'),
+    _sees('test-resize')
+  ]),
+  _Function('give space back by itself', classic: [
+    _open('Debian'),
+    _icon(FluentIcons.pie_single)
+  ], next: [
+    _press('test-tab-disk'),
+    _press('test-advanced'),
+    _sees('test-sparse-on'),
+    _sees('test-sparse-off')
+  ]),
   _Function('free up disk space',
       classic: [_open('Debian'), _icon(FluentIcons.broom)],
       next: [_sees('test-free-up')]),
@@ -130,7 +148,29 @@ final _functions = [
       classic: [_open('Debian'), _icon(FluentIcons.settings)],
       next: [_press('test-home-more'), _sees('test-menu-move')]),
   _Function('settings of a distribution',
-      classic: [_open('Debian'), _icon(FluentIcons.settings)]),
+      classic: [_open('Debian'), _icon(FluentIcons.settings)],
+      next: [_press('test-tab-settings'), _sees('test-setting-user')]),
+  _Function('keep one running',
+      // Its switch in Settings is only drawn on Windows.
+      classic: [_go('/settings')],
+      next: [_press('test-tab-settings'), _sees('test-keep-running')]),
+  _Function('all of wsl.conf', classic: [
+    _open('Debian'),
+    _icon(FluentIcons.settings)
+  ], next: [
+    _press('test-tab-settings'),
+    _press('test-advanced'),
+    for (final setting in wslConfSettings)
+      _sees('test-setting-${setting.prefKey}')
+  ]),
+  _Function('start command', classic: [
+    _open('Debian'),
+    _icon(FluentIcons.settings)
+  ], next: [
+    _press('test-tab-settings'),
+    _press('test-advanced'),
+    _sees('test-setting-startcommand')
+  ]),
 ];
 
 void main() {

@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:system_theme/system_theme.dart';
+import 'package:wsl2distromanager/api/background/keep_alive.dart';
+import 'package:wsl2distromanager/api/execution/broker.dart';
 import 'package:wsl2distromanager/api/experimental_features.dart';
 import 'package:wsl2distromanager/api/pricing.dart';
 import 'package:wsl2distromanager/api/shell.dart';
@@ -20,6 +22,7 @@ import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/design/home/tabs/conf_session.dart';
 import 'package:wsl2distromanager/main.dart';
 import 'package:wsl2distromanager/nav/root_screen.dart';
 import 'package:wsl2distromanager/nav/router.dart';
@@ -43,7 +46,31 @@ class PretendWsl extends WSLApi {
   PretendWsl({List<String>? all, List<String>? on})
       : all = all ?? pretendSizes.keys.toList(),
         on = on ?? ['Ubuntu-24.04', 'web-dev'],
-        super(shell: MockShell()..distros.addAll(all ?? pretendSizes.keys));
+        super(shell: _pretendShell(all ?? pretendSizes.keys));
+
+  static MockShell _pretendShell(Iterable<String> names) => MockShell()
+    ..distros.addAll(names)
+    ..wslVersionOutput = 'WSL version: 2.6.3.0\n'
+    ..wslConfContents = '[boot]\nsystemd = true\n\n[user]\ndefault = sam\n'
+    ..writtenDistroFiles['/etc/passwd'] =
+        'root:x:0:0:root:/root:/bin/bash\nsam:x:1000:1000::/home/sam:/bin/bash\n';
+
+  /// What is behind it when a page builds a [WSLApi] of its own.
+  MockShell get mock => shell as MockShell;
+
+  /// Instead of what WSL can do; for the Mac's view of things.
+  VmFeatures? can;
+
+  @override
+  VmFeatures get features => can ?? super.features;
+
+  /// What ran in a distribution as a snippet, with its values.
+  final List<(String, List<String>, Map<String, String>)> snippets = [];
+
+  @override
+  Future<void> runCommands(String instance, List<String> commands,
+          {String? user, Map<String, String> env = const {}}) async =>
+      snippets.add((instance, commands, env));
 
   List<String> all;
   List<String> on;
@@ -227,6 +254,11 @@ Future<PretendWsl> pumpDesign(
   PricingService.saleOverride = () async => null;
   UnsavedChangesGuard.reset();
   actionGuard.reset();
+  ConfSession.reset();
+  KeepAliveService.instance = KeepAliveService(
+      broker: ExecutionBroker(shell: api.shell),
+      listRunning: api.listRunning,
+      supported: api.features.wslConfig);
   rootBundle.clear();
   router.go('/');
   await tester.pumpWidget(const WSLManager());
@@ -252,6 +284,7 @@ Future<PretendWsl> pumpDesign(
 Future<void> closeDesign(WidgetTester tester) async {
   router.go('/');
   await tester.pumpWidget(const SizedBox());
+  await KeepAliveService.instance.shutdown();
   await tester.pump(const Duration(minutes: 2));
   debugDefaultTargetPlatformOverride = null;
 }
