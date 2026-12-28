@@ -343,7 +343,7 @@ void main() {
           isNot(contains('deleteinstancequestion-text')));
       expect(_read('lib/screens/actions_screen.dart'),
           isNot(contains('deleteinstancebody-text')));
-      expect(_read('lib/screens/template_screen.dart'),
+      expect(_read('lib/components/tools/template_commands.dart'),
           contains('deletetemplatequestion-text'));
       expect(_read('lib/components/snippets/snippet_commands.dart'),
           contains('deletesnippetquestion-text'));

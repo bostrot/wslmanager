@@ -192,7 +192,7 @@ class _NextDiskPageState extends State<NextDiskPage> {
         ),
       ),
       QuestionRow(
-        label: 'disk-text'.i18n(),
+        label: 'physicaldisk-text'.i18n(),
         wrong: _session.missing,
         wrongKey: const ValueKey('test-mount-field-error'),
         // Two disks of the same model differ in this only.
