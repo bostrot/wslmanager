@@ -1584,6 +1584,8 @@
   "aitoolsopencode-text": "在你的项目中编写代码",
   "aitoolssandbox-text": "聊天只能在其沙盒内操作，但可以访问互联网。",
   "prowherekey-text": "我的密钥在哪里？",
+  "aitoolsdeletesandbox-text": "永久删除沙盒 %s？",
+  "aitoolsdeletesandboxinfo-text": "其中的所有内容和聊天记录将永久丢失。",
   "overview-text": "概览",
   "openfolder-text": "打开文件夹",
   "copyfiles-text": "复制文件",

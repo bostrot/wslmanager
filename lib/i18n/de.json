@@ -1584,6 +1584,8 @@
   "aitoolsopencode-text": "Schreibt Code in deinen Projekten",
   "aitoolssandbox-text": "Ein Chat arbeitet nur in seiner Sandbox. Er kommt ins Internet.",
   "prowherekey-text": "Wo finde ich meinen Schlüssel?",
+  "aitoolsdeletesandbox-text": "Sandbox %s endgültig löschen?",
+  "aitoolsdeletesandboxinfo-text": "Alles darin und ihr Chat sind dann für immer weg.",
   "overview-text": "Übersicht",
   "openfolder-text": "Ordner öffnen",
   "copyfiles-text": "Dateien kopieren",

@@ -213,6 +213,7 @@ void main() {
       }
 
       await ask();
+      expect(find.text('Delete sandbox $sandbox permanently?'), findsOneWidget);
       await pressKey(tester, 'test-dialog-cancel');
       expect(SandboxService().list(), contains(sandbox));
       await ask();

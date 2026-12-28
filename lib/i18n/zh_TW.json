@@ -1584,6 +1584,8 @@
   "aitoolsopencode-text": "在你的專案中撰寫程式碼",
   "aitoolssandbox-text": "聊天只能在其沙箱內操作，但可以使用網際網路。",
   "prowherekey-text": "我的金鑰在哪裡？",
+  "aitoolsdeletesandbox-text": "永久刪除沙箱 %s？",
+  "aitoolsdeletesandboxinfo-text": "其中的所有內容和聊天記錄將永久遺失。",
   "overview-text": "概觀",
   "openfolder-text": "開啟資料夾",
   "copyfiles-text": "複製檔案",

@@ -1583,6 +1583,8 @@
   "aitoolsopencode-text": "Kódot ír a projektjeidben",
   "aitoolssandbox-text": "A csevegés csak a saját homokozójában dolgozik. Eléri az internetet.",
   "prowherekey-text": "Hol találom a kulcsomat?",
+  "aitoolsdeletesandbox-text": "Véglegesen törlöd a(z) %s homokozót?",
+  "aitoolsdeletesandboxinfo-text": "Minden, ami benne van, és a csevegése is végleg elvész.",
   "overview-text": "Áttekintés",
   "openfolder-text": "Mappa megnyitása",
   "copyfiles-text": "Fájlok másolása",

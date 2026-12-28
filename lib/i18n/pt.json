@@ -1585,6 +1585,8 @@
   "aitoolsopencode-text": "Escreve código nos seus projetos",
   "aitoolssandbox-text": "Uma conversa atua só dentro da sua sandbox. Pode usar a internet.",
   "prowherekey-text": "Onde está a minha chave?",
+  "aitoolsdeletesandbox-text": "Excluir a sandbox %s permanentemente?",
+  "aitoolsdeletesandboxinfo-text": "Tudo o que há nela e o chat dela serão perdidos para sempre.",
   "overview-text": "Visão geral",
   "openfolder-text": "Abrir pasta",
   "copyfiles-text": "Copiar arquivos",

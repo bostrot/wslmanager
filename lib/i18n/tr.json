@@ -1583,6 +1583,8 @@
   "aitoolsopencode-text": "Projelerinizde kod yazar",
   "aitoolssandbox-text": "Sohbet yalnızca kendi kum havuzunda çalışır. İnterneti kullanabilir.",
   "prowherekey-text": "Anahtarım nerede?",
+  "aitoolsdeletesandbox-text": "%s kum havuzu kalıcı olarak silinsin mi?",
+  "aitoolsdeletesandboxinfo-text": "İçindeki her şey ve sohbeti kalıcı olarak silinir.",
   "overview-text": "Genel bakış",
   "openfolder-text": "Klasörü aç",
   "copyfiles-text": "Dosya kopyala",

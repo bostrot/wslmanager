@@ -276,8 +276,8 @@ class _NextAiToolsPageState extends State<NextAiToolsPage> {
   void _askToDelete(String name) => dialog(
         item: name,
         hostContext: context,
-        title: 'deleteinstancequestion-text'.i18n([name]),
-        body: 'deleteinstancebody-text'.i18n(),
+        title: 'aitoolsdeletesandbox-text'.i18n([name]),
+        body: 'aitoolsdeletesandboxinfo-text'.i18n(),
         submitText: 'delete-text'.i18n(),
         submitInput: false,
         submitStyle: ButtonStyle(

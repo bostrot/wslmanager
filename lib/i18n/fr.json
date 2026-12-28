@@ -1583,6 +1583,8 @@
   "aitoolsopencode-text": "Écrit du code dans vos projets",
   "aitoolssandbox-text": "Un chat n'agit que dans son bac à sable. Il a accès à Internet.",
   "prowherekey-text": "Où trouver ma clé ?",
+  "aitoolsdeletesandbox-text": "Supprimer définitivement le bac à sable %s ?",
+  "aitoolsdeletesandboxinfo-text": "Tout son contenu et son chat seront perdus pour toujours.",
   "overview-text": "Aperçu",
   "openfolder-text": "Ouvrir le dossier",
   "copyfiles-text": "Copier des fichiers",

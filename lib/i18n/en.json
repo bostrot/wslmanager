@@ -1583,6 +1583,8 @@
   "aitoolsopencode-text": "Writes code in your projects",
   "aitoolssandbox-text": "A chat works only inside its sandbox. It can use the internet.",
   "prowherekey-text": "Where is my key?",
+  "aitoolsdeletesandbox-text": "Delete sandbox %s permanently?",
+  "aitoolsdeletesandboxinfo-text": "Everything in it and its chat are gone for good.",
   "overview-text": "Overview",
   "openfolder-text": "Open folder",
   "copyfiles-text": "Copy files",

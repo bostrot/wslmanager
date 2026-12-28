@@ -1583,6 +1583,8 @@
   "aitoolsopencode-text": "プロジェクトのコードを書きます",
   "aitoolssandbox-text": "チャットはサンドボックス内でだけ動作します。インターネットは使えます。",
   "prowherekey-text": "キーはどこにありますか？",
+  "aitoolsdeletesandbox-text": "サンドボックス %s を完全に削除しますか？",
+  "aitoolsdeletesandboxinfo-text": "中身とチャットはすべて失われ、元に戻せません。",
   "overview-text": "概要",
   "openfolder-text": "フォルダーを開く",
   "copyfiles-text": "ファイルをコピー",

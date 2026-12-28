@@ -1583,6 +1583,8 @@
   "aitoolsopencode-text": "Escribe código en tus proyectos",
   "aitoolssandbox-text": "Un chat solo actúa dentro de su entorno aislado. Puede usar internet.",
   "prowherekey-text": "¿Dónde está mi clave?",
+  "aitoolsdeletesandbox-text": "¿Eliminar el entorno aislado %s de forma permanente?",
+  "aitoolsdeletesandboxinfo-text": "Todo lo que contiene y su chat se perderán para siempre.",
   "overview-text": "Resumen",
   "openfolder-text": "Abrir carpeta",
   "copyfiles-text": "Copiar archivos",
