@@ -147,8 +147,7 @@ class InstanceActions {
       listener(InstanceFailure(action, message, reason));
       return;
     }
-    Notify.message('$message ${reason.shortReason} $hint'.trim(),
-        severity: InfoBarSeverity.error);
+    notifyFailure('$message ${reason.shortReason} $hint'.trim(), reason);
   }
 
   /// Ends a start, stop or console boot: the list re-reads which instances

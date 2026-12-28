@@ -12,6 +12,7 @@ import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/quit_question.dart';
 import 'package:wsl2distromanager/components/settings/remote_wsl.dart';
+import 'package:wsl2distromanager/components/tools/cloud_session.dart';
 import 'package:wsl2distromanager/design/add/start_add.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/design/home/tabs/conf_session.dart';
@@ -53,6 +54,15 @@ class _SlowStart extends PretendWsl {
     await hold.future;
     throw Exception('it did not start');
   }
+}
+
+class _FailingStart extends PretendWsl {
+  @override
+  Future<void> start(String distribution,
+          {String startPath = '',
+          String startUser = '',
+          String startCmd = ''}) async =>
+      throw Exception('it did not start\nsecond line');
 }
 
 /// Each export waits until its name is let go.
@@ -237,6 +247,17 @@ void main() {
       await closeDesign(tester);
     });
 
+    testWidgets('asks during a transfer to or from the cloud',
+        (tester) async {
+      await pumpDesign(tester);
+      addTearDown(() => CloudSession.progress.value = null);
+      CloudSession.progress.value = 'Uploading Debian';
+      expect(await ask(tester, press: 'test-quit-stay'), isFalse);
+      CloudSession.progress.value = null;
+      expect(await ask(tester), isTrue);
+      await closeDesign(tester);
+    });
+
     for (final design in AppDesign.values) {
       testWidgets('the X of the window asks too, ${design.name}',
           (tester) async {
@@ -254,6 +275,27 @@ void main() {
         await closeDesign(tester);
       });
     }
+  });
+
+  testWidgets('Classic says why in short and keeps the rest behind Details',
+      (tester) async {
+    await pumpDesign(tester,
+        backend: _FailingStart(),
+        design: AppDesign.classic,
+        size: const Size(800, 700));
+    await tester.tap(keyed('test-listitem-start').first);
+    await settle(tester);
+    expect(find.textContaining('it did not start'), findsOneWidget);
+    expect(find.textContaining('second line'), findsNothing);
+    final details = keyed('test-notify-details');
+    expect(details.hitTestable(), findsOneWidget);
+    await tester.tap(details);
+    await settle(tester);
+    expect(find.textContaining('second line'), findsOneWidget);
+    await tester.tap(keyed('test-notify-details-close'));
+    await settle(tester);
+    expect(find.textContaining('second line'), findsNothing);
+    await closeDesign(tester);
   });
 
   group('a backup of several', () {

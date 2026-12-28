@@ -5,9 +5,13 @@ import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
+import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/long_jobs.dart';
+import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/quit_question.dart';
+import 'package:wsl2distromanager/design/design_choice.dart';
 
 import 'page_checks.dart';
 import 'support.dart';
@@ -45,6 +49,25 @@ void main() {
       await tester.tap(keyed('test-quit-stay'));
       await settle(tester);
       longJobs.reset();
+      await closeDesign(tester);
+    });
+
+    testWidgets('a failure in Classic, $name', (tester) async {
+      await pumpDesign(tester,
+          design: AppDesign.classic, dark: dark, language: language);
+      notifyFailure(
+          'startfailed-text'.i18n(['Debian']),
+          const WslFailure(
+              code: 'Wsl/Service/CreateInstance/E_FAIL',
+              details: 'Something went wrong.\n'
+                  'Error code: Wsl/Service/CreateInstance/E_FAIL'));
+      await settle(tester);
+      await expectPicture(tester, 'classic-failure-$name');
+      await tester.tap(keyed('test-notify-details'));
+      await settle(tester);
+      await expectPicture(tester, 'classic-failure-details-$name');
+      await tester.tap(keyed('test-notify-details-close'));
+      await settle(tester);
       await closeDesign(tester);
     });
 
