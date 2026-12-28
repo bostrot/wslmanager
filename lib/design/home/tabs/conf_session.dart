@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:wsl2distromanager/components/settings/remote_wsl.dart';
 import 'package:wsl2distromanager/components/wsl_conf_settings.dart';
 import 'package:wsl2distromanager/design/instances_controller.dart';
 
@@ -7,14 +8,22 @@ import 'package:wsl2distromanager/design/instances_controller.dart';
 /// Outlives the tab that shows it: a write goes on after the user has moved
 /// to another tab, and coming back must still offer the restart it needs.
 class ConfSession extends ChangeNotifier {
-  ConfSession._(this.item);
+  ConfSession._(this._host, this.item);
 
+  /// Two PCs can have a distribution of the same name.
+  final String? _host;
   final String item;
 
-  static final Map<String, ConfSession> _all = {};
+  static final Map<(String?, String), ConfSession> _all = {};
 
-  static ConfSession of(String item) =>
-      _all.putIfAbsent(item, () => ConfSession._(item));
+  static ConfSession of(String item) {
+    final host = RemoteWsl.host;
+    return _all.putIfAbsent((host, item), () => ConfSession._(host, item));
+  }
+
+  /// [item] was deleted; the next one of that name has a file of its own.
+  static void gone(String item) =>
+      _all.remove((RemoteWsl.host, item))?._stopWatching();
 
   @visibleForTesting
   static void reset() => _all.clear();
@@ -129,8 +138,13 @@ class ConfSession extends ChangeNotifier {
     _list = list..addListener(_look);
   }
 
+  void _stopWatching() {
+    _list?.removeListener(_look);
+    _list = null;
+  }
+
   void _look() {
-    if (!needsRestart) return;
+    if (!needsRestart || _host != RemoteWsl.host) return;
     if (_list!.isRunning(item)) {
       _ran = true;
     } else if (_ran) {

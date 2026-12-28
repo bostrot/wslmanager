@@ -42,7 +42,9 @@ void main() {
           backend: PretendWsl()
             ..startFailure = Exception(
                 'There is not enough space.\nWsl/Service/ERROR_DISK_FULL'));
-      await tester.tap(find.byKey(const ValueKey('test-start-Fedora-43')));
+      await tester.tap(find.byKey(const ValueKey('instance-row-Fedora-43')));
+      await settle(tester, 2);
+      await tester.tap(find.byKey(const ValueKey('test-home-start')));
       await settle(tester);
       await tester.pump(const Duration(seconds: 3));
       await settle(tester, 2);

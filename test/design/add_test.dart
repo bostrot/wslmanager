@@ -51,6 +51,7 @@ class _HeldBackup extends BackupService {
   Future<BackupOutcome> backup({
     required String directory,
     required List<String> instances,
+    bool Function(String)? leaveOut,
     CancelSignal? cancel,
     void Function(BackupStep step)? onStep,
   }) {
@@ -520,7 +521,8 @@ void main() {
     await pumpDesign(tester,
         backend: PretendWsl()
           ..startFailure = Exception('Wsl/Service/ERROR_DISK_FULL'));
-    await press(tester, 'test-start-Debian');
+    await press(tester, 'instance-row-Debian');
+    await press(tester, 'test-home-start');
     await tester.pump(const Duration(seconds: 3));
     await settle(tester);
     await press(tester, 'test-failure-cleanup');

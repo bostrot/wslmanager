@@ -9,6 +9,9 @@ import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/instance_actions.dart';
 import 'package:wsl2distromanager/components/instance_feed.dart';
 import 'package:wsl2distromanager/components/long_jobs.dart';
+import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/settings/remote_wsl.dart';
+import 'package:wsl2distromanager/design/home/tabs/conf_session.dart';
 
 /// The distributions as the new design shows them: one list for the whole
 /// app, because it stays on screen on every page.
@@ -17,6 +20,9 @@ class InstancesController extends ChangeNotifier {
     _show(GlobalVariable.initialSnapshot);
     actionGuard.addListener(_guardChanged);
     longJobs.addListener(_jobsChanged);
+    RemoteWsl.changed.addListener(refresh);
+    // It may all have been stopped while nobody looked.
+    _life = AppLifecycleListener(onResume: refresh);
     _changes = InstanceChanges.stream.listen((_) => refreshAfterAction());
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
       // Nobody can see the list while the window is hidden.
@@ -34,6 +40,9 @@ class InstancesController extends ChangeNotifier {
 
   VmBackend _api = vmBackend();
 
+  /// The PC the list is of, see [RemoteWsl.host].
+  String? _host = RemoteWsl.host;
+
   /// The one asked for the list. Kept from one poll to the next, since it
   /// remembers addresses and the last good answer.
   VmBackend get api => _api;
@@ -41,10 +50,14 @@ class InstancesController extends ChangeNotifier {
 
   late final StreamSubscription<void> _changes;
   late final Timer _poll;
+  late final AppLifecycleListener _life;
   Timer? _followUp;
   bool _disposed = false;
   bool _loading = false;
   bool _again = false;
+
+  /// The answer that is waited for; one from the PC before is not used.
+  int _asked = 0;
 
   /// Null until the first answer.
   List<String>? get names => _names;
@@ -148,8 +161,12 @@ class InstancesController extends ChangeNotifier {
       if (_failures.remove(name) == null) return;
     } else {
       _failures[name] = failure;
-      // The reason is on its page.
-      if (_selected != name) _selected = name;
+      // The reason is on its page, and that stays closed: the one that is
+      // open has its buttons under the pointer.
+      if (_selected != name) {
+        Notify.message('${failure.message} ${failure.reason.shortReason}',
+            severity: InfoBarSeverity.error);
+      }
     }
     notifyListeners();
   }
@@ -165,22 +182,16 @@ class InstancesController extends ChangeNotifier {
 
   Future<void> refresh() async {
     if (_disposed) return;
+    _followHost();
     if (_loading) {
       _again = true;
       return;
     }
     _loading = true;
+    final asked = ++_asked;
     try {
-      // Settings can point the app at another PC while it runs.
-      final api = vmBackend();
-      if (api.backendId != _api.backendId ||
-          api.isRemote != _api.isRemote ||
-          api.remoteLabel != _api.remoteLabel) {
-        _api = api;
-        _feed = InstanceFeed(api);
-      }
       final result = await _feed.load(prefs.getBool('showDocker') ?? false);
-      if (_disposed) return;
+      if (_disposed || asked != _asked) return;
       error = null;
       GlobalVariable.initialSnapshot = result;
       _show(result);
@@ -191,16 +202,40 @@ class InstancesController extends ChangeNotifier {
         defaultName = _api.defaultInstance();
       }
     } catch (e) {
-      if (_disposed) return;
+      if (_disposed || asked != _asked) return;
       error = e;
     } finally {
-      _loading = false;
+      if (asked == _asked) _loading = false;
     }
     _guardChanged();
     if (_again) {
       _again = false;
       unawaited(refresh());
     }
+  }
+
+  /// Settings can point the app at another PC while it runs. Every command
+  /// goes there from then on, so nothing of the PC before may stay on screen.
+  void _followHost() {
+    final host = RemoteWsl.host;
+    if (host == _host) return;
+    _host = host;
+    _api = vmBackend()..lastDistroList = Instances([], []);
+    _feed = InstanceFeed(_api);
+    GlobalVariable.initialSnapshot = null;
+    _asked++;
+    _loading = _again = false;
+    _names = null;
+    running = const [];
+    error = null;
+    wslMissing = false;
+    defaultName = null;
+    _failures.clear();
+    if (!_arriving.contains(_selected)) {
+      _selected = null;
+      _opened = false;
+    }
+    notifyListeners();
   }
 
   /// Buttons of a distribution at work are off, and come back by themselves.
@@ -229,9 +264,14 @@ class InstancesController extends ChangeNotifier {
 
   void _show(Instances? list) {
     if (list == null) return;
+    final before = _names ?? const <String>[];
     wslMissing = list.all.isNotEmpty && list.all.first == 'wslNotInstalled';
     _names = wslMissing ? const [] : List.of(list.all);
     running = wslMissing ? const [] : List.of(list.running);
+    // A new one may get the same name.
+    for (final name in before) {
+      if (!isInList(name)) ConfSession.gone(name);
+    }
     _arriving = [
       for (final name in _arriving)
         if (!isInList(name)) name,
@@ -256,6 +296,8 @@ class InstancesController extends ChangeNotifier {
     _guardTimer?.cancel();
     actionGuard.removeListener(_guardChanged);
     longJobs.removeListener(_jobsChanged);
+    RemoteWsl.changed.removeListener(refresh);
+    _life.dispose();
     _followUp?.cancel();
     _changes.cancel();
     super.dispose();

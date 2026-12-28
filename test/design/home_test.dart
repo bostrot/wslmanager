@@ -30,7 +30,9 @@ void main() {
     final api = await pumpDesign(tester,
         backend: PretendWsl()
           ..startFailure = Exception('No room.\nWsl/Service/ERROR_DISK_FULL'));
-    await tester.tap(key('test-start-Fedora-43'));
+    await tester.tap(key('instance-row-Fedora-43'));
+    await settle(tester, 2);
+    await tester.tap(key('test-home-start'));
     await settle(tester);
     expect(find.text('Fedora-43 could not be started.'), findsOneWidget);
     expect(find.text('Did not start'), findsOneWidget);

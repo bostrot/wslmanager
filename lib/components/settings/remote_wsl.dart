@@ -1,4 +1,5 @@
-import 'package:fluent_ui/fluent_ui.dart' show TextEditingController;
+import 'package:fluent_ui/fluent_ui.dart'
+    show TextEditingController, ValueNotifier;
 import 'package:wsl2distromanager/api/remote_target.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/settings/settings_controller.dart';
@@ -14,11 +15,18 @@ class RemoteWsl {
     return value.trim().isEmpty ? '' : value;
   }
 
+  /// The PC every command goes to now; null for this one.
+  static String? get host => enabled ? target.trim() : null;
+
+  /// Tells after [host] became another one.
+  static final ValueNotifier<int> changed = ValueNotifier(0);
+
   /// Switched on without a usable target, every WSL command would go nowhere.
   static bool canSave({required bool enabled, required String target}) =>
       !enabled || isValidRemoteTarget(target.trim());
 
   static void save({required bool enabled, required String target}) {
+    final before = host;
     prefs.setBool('UseRemoteWSL', enabled);
     final trimmed = target.trim();
     if (isValidRemoteTarget(trimmed)) {
@@ -26,6 +34,7 @@ class RemoteWsl {
     } else {
       prefs.remove('RemoteWSLTarget');
     }
+    if (host != before) changed.value++;
   }
 }
 
