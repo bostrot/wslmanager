@@ -8,7 +8,10 @@ import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/design/add/add_page.dart';
 import 'package:wsl2distromanager/design/add/add_vm_page.dart';
 import 'package:wsl2distromanager/design/home/next_home_page.dart';
+import 'package:wsl2distromanager/design/pro/next_pro_page.dart';
 import 'package:wsl2distromanager/design/settings/next_settings_page.dart';
+import 'package:wsl2distromanager/design/snippets/next_snippet_editor_page.dart';
+import 'package:wsl2distromanager/design/snippets/next_snippets_page.dart';
 import 'package:wsl2distromanager/design/tools/more_tools_page.dart';
 import 'package:wsl2distromanager/nav/root_screen.dart';
 import 'package:wsl2distromanager/screens/ai_workspace_screen.dart';
@@ -134,22 +137,33 @@ final router = GoRouter(
         GoRoute(
           path: '/quickactions',
           name: 'quickactions',
-          builder: (context, state) => const QuickPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const QuickPage(),
+            next: () => const NextSnippetsPage(),
+          ),
         ),
 
         /// Snippet editor
         GoRoute(
           path: '/snippet',
           name: 'snippet',
-          builder: (context, state) =>
-              SnippetEditorPage(existing: state.extra as QuickActionItem?),
+          builder: (context, state) {
+            final existing = state.extra as QuickActionItem?;
+            return perDesign(
+              classic: () => SnippetEditorPage(existing: existing),
+              next: () => NextSnippetEditorPage(existing: existing),
+            );
+          },
         ),
 
         /// Community scripts browser
         GoRoute(
           path: '/community',
           name: 'community',
-          builder: (context, state) => const CommunityPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const CommunityPage(),
+            next: () => const NextSnippetsPage(community: true),
+          ),
         ),
 
         /// Playbooks: an instance's state as code, applied to existing
@@ -242,7 +256,10 @@ final router = GoRouter(
         GoRoute(
           path: '/license',
           name: 'license',
-          builder: (context, state) => const LicenseScreen(),
+          builder: (context, state) => perDesign(
+            classic: () => const LicenseScreen(),
+            next: () => const NextProPage(),
+          ),
         ),
 
         /// AI Workspace

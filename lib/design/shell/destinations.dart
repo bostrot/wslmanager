@@ -17,6 +17,7 @@ class Destination {
     required this.icon,
     this.pro = false,
     this.inMenu = true,
+    this.within = const [],
   });
 
   final String path;
@@ -29,6 +30,11 @@ class Destination {
 
   /// False for the two the frame offers elsewhere: the list and the plus.
   final bool inMenu;
+
+  /// Addresses that belong to it.
+  final List<String> within;
+
+  bool isAt(String current) => current == path || within.contains(current);
 
   void open() => navigateGuarded(route, path: path);
 
@@ -74,6 +80,7 @@ List<Destination> nextDestinations() {
         route: 'quickactions',
         label: 'managequickactions-text'.i18n(),
         icon: FluentIcons.braces_20_regular,
+        within: const ['/snippet', '/community'],
       ),
     ...test(ExperimentalFeature.containers, '/containers',
         FluentIcons.box_20_regular),

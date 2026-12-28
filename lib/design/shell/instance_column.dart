@@ -16,6 +16,7 @@ import 'package:wsl2distromanager/design/home/job_view.dart';
 import 'package:wsl2distromanager/design/home/list_state.dart';
 import 'package:wsl2distromanager/design/instances_controller.dart';
 import 'package:wsl2distromanager/design/shell/destinations.dart';
+import 'package:wsl2distromanager/design/pro/sale_note_card.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
 import 'package:wsl2distromanager/nav/keyboard_shortcuts.dart';
 
@@ -243,6 +244,7 @@ class InstanceColumnState extends State<InstanceColumn> {
           ],
           Expanded(child: _list(context, _wideEdges)),
           const SizedBox(height: 8),
+          SaleNoteCard(margin: _wideEdges.add(const EdgeInsets.only(bottom: 8))),
           // More places than fit scroll; the distributions keep their half.
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: box.maxHeight * 0.45),
@@ -261,7 +263,7 @@ class InstanceColumnState extends State<InstanceColumn> {
 
   Widget _menuEntry(BuildContext context, Destination place) {
     final tokens = DesignTokens.from(context);
-    final here = widget.currentPath == place.path;
+    final here = place.isAt(widget.currentPath);
     return Pressable(
       key: ValueKey('test-nav-${place.route}'),
       selected: here,
@@ -351,6 +353,8 @@ class InstanceColumnState extends State<InstanceColumn> {
             ),
           ),
           const SizedBox(height: 8),
+          const SaleNoteCard(
+              symbolOnly: true, margin: EdgeInsets.only(bottom: 6)),
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: 190 * grow),
             child: SingleChildScrollView(
@@ -361,7 +365,7 @@ class InstanceColumnState extends State<InstanceColumn> {
                       key: ValueKey('test-nav-${place.route}'),
                       icon: place.icon,
                       label: place.label,
-                      plain: widget.currentPath != place.path,
+                      plain: !place.isAt(widget.currentPath),
                       onPressed: place.open,
                     ),
               ]),
@@ -407,6 +411,7 @@ class InstanceColumnState extends State<InstanceColumn> {
           ]),
         ),
         const SizedBox(height: 12),
+        SaleNoteCard(margin: _fullEdges.add(const EdgeInsets.only(bottom: 12))),
         Expanded(child: _list(context, _fullEdges)),
       ]),
     );
