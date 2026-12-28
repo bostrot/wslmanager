@@ -35,6 +35,7 @@ void main() {
             atLeast(4.5, tokens.textQuiet, back, 'quiet text on $where');
             atLeast(4.5, tokens.good, back, 'running on $where');
             atLeast(4.5, tokens.bad, back, 'error on $where');
+            atLeast(4.5, tokens.warn, back, 'warning on $where');
           });
           for (final back in [tokens.soft, tokens.softHover]) {
             atLeast(4.5, tokens.text, back, 'button');

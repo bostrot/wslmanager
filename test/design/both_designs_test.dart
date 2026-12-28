@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
+import 'pretend_more.dart';
 import 'support.dart';
 
 /// Whatever the app can do, it can do in both designs.
@@ -24,6 +25,7 @@ void main() {
           (tester) async {
         await pumpDesign(tester,
             design: design, dark: dark, pro: true, experimental: true);
+        pretendTools();
         for (final path in paths) {
           router.go(path);
           await settle(tester, 4);

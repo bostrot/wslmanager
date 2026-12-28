@@ -4,18 +4,24 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wsl2distromanager/api/pricing.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/tools/package_session.dart';
 import 'package:wsl2distromanager/components/wsl_conf_settings.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/main.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
+import 'pretend_more.dart';
 import 'pretend_tools.dart';
 import 'support.dart';
 
 /// One thing the app can do, and how to get to it in each design.
 class _Function {
   const _Function(this.name,
-      {required this.classic, this.next, this.pro = true, this.sale = false});
+      {required this.classic,
+      this.next,
+      this.pro = true,
+      this.tested = false,
+      this.sale = false});
 
   final String name;
   final List<_Step> classic;
@@ -26,6 +32,9 @@ class _Function {
 
   /// For somebody who has Pro.
   final bool pro;
+
+  /// Has to be switched on, as it is still being tested.
+  final bool tested;
 
   /// While Pro costs less.
   final bool sale;
@@ -122,12 +131,117 @@ final _functions = [
   ]),
   _Function('templates',
       classic: [_go('/templates'), _reads('Templates')],
-      next: [_go('/tools'), _reads('Templates')]),
-  _Function('packages',
-      classic: [_go('/package'), _reads('package')],
-      next: [_go('/tools'), _reads('packages')]),
-  _Function('attach a disk',
-      classic: [_reads('Mount')], next: [_go('/tools'), _reads('Mount')]),
+      next: [_go('/tools'), _press('test-tool-templates'), _at('/templates')]),
+  _Function('use, change and delete a template', classic: [
+    _go('/templates'),
+    _sees('test-template-delete-plain'),
+  ], next: [
+    _go('/templates'),
+    _sees('test-template-use-plain'),
+    _press('test-template-more-plain'),
+    _sees('test-template-edit'),
+    _sees('test-template-delete'),
+  ]),
+  _Function('pack and install a package', classic: [
+    _go('/package'),
+    _sees('test-package-distro'),
+    _sees('test-package-button'),
+    _sees('test-package-pick'),
+    _sees('test-install-button'),
+  ], next: [
+    _go('/templates'),
+    _press('test-tab-packages'),
+    _sees('test-package-distro'),
+    _sees('test-package-button'),
+    _sees('test-package-pick'),
+    _sees('test-install-button'),
+    _press('test-advanced'),
+    for (final setting in distributionConfSettings)
+      _sees('test-package-${setting.section}-${setting.key}'),
+    _sees('test-package-oobe'),
+  ]),
+  _Function('attach and detach a disk', classic: [
+    _reads('Mount')
+  ], next: [
+    _go('/tools'),
+    _press('test-tool-disk'),
+    _sees('test-attach-disk'),
+    _sees('test-attach-file'),
+    _sees('test-mount-submit'),
+    _sees('test-detach-PHYSICALDRIVE3'),
+    _sees('test-detach-by-path'),
+  ]),
+  _Function('Kubernetes', tested: true, classic: [
+    _go('/kubernetes'),
+    _sees('test-kubernetes-context'),
+    _sees('test-kubernetes-namespace'),
+    _sees('test-kubernetes-filter'),
+  ], next: [
+    _go('/kubernetes'),
+    _sees('test-kubernetes-context'),
+    _sees('test-kubernetes-namespace'),
+    _sees('test-kubernetes-filter'),
+    _press('test-workload-open-web'),
+    _sees('test-pod-logs-web-7d9f'),
+    _sees('test-pod-restart-web-7d9f'),
+    _press('test-workload-more-web'),
+    _sees('test-workload-restart'),
+    _sees('test-workload-scale'),
+    _sees('test-workload-describe'),
+  ]),
+  _Function('servers in the cloud', tested: true, classic: [
+    _go('/cloud'),
+    _sees('test-cloud-deploy'),
+    _sees('test-cloud-disconnect'),
+    _sees('test-cloud-toggle-10'),
+    _sees('test-cloud-ssh-10'),
+    _sees('test-cloud-pull-10'),
+    _sees('test-cloud-delete-10'),
+  ], next: [
+    _go('/cloud'),
+    _sees('test-cloud-deploy'),
+    _sees('test-cloud-more'),
+    _sees('test-cloud-toggle-10'),
+    _press('test-cloud-more-10'),
+    _sees('test-cloud-ssh'),
+    _sees('test-cloud-pull'),
+    _sees('test-cloud-delete'),
+  ]),
+  _Function('cloud-init', tested: true, classic: [
+    _go('/cloudinit'),
+    _sees('test-cloudinit-new'),
+    _sees('test-cloudinit-edit-dev-tools'),
+    _sees('test-cloudinit-duplicate-dev-tools'),
+    _sees('test-cloudinit-delete-dev-tools'),
+  ], next: [
+    _go('/cloudinit'),
+    _sees('test-cloudinit-new'),
+    _press('test-cloudinit-more-dev-tools'),
+    _sees('test-cloudinit-edit'),
+    _sees('test-cloudinit-duplicate'),
+    _sees('test-cloudinit-delete'),
+  ]),
+  _Function('playbooks', tested: true, classic: [
+    _go('/playbooks'),
+    _sees('test-playbook-new'),
+    _sees('test-playbook-edit-web-server'),
+    _sees('test-playbook-duplicate-web-server'),
+    _sees('test-playbook-delete-web-server'),
+    _press('test-playbook-apply-web-server'),
+    _sees('test-playbook-check'),
+    _sees('test-playbook-run'),
+  ], next: [
+    _go('/playbooks'),
+    _sees('test-playbook-new'),
+    _press('test-playbook-apply-web-server'),
+    _sees('test-playbook-check'),
+    _sees('test-playbook-run'),
+    _press('test-playbook-back'),
+    _press('test-playbook-more-web-server'),
+    _sees('test-playbook-edit'),
+    _sees('test-playbook-duplicate'),
+    _sees('test-playbook-delete'),
+  ]),
   _Function('AI chat',
       classic: [_press('test-ai-chat-toggle')],
       next: [_press('test-ai-chat-toggle')]),
@@ -432,10 +546,14 @@ void main() {
         await pumpDesign(tester,
             design: design,
             pro: function.pro,
+            experimental: function.tested,
             size: const Size(1500, 1000),
             backend: pretendAiPc(),
             tools: PretendTools.mixed(),
             extra: {...pretendAi, ...pretendSnippets});
+        pretendTools();
+        await pretendTemplates();
+        await pretendDocuments();
         if (function.sale) {
           PricingService.saleOverride = () async => pretendSale;
           await tester.pumpWidget(const SizedBox());

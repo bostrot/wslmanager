@@ -72,6 +72,7 @@ final List<String> appLanguages = [
 void fitsEverywhere({
   required Map<String, Object> extra,
   bool pro = false,
+  bool experimental = false,
   PretendWsl Function()? backend,
   AiWorkspaceService Function()? tools,
   void Function()? prepare,
@@ -93,6 +94,7 @@ void fitsEverywhere({
             text: text,
             language: language,
             pro: pro,
+            experimental: experimental,
             backend: backend?.call(),
             tools: tools?.call(),
             extra: extra);
@@ -112,6 +114,7 @@ void fitsEverywhere({
 void readableInHighContrast({
   required Map<String, Object> extra,
   bool pro = false,
+  bool experimental = false,
   PretendWsl Function()? backend,
   AiWorkspaceService Function()? tools,
   void Function()? prepare,
@@ -128,6 +131,7 @@ void readableInHighContrast({
       await pumpDesign(tester,
           dark: dark,
           pro: pro,
+          experimental: experimental,
           backend: backend?.call(),
           tools: tools?.call(),
           extra: extra);

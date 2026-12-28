@@ -171,7 +171,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('More tools').last);
     await settle(tester);
-    expect(find.text('Templates'), findsOneWidget);
+    expect(find.byKey(const ValueKey('test-tool-templates')), findsOneWidget);
     await closeDesign(tester);
   });
 
