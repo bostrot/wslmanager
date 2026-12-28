@@ -14,6 +14,7 @@ import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/ai_diagnosis.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/backup_dialog.dart';
 import 'package:wsl2distromanager/dialogs/dialogs.dart';
@@ -68,6 +69,7 @@ class InstanceActions {
   String? get busyAction => actionGuard.actionOn(item, running: running);
 
   bool _blocked(String action) =>
+      longJobs.isAtWork(item) ||
       actionGuard.isBlocked(item, action, running: running);
 
   /// The buttons that start or open the instance.
@@ -75,7 +77,8 @@ class InstanceActions {
   bool get isStopBusy => _blocked('stop');
 
   /// A copy, export, deletion or compaction is under way.
-  bool get isDiskBusy => ActionGuard.diskActions.contains(busyAction);
+  bool get isDiskBusy =>
+      longJobs.isAtWork(item) || ActionGuard.diskActions.contains(busyAction);
 
   /// A second click on a button that opens something opens it once.
   void once(String name, FutureOr<void> Function() body) =>
@@ -410,27 +413,38 @@ class InstanceActions {
         cancelText: 'cancel-text'.i18n(),
         onSubmit: (inputText) => actionGuard.run(item, 'cleanup', () async {
               onCleaning?.call(true);
-              Notify.message(
-                  'cleaningupinstance-text'.i18n([distroLabel(item)]),
-                  loading: true);
+              final title =
+                  'cleaningupinstance-text'.i18n([distroLabel(item)]);
+              final job = LongJob(
+                  item: item,
+                  kind: JobKind.cleanup,
+                  label: title,
+                  steps: const [JobStep.stop, JobStep.compact]);
+              longJobs.begin(job);
+              job.tell(title, loading: true);
               try {
                 await WSLApi().cleanup(item, onProgress: (status) {
-                  Notify.message(
+                  if (status == 'compacting-vdisk'.i18n()) {
+                    job.at(JobStep.compact);
+                  }
+                  job.tell(
                       'cleaningupprogress-text'
                           .i18n([distroLabel(item), status]),
                       loading: true);
                 });
+                longJobs.end(job);
                 Notify.message(
                     'cleanedupinstance-text'.i18n([distroLabel(item)]),
                     severity: InfoBarSeverity.success);
               } catch (error) {
                 final failure = WslFailure.from(error);
-                Notify.message(
+                final message =
                     '${'cleanupfailed-text'.i18n([
                           distroLabel(item)
                         ])} ${failure.shortReason}'
-                        .trim(),
-                    severity: InfoBarSeverity.error);
+                        .trim();
+                longJobs.fail(job, message, reason: failure);
+                Notify.message(message, severity: InfoBarSeverity.error);
                 diagnoseWithAi(failure.details);
               } finally {
                 onCleaning?.call(false);

@@ -25,7 +25,9 @@ import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/design/design_choice.dart';
 
 /// How the dialog reaches the backend and the filesystem. The seam the widget
 /// tests replace, matching `package_screen.dart`'s [packagerBuilder].
@@ -258,9 +260,48 @@ class _BackupDialogState extends State<BackupDialog> {
       _status = '';
     });
 
+    final names = _restoreMode
+        ? _restoreSelected.toList()
+        : _instances.where(_selected.contains).toList();
+    final restoring = _restoreMode;
+    final job = LongJob(
+      item: names.first,
+      label: names.first,
+      kind: restoring ? JobKind.restore : JobKind.backup,
+      steps: restoring
+          ? const [JobStep.import]
+          : const [JobStep.stop, JobStep.export],
+      cancelSignal: cancel,
+    );
+    longJobs.begin(job);
+    // The new design shows it at the distribution; nobody has to wait here.
+    final inBackground = DesignChoice.isNext;
+    if (inBackground) Navigator.pop(context);
+
     void onStep(BackupStep step) {
+      if (job.item != step.instance) {
+        job.moveTo(step.instance);
+      }
+      if (step.total > 1) {
+        job.count =
+            'backupcounter-text'.i18n(['${step.index}', '${step.total}']);
+      }
+      switch (step.stage) {
+        case BackupStage.stopping:
+          job.at(JobStep.stop);
+        case BackupStage.exporting:
+          job.at(JobStep.export);
+        case BackupStage.importing:
+          job.at(JobStep.import);
+        case BackupStage.skipped:
+        case BackupStage.done:
+        case BackupStage.failed:
+          break;
+      }
+      final line = _statusLine(step);
+      if (inBackground) job.tell(line, loading: true);
       if (!mounted) return;
-      setState(() => _status = _statusLine(step));
+      setState(() => _status = line);
     }
 
     BackupOutcome outcome;
@@ -268,15 +309,14 @@ class _BackupDialogState extends State<BackupDialog> {
       if (_restoreMode) {
         outcome = await _service.restore(
           directory: _restoreFolder.text.trim(),
-          only: _restoreSelected.toList(),
+          only: names,
           cancel: cancel,
           onStep: onStep,
         );
       } else {
         outcome = await _service.backup(
           directory: _backupFolder.text.trim(),
-          instances:
-              _instances.where((name) => _selected.contains(name)).toList(),
+          instances: names,
           cancel: cancel,
           onStep: onStep,
         );
@@ -286,7 +326,27 @@ class _BackupDialogState extends State<BackupDialog> {
       // is gone — still has to land somewhere the user can read.
       outcome = BackupOutcome()..failed[''] = friendlyErrorReason(e);
     }
+    longJobs.end(job);
 
+    if (inBackground) {
+      for (final entry in outcome.failed.entries) {
+        final name = entry.key.isEmpty ? names.first : entry.key;
+        longJobs.fail(LongJob(item: name, label: name, kind: job.kind),
+            'backupfailedone-text'.i18n([name, entry.value]));
+      }
+      Notify.message(
+          [
+            if (outcome.cancelled) 'backupstopped-text'.i18n(),
+            (restoring ? 'backuprestored-text' : 'backupsucceeded-text')
+                .i18n(['${outcome.succeeded.length}']),
+            if (outcome.skipped.isNotEmpty)
+              'backupskipped-text'.i18n(['${outcome.skipped.length}']),
+          ].join(' '),
+          severity: outcome.failed.isEmpty
+              ? InfoBarSeverity.success
+              : InfoBarSeverity.warning);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _running = false;

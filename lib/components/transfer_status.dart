@@ -2,6 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/transfer_progress.dart';
+import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 
 /// Translated name of a [TransferPhase], the first thing on the detail line.
@@ -25,7 +26,7 @@ String transferPhaseLabel(TransferPhase phase) {
 /// happening. [show] posts [TransferProgressView] once; [update] repaints it
 /// in place without going back through [Notify.message].
 class TransferStatus {
-  TransferStatus({required this.title, this.cancelSignal});
+  TransferStatus({required this.title, this.cancelSignal, this.job});
 
   /// Already translated, e.g. "Copying Ubuntu to Ubuntu-2".
   final String title;
@@ -33,17 +34,26 @@ class TransferStatus {
   /// Offered as a Cancel button where stopping is safe; null hides it.
   final CancelSignal? cancelSignal;
 
+  /// Shows the same progress at the distribution.
+  final LongJob? job;
+
   final ValueNotifier<TransferProgress?> progress =
       ValueNotifier<TransferProgress?>(null);
 
-  void show() => Notify.message(
-        title,
-        useWidget: true,
-        loading: true,
-        widget: TransferProgressView(status: this),
-      );
+  void show() {
+    final view = TransferProgressView(status: this);
+    final job = this.job;
+    if (job != null) {
+      job.tell(title, loading: true, widget: view);
+    } else {
+      Notify.message(title, useWidget: true, loading: true, widget: view);
+    }
+  }
 
-  void update(TransferProgress value) => progress.value = value;
+  void update(TransferProgress value) {
+    progress.value = value;
+    job?.transfer(value);
+  }
 }
 
 class TransferProgressView extends StatefulWidget {

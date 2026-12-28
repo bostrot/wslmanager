@@ -14,8 +14,10 @@ import 'package:wsl2distromanager/api/docker_local_image.dart';
 import 'package:wsl2distromanager/api/app.dart';
 import 'package:wsl2distromanager/api/rootfs_repo.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/api/rating_prompt.dart';
@@ -57,7 +59,7 @@ class CreateFailure {
 }
 
 progressFn(current, total, currentStep, totalStep) =>
-    _layerProgress(current, total, currentStep, totalStep, null);
+    _layerProgress(current, total, currentStep, totalStep, null, null);
 
 /// Docker layer progress, for the status bar and — when the caller has one —
 /// for the create screen's bar as well.
@@ -66,13 +68,15 @@ progressFn(current, total, currentStep, totalStep) =>
 /// corner toast, which is what left the page itself with nothing to draw
 /// (audit CI-16).
 void _layerProgress(int current, int total, int currentStep, int totalStep,
-    void Function(CreateProgress)? onProgress) {
+    void Function(CreateProgress)? onProgress, LongJob? job) {
+  void say(String label) =>
+      job == null ? Notify.message(label) : job.tell(label);
   if (currentStep != -1) {
     String progressInMB = formatDecimal(currentStep / 1024 / 1024, 2);
     String percentage = formatPercent(currentStep / totalStep);
     final label = 'downloadinglayer-text'
         .i18n(['${current + 1}', '$total', percentage, '$progressInMB MB']);
-    Notify.message(label);
+    say(label);
     onProgress?.call(CreateProgress(
       phase: CreatePhase.downloading,
       label: label,
@@ -84,7 +88,7 @@ void _layerProgress(int current, int total, int currentStep, int totalStep,
     ));
   } else {
     final label = 'extractinglayers-text'.i18n(['$current', '$total']);
-    Notify.message(label);
+    say(label);
     onProgress?.call(CreateProgress(
       phase: CreatePhase.extracting,
       label: label,
@@ -152,7 +156,27 @@ Future<CloudInitWaitOutcome> waitForCloudInit(WSLApi api, String name,
   return completer.future;
 }
 
+/// The steps [createInstance] goes through for this source.
+List<JobStep> createSteps({
+  required bool downloads,
+  required bool isDocker,
+  required bool isDockerLocalImage,
+  required bool cloudInit,
+  required bool user,
+}) =>
+    [
+      if (isDocker) ...[JobStep.find, JobStep.download, JobStep.unpack],
+      if (isDockerLocalImage) JobStep.read,
+      if (downloads) JobStep.download,
+      JobStep.setup,
+      if (cloudInit) JobStep.firstStart,
+      if (user) JobStep.user,
+    ];
+
 /// Returns true on success, false on any error so the caller can keep the dialog open.
+///
+/// Shows as a [LongJob] from the moment something is under way. A caller that
+/// brings its own [job] also ends it.
 Future<bool> createInstance(
   TextEditingController nameController,
   TextEditingController locationController,
@@ -168,11 +192,69 @@ Future<bool> createInstance(
   ValueNotifier<CreateFailure?>? onError,
   ValueNotifier<CreateProgress?>? onProgress,
   CancelSignal? cancelSignal,
+  LongJob? job,
+}) async {
+  final shown = job ??
+      LongJob(
+          item: sanitizeDistroName(nameController.text),
+          label: nameController.text,
+          kind: JobKind.add,
+          user: userController.text.trim(),
+          cancelSignal: cancelSignal);
+  try {
+    return await _createInstance(
+      nameController,
+      locationController,
+      api,
+      autoSuggestBox,
+      userController,
+      shown,
+      dockerImage: dockerImage,
+      isDocker: isDocker,
+      isDockerLocalImage: isDockerLocalImage,
+      isVhdx: isVhdx,
+      requireUser: requireUser,
+      cloudInitName: cloudInitName,
+      onError: onError,
+      onProgress: onProgress,
+      cancelSignal: cancelSignal,
+    );
+  } finally {
+    if (job == null) longJobs.end(shown);
+  }
+}
+
+Future<bool> _createInstance(
+  TextEditingController nameController,
+  TextEditingController locationController,
+  WSLApi api,
+  TextEditingController autoSuggestBox,
+  TextEditingController userController,
+  LongJob job, {
+  DockerImage? dockerImage,
+  required bool isDocker,
+  required bool isDockerLocalImage,
+  required bool isVhdx,
+  required bool requireUser,
+  required String cloudInitName,
+  ValueNotifier<CreateFailure?>? onError,
+  ValueNotifier<CreateProgress?>? onProgress,
+  CancelSignal? cancelSignal,
 }) async {
   plausible.event(name: "wsl_create");
   DockerImage docker = dockerImage ?? DockerImage();
   void report(CreateProgress progress) {
     if (onProgress != null) onProgress.value = progress;
+    job.at(
+      switch (progress.phase) {
+        CreatePhase.downloading => JobStep.download,
+        CreatePhase.extracting =>
+          isDockerLocalImage ? JobStep.read : JobStep.unpack,
+        CreatePhase.importing => JobStep.setup,
+      },
+      detail: progress.label,
+      fraction: progress.fraction,
+    );
   }
 
   // The layer download runs inside `package:chunked_downloader`'s read loop,
@@ -182,8 +264,7 @@ Future<bool> createInstance(
   // partial `.tmp` on the way out.
   void layerProgress(int current, int total, int currentStep, int totalStep) {
     cancelSignal?.throwIfCancelled();
-    _layerProgress(
-        current, total, currentStep, totalStep, onProgress == null ? null : report);
+    _layerProgress(current, total, currentStep, totalStep, report, job);
   }
 
   final useRemoteWsl = prefs.getBool('UseRemoteWSL') ?? false;
@@ -208,7 +289,8 @@ Future<bool> createInstance(
     String distroName = autoSuggestBox.text;
 
     // Set paths
-    Notify.message('creatinginstance-text'.i18n(), loading: true);
+    longJobs.begin(job);
+    job.tell('creatinginstance-text'.i18n(), loading: true);
     String location = locationController.text;
     if (!useRemoteWsl && location == '') {
       location = prefs.getString("DistroPath") ?? getDefaultStorageRootPath();
@@ -230,6 +312,16 @@ Future<bool> createInstance(
         isDockerImage = true;
       }
     }
+
+    job.plan(createSteps(
+      downloads: !isDockerImage &&
+          !isDockerLocalImage &&
+          distroRootfsLinks[distroName] != null,
+      isDocker: isDockerImage,
+      isDockerLocalImage: isDockerLocalImage,
+      cloudInit: cloudInitName.isNotEmpty,
+      user: userController.text.trim().isNotEmpty,
+    ));
 
     // Handle remote Docker image download from registry
     if (isDockerImage) {
@@ -259,7 +351,8 @@ Future<bool> createInstance(
       // Check if image exists
       if (!isDownloaded && await docker.hasImage(image, tag: tag)) {
         // Download image
-        Notify.message('${'downloading-text'.i18n()}...');
+        job.tell('${'downloading-text'.i18n()}...');
+        job.at(JobStep.download);
         docker.distroName = distroName;
         try {
           await docker.getRootfs(name, image, tag: tag, progress: layerProgress);
@@ -296,7 +389,7 @@ Future<bool> createInstance(
 
       try {
         distroName = await DockerLocalImages().import(name, localImagePath,
-            onStatus: (msg) => Notify.message(msg),
+            onStatus: (msg) => job.tell(msg),
             progress: layerProgress);
       } on CancelledException {
         return _cancelCreate(onError);
@@ -357,7 +450,7 @@ Future<bool> createInstance(
       final ProcessResult result;
       try {
         result = await api.create(
-          name, distroName, effectiveLocation, (String msg) => Notify.message(msg),
+          name, distroName, effectiveLocation, (String msg) => job.tell(msg),
             image: isDockerImage,
             isVhd: isVhdx,
             onProgress: onProgress == null ? null : report,
@@ -388,11 +481,10 @@ Future<bool> createInstance(
         // the account would otherwise land on a system still installing
         // packages, and "created" would be said of a distro still setting
         // itself up.
-        report(CreateProgress(
-          phase: CreatePhase.importing,
-          label: 'cloudinitwaiting-text'.i18n([label]),
-        ));
-        Notify.message('cloudinitwaiting-text'.i18n([label]), loading: true);
+        final waiting = 'cloudinitwaiting-text'.i18n([label]);
+        report(CreateProgress(phase: CreatePhase.importing, label: waiting));
+        job.at(JobStep.firstStart, detail: waiting);
+        job.tell(waiting, loading: true);
         switch (await waitForCloudInit(api, name, cancelSignal: cancelSignal)) {
           case CloudInitWaitOutcome.done:
             break;
@@ -441,7 +533,10 @@ Future<bool> createInstance(
       } else {
         await prefs.remove(startUidPrefKey(name));
       }
+      // Nothing below can be stopped half way.
+      job.cancelSignal = null;
       if (user != '') {
+        job.at(JobStep.user);
         // One script that detects the distro's package manager and userland
         // instead of five hard-coded apt-get/useradd lines. Those worked on
         // Ubuntu, Debian and Kali and silently created no user at all on the
@@ -452,12 +547,10 @@ Future<bool> createInstance(
           // opens a console window outside the app, so say so first — and the
           // call now waits for that window to close rather than racing past it
           // (audit CI-13).
-          report(CreateProgress(
-            phase: CreatePhase.importing,
-            label: 'passwordwindowopen-text'.i18n([user]),
-          ));
-          Notify.message('passwordwindowopen-text'.i18n([user]),
-              loading: true);
+          final password = 'passwordwindowopen-text'.i18n([user]);
+          report(CreateProgress(phase: CreatePhase.importing, label: password));
+          job.at(JobStep.user, detail: password);
+          job.tell(password, loading: true);
           await api.exec(name, ['passwd $user']);
 
           // Closing that window without typing anything used to leave the
