@@ -25,6 +25,11 @@ void main() {
     await openPath(tester, '/disk');
     await pressKey(tester, 'test-advanced');
     await look('disk');
+    await openPath(tester, '/containers');
+    await look('containers');
+    await pressKey(tester, 'test-containers-create');
+    await pressKey(tester, 'test-advanced');
+    await look('new container');
     await openPath(tester, '/kubernetes');
     await pressKey(tester, 'test-workload-open-web');
     await look('kubernetes');

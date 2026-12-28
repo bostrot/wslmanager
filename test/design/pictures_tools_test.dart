@@ -72,6 +72,21 @@ void main() {
       await closeDesign(tester);
     });
 
+    testWidgets('containers $mode', (tester) async {
+      await open(tester, '/containers', dark: dark);
+      await picture(tester, 'containers-$mode');
+      await pressKey(tester, 'test-containers-create');
+      await picture(tester, 'containers-new-$mode');
+      await typeInto(tester, 'test-create-image', 'nginx');
+      await pressKey(tester, 'test-advanced');
+      await typeInto(tester, 'test-create-env', 'not a pair');
+      await pressKey(tester, 'test-create-container-submit');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await settle(tester, 2);
+      await picture(tester, 'containers-new-all-$mode');
+      await closeDesign(tester);
+    });
+
     testWidgets('kubernetes $mode', (tester) async {
       await open(tester, '/kubernetes', dark: dark);
       await pressKey(tester, 'test-workload-open-web');
@@ -148,7 +163,13 @@ void main() {
     ('text-200', Size(1180, 760), 2.0, 'en'),
   ]) {
     testWidgets(name, (tester) async {
-      for (final path in ['disk', 'cloud', 'kubernetes', 'templates']) {
+      for (final path in [
+        'disk',
+        'cloud',
+        'containers',
+        'kubernetes',
+        'templates'
+      ]) {
         await open(tester, '/$path',
             size: size, text: text, language: language);
         await picture(tester, '$path-$name');

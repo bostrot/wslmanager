@@ -20,6 +20,7 @@ class DesignTextBox extends StatelessWidget {
     this.obscureText = false,
     this.autofocus = false,
     this.digitsOnly = false,
+    this.lines = 1,
     this.onChanged,
     this.onSubmitted,
   });
@@ -39,6 +40,9 @@ class DesignTextBox extends StatelessWidget {
   /// Takes a whole number and nothing else.
   final bool digitsOnly;
   final bool autofocus;
+
+  /// How many it is high; with more than one, Enter starts the next.
+  final int lines;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
@@ -57,6 +61,8 @@ class DesignTextBox extends StatelessWidget {
       inputFormatters:
           digitsOnly ? [FilteringTextInputFormatter.digitsOnly] : null,
       autofocus: autofocus,
+      minLines: lines,
+      maxLines: lines,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       prefix: prefix,
       suffix: suffix,

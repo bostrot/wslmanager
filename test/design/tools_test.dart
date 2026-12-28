@@ -10,11 +10,13 @@ import 'package:wsl2distromanager/api/templates.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/tools/cloud_session.dart';
+import 'package:wsl2distromanager/components/tools/container_session.dart';
 import 'package:wsl2distromanager/components/tools/package_session.dart';
 import 'package:wsl2distromanager/design/add/add_draft.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
 import '../fake_cloud.dart';
+import '../fake_container_shell.dart';
 import '../fake_kubectl_shell.dart';
 import '../fake_vmctl_shell.dart';
 import '../kube_service_test.dart' show kubeConfig;
@@ -302,6 +304,152 @@ void main() {
       expect(find.byType(ContentDialog), findsNothing);
       expect(find.textContaining('the disk is busy'), findsOneWidget);
       await closeDesign(tester);
+    });
+  });
+
+  group('containers', () {
+    List<String> asked(FakeContainerShell shell) =>
+        [for (final call in shell.calls) call.join(' ')];
+
+    Future<FakeContainerShell> open(WidgetTester tester,
+        [void Function(FakeContainerShell shell)? change]) async {
+      await pumpDesign(tester, pro: true, experimental: true);
+      final shell = pretendContainers();
+      change?.call(shell);
+      pretendTools(containers: shell);
+      await openPath(tester, '/containers');
+      return shell;
+    }
+
+    testWidgets('stop, resume, start, restart, logs and delete',
+        (tester) async {
+      final shell = await open(tester);
+      for (final (row, command) in const [
+        ('docker-shop-web', 'docker stop shop-web'),
+        ('docker-mail', 'docker unpause mail'),
+        ('podman-old-import', 'podman start old-import'),
+      ]) {
+        await pressKey(tester, 'test-container-toggle-$row');
+        expect(asked(shell), contains(command));
+      }
+      await pressKey(tester, 'test-container-more-docker-shop-web');
+      await pressKey(tester, 'test-container-restart');
+      expect(asked(shell), contains('docker restart shop-web'));
+
+      await pressKey(tester, 'test-container-more-docker-shop-web');
+      await pressKey(tester, 'test-container-logs');
+      expect(find.textContaining('ready on port 80'), findsWidgets);
+      await answer(tester, 'Close');
+
+      await pressKey(tester, 'test-container-more-docker-shop-web');
+      await pressKey(tester, 'test-container-delete');
+      expect(asked(shell), isNot(contains(contains('docker rm'))));
+      await answer(tester, 'Delete');
+      expect(asked(shell), contains(allOf(contains('rm'), contains('shop-web'))));
+      await closeDesign(tester);
+    });
+
+    testWidgets('opens the ports a browser can show', (tester) async {
+      await open(tester);
+      final opened = <String>[];
+      openContainerUrl = (url) async {
+        opened.add('$url');
+        return !url.hasPort || url.port != 3000;
+      };
+      // The page took the way to open an address when it was built.
+      await openPath(tester, '/tools');
+      await openPath(tester, '/containers');
+      await pressKey(tester, 'test-container-open-docker-shop-web-8080');
+      expect(opened, ['http://localhost:8080']);
+      for (var port = 3000; port < 3006; port++) {
+        expect(keyed('test-container-open-docker-shop-preview-$port'),
+            findsOneWidget);
+      }
+      // Not a seventh, no database, and nothing of a paused one.
+      expect(keyed('test-container-open-docker-shop-preview-3006'),
+          findsNothing);
+      expect(keyed('test-container-open-docker-shop-db-5432'), findsNothing);
+      expect(keyed('test-container-open-docker-mail-8025'), findsNothing);
+
+      await pressKey(tester, 'test-container-open-docker-shop-preview-3000');
+      expect(find.textContaining('http://localhost:3000'), findsWidgets);
+      await closeDesign(tester);
+    });
+
+    testWidgets('makes a new one', (tester) async {
+      final shell = await open(tester);
+      await pressKey(tester, 'test-containers-create');
+      await pressKey(tester, 'test-create-container-submit');
+      expect(keyed('test-create-image-error'), findsOneWidget);
+      await typeInto(tester, 'test-create-image', 'alpine');
+      expect(keyed('test-create-image-error'), findsNothing);
+      await typeInto(tester, 'test-create-ports', '8081:80\n8082:81');
+
+      // A mistake in a folded field shows itself.
+      await pressKey(tester, 'test-advanced');
+      await typeInto(tester, 'test-create-env', 'no pair');
+      await pressKey(tester, 'test-advanced');
+      expect(keyed('test-create-env'), findsNothing);
+      await pressKey(tester, 'test-create-container-submit');
+      expect(keyed('test-create-env-error'), findsOneWidget);
+      await typeInto(tester, 'test-create-env', 'KEY=value');
+
+      // The engine says no: the words stay.
+      shell.exitCodes['podman run'] = 125;
+      shell.errors['podman run'] = 'port is already allocated';
+      await choose(
+          tester, 'test-create-engine', 'test-create-engine-podman');
+      await pressKey(tester, 'test-create-container-submit');
+      expect(find.textContaining('already allocated'), findsOneWidget);
+      expect(find.text('alpine'), findsWidgets);
+
+      shell.exitCodes.clear();
+      await pressKey(tester, 'test-create-container-submit');
+      expect(
+          asked(shell),
+          contains(allOf(startsWith('podman run'), contains('8082:81'),
+              contains('KEY=value'), endsWith('alpine'))));
+      expect(keyed('test-create-image'), findsNothing);
+      expect(keyed('test-container-docker-shop-web'), findsOneWidget);
+      await closeDesign(tester);
+    });
+
+    testWidgets('tells of a refusal after leaving the page', (tester) async {
+      await open(tester, (shell) {
+        shell.exitCodes['docker run'] = 125;
+        shell.errors['docker run'] = 'no such image';
+        shell.slow['docker run'] = const Duration(seconds: 2);
+      });
+      await pressKey(tester, 'test-containers-create');
+      await typeInto(tester, 'test-create-image', 'alpine');
+      await tester.tap(keyed('test-create-container-submit'));
+      await tester.pump();
+      await openPath(tester, '/tools');
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester, 3);
+      expect(find.textContaining('no such image'), findsOneWidget);
+      await closeDesign(tester);
+    });
+
+    testWidgets('says why there is nothing', (tester) async {
+      for (final (key, change)
+          in <(String, void Function(FakeContainerShell))>[
+        ('no-engine', (shell) => shell.missing.addAll(['docker', 'podman'])),
+        ('empty', (shell) => shell.responses.clear()),
+        (
+          'error',
+          (shell) {
+            for (final engine in ['docker', 'podman']) {
+              shell.exitCodes['$engine ps'] = 1;
+              shell.errors['$engine ps'] = 'the daemon is not running';
+            }
+          }
+        ),
+      ]) {
+        await open(tester, change);
+        expect(keyed('test-containers-$key'), findsOneWidget, reason: key);
+        await closeDesign(tester);
+      }
     });
   });
 

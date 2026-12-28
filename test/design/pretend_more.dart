@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wsl2distromanager/api/cloud/cloud_models.dart';
+import 'package:wsl2distromanager/api/containers/container_service.dart';
 import 'package:wsl2distromanager/api/distro_package.dart';
 import 'package:wsl2distromanager/api/kubernetes/kube_service.dart';
 import 'package:wsl2distromanager/api/mount_service.dart';
@@ -13,10 +14,13 @@ import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/components/tools/cloud_session.dart';
+import 'package:wsl2distromanager/components/tools/container_session.dart';
 import 'package:wsl2distromanager/components/tools/kube_session.dart';
 import 'package:wsl2distromanager/components/tools/mount_session.dart';
 
 import '../fake_cloud.dart';
+import '../container_service_test.dart' show psLine;
+import '../fake_container_shell.dart';
 import '../fake_kubectl_shell.dart';
 import '../kube_service_test.dart' show deployment, kubeConfig, kubeList;
 import 'package:wsl2distromanager/components/tools/package_session.dart';
@@ -137,6 +141,25 @@ FakeKubectlShell pretendCluster() => FakeKubectlShell()
     'logs': 'listening on :8080',
   });
 
+/// One with as many ports as get a button, one that fails its check, one a
+/// browser has nothing to do with, one paused and one off.
+FakeContainerShell pretendContainers() => FakeContainerShell()
+  ..responses.addAll({
+    'docker ps': [
+      psLine('a1', 'shop-web', 'nginx:1.27', 'running', 'Up 2 hours (healthy)',
+          '0.0.0.0:8080->80/tcp, [::]:8080->80/tcp'),
+      psLine('a2', 'shop-preview', 'registry.example.com/shop/preview:main',
+          'running', 'Up 5 minutes (unhealthy)', '0.0.0.0:3000-3007->3000-3007/tcp'),
+      psLine('a3', 'shop-db', 'postgres:17', 'running', 'Up 2 hours',
+          '127.0.0.1:5432->5432/tcp'),
+      psLine('a4', 'mail', 'mailpit', 'paused', 'Up 2 hours (Paused)',
+          '0.0.0.0:8025->8025/tcp'),
+    ].join('\n'),
+    'podman ps':
+        psLine('b1', 'old-import', 'python:3.13', 'exited', 'Exited (0) 3 days ago'),
+    'docker logs': 'ready on port 80',
+  });
+
 CloudServer _server(String id, String name,
         {CloudServerState state = CloudServerState.running,
         String price = '4.51',
@@ -194,12 +217,18 @@ FakeCloudProvider pretendCloud() => FakeCloudProvider(
 void pretendTools(
     {PretendDisks? disks,
     FakeKubectlShell? cluster,
+    FakeContainerShell? containers,
     FakeCloudProvider? cloud}) {
   final mount = disks ?? pretendDisks();
   final shell = cluster ?? pretendCluster();
   final provider = cloud ?? pretendCloud();
   mountServiceBuilder = () => mount;
   kubeServiceBuilder = () => KubeService(shell: shell);
+  final engines = containers ?? pretendContainers();
+  containerServiceBuilder =
+      () => ContainerService(shell: engines, isWindows: false);
+  // Nothing opens in a real browser.
+  openContainerUrl = (_) async => true;
   cloudProviderOverride = () => provider;
   packagerBuilder = () => DistroPackager(api: vmBackend() as WSLApi);
   // Only Windows has it otherwise.
@@ -207,6 +236,8 @@ void pretendTools(
   addTearDown(() {
     mountServiceBuilder = MountService.new;
     kubeServiceBuilder = KubeService.new;
+    containerServiceBuilder = ContainerService.new;
+    resetOpenContainerUrl();
     cloudProviderOverride = () => null;
     packagerBuilder = DistroPackager.new;
     WSLApi.localCloudInitOverride = null;

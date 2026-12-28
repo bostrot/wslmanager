@@ -19,6 +19,7 @@ import 'package:wsl2distromanager/design/tools/next_cloud_page.dart';
 import 'package:wsl2distromanager/design/tools/next_disk_page.dart';
 import 'package:wsl2distromanager/design/tools/next_document_editor_page.dart';
 import 'package:wsl2distromanager/design/tools/next_documents_page.dart';
+import 'package:wsl2distromanager/design/tools/next_containers_page.dart';
 import 'package:wsl2distromanager/design/tools/next_kubernetes_page.dart';
 import 'package:wsl2distromanager/design/tools/next_playbook_apply_page.dart';
 import 'package:wsl2distromanager/design/tools/next_templates_page.dart';
@@ -243,7 +244,10 @@ final router = GoRouter(
           name: 'containers',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.containers),
-          builder: (context, state) => const ContainersPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const ContainersPage(),
+            next: () => const NextContainersPage(),
+          ),
         ),
 
         /// Kubernetes (clusters from the host's kubeconfig)

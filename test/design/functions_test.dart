@@ -171,6 +171,20 @@ final _functions = [
     _sees('test-detach-PHYSICALDRIVE3'),
     _sees('test-detach-by-path'),
   ]),
+  _Function('containers', tested: true, classic: [
+    _go('/containers'),
+    _sees('test-containers-create'),
+    _sees('test-container-docker-shop-web'),
+  ], next: [
+    _go('/containers'),
+    _sees('test-containers-create'),
+    _sees('test-container-toggle-docker-shop-web'),
+    _sees('test-container-open-docker-shop-web-8080'),
+    _press('test-container-more-docker-shop-web'),
+    _sees('test-container-restart'),
+    _sees('test-container-logs'),
+    _sees('test-container-delete'),
+  ]),
   _Function('Kubernetes', tested: true, classic: [
     _go('/kubernetes'),
     _sees('test-kubernetes-context'),
