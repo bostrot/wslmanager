@@ -6,6 +6,7 @@ import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/design/home/next_home_page.dart';
+import 'package:wsl2distromanager/design/settings/next_settings_page.dart';
 import 'package:wsl2distromanager/design/tools/more_tools_page.dart';
 import 'package:wsl2distromanager/nav/root_screen.dart';
 import 'package:wsl2distromanager/screens/ai_workspace_screen.dart';
@@ -118,7 +119,13 @@ final router = GoRouter(
         GoRoute(
           path: '/settings',
           name: 'settings',
-          builder: (context, state) => const SettingsPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const SettingsPage(),
+            next: () => NextSettingsPage(
+              page: state.uri.queryParameters['page'],
+              at: state.uri.queryParameters['at'],
+            ),
+          ),
         ),
 
         /// Quick Actions

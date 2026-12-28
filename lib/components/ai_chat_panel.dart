@@ -35,6 +35,7 @@ import 'package:wsl2distromanager/components/beta_badge.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
+import 'package:wsl2distromanager/components/settings/open_settings.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
 class AiChatPanel extends StatefulWidget {
@@ -563,7 +564,7 @@ class _AiChatPanelState extends State<AiChatPanel> {
               // hard against the last line of text.
               isLong: true,
               action: Button(
-                onPressed: () => navigateGuarded('settings'),
+                onPressed: () => openSettings('ai'),
                 child: Text('opensettings-text'.i18n()),
               ),
             ),
@@ -660,6 +661,10 @@ class _AiChatPanelState extends State<AiChatPanel> {
                 onPressed: () {
                   if (_blockedRouteName == 'license') {
                     trackUpgradeClick('ai_chat');
+                  }
+                  if (_blockedRouteName == 'settings') {
+                    openSettings('ai');
+                    return;
                   }
                   navigateGuarded(_blockedRouteName!);
                 },

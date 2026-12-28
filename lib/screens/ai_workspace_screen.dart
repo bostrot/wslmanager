@@ -24,6 +24,7 @@ import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/beta_badge.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/volume_mounts_dialog.dart';
+import 'package:wsl2distromanager/components/settings/open_settings.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 import 'package:wsl2distromanager/screens/ai_workspace_config_dialog.dart';
 import 'package:wsl2distromanager/screens/ai_workspace_shared_settings_dialog.dart';
@@ -642,7 +643,7 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
             const SizedBox(height: 24),
             FilledButton(
               key: const ValueKey('test-ai-workspace-open-settings'),
-              onPressed: () => navigateGuarded('settings'),
+              onPressed: () => openSettings('ai'),
               child: Text('opensettings-text'.i18n()),
             ),
           ],
@@ -906,7 +907,7 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
                 context: context,
                 service: _sharedSettings,
                 toolName: _toolName,
-                openSettings: () => navigateGuarded('settings'),
+                openSettings: () => openSettings('ai'),
               );
               // The subtitle reads the assistant's values; repaint it.
               if (mounted) setState(() {});

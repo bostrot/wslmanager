@@ -99,17 +99,24 @@ class WslConfigField {
 /// never rendered at all — ST-08). win32's `GlobalMemoryStatusEx` is the
 /// authoritative answer on Windows; SysInfo stays as the fallback.
 int get hostMemoryGb {
+  if (debugHostMemoryGb != null) return debugHostMemoryGb!;
   final win32Bytes = hostPhysicalMemoryBytes();
   final bytes = win32Bytes > 0 ? win32Bytes : SysInfo.getTotalPhysicalMemory();
   return bytes ~/ 1024 ~/ 1024 ~/ 1024;
 }
+
+/// The PC a picture is drawn for, so that it is the same on every one.
+@visibleForTesting
+int? debugHostMemoryGb;
+@visibleForTesting
+int? debugHostProcessors;
 
 int _memoryMax() => hostMemoryGb + 1;
 int _swapMax() => hostMemoryGb * 2;
 
 /// Platform.numberOfProcessors, not SysInfo.cores: the latter reported 1 core
 /// on the audit host (ST-08).
-int _processorMax() => Platform.numberOfProcessors;
+int _processorMax() => debugHostProcessors ?? Platform.numberOfProcessors;
 
 /// The documented keys of `[wsl2]`, in the order Classic shows them.
 const kWslGlobalFields = <WslConfigField>[
@@ -296,8 +303,12 @@ class WslConfigDraft {
   Future<bool> save(WSLApi api) async {
     final config = file;
     if (config == null) return true;
+    final before = Map<String, String>.from(_loaded);
     if (applyWslConfigEdits(config, _loaded, _edits) == 0) return true;
-    return api.writeWslConfig(config);
+    final written = await api.writeWslConfig(config);
+    // Still not in the file, so still unsaved.
+    if (!written) _loaded = before;
+    return written;
   }
 
   /// A `.wslconfig` boolean read the way WSL reads it: an absent key means the
