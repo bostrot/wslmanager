@@ -1529,7 +1529,7 @@
   "toolsdiskinfo-text": "この PC またはファイルから",
   "stilltested-text": "テスト中",
   "stilltestedinfo-text": "ここに表示したいものをオンにします。",
-  "toolscontainersinfo-text": "この PC の Docker と Podman",
+  "toolscontainersinfo-text": "Docker と Podman で動くもの",
   "toolskubernetesinfo-text": "あなたのクラスター",
   "toolscloudinfo-text": "レンタルサーバーに置く",
   "toolscloudinitinfo-text": "初回起動のレシピ",
@@ -1705,7 +1705,7 @@
   "toolsnewfrom-text": "これから新規作成",
   "toolstemplatetaken-text": "この名前のテンプレートは既にあります。",
   "toolspack-text": "ディストリビューションをパッケージ化",
-  "toolspackinfo-text": "WSLのあるどのPCにもインストールできる1つのファイル。先に停止します。",
+  "toolspackinfo-text": "WSLのあるどのPCにもインストールできる1つのファイル。先にディストリビューションを停止します。",
   "toolspackinstall-text": "パッケージをインストール",
   "toolspackinstallinfo-text": "パッケージに含まれる初回起動、ユーザー、ショートカットの設定を使います。",
   "toolspackinside-text": "パッケージに含める設定",
@@ -1717,5 +1717,14 @@
   "toolsnoprice-text": "料金不明",
   "toolscosts-text": "料金",
   "toolssizesleftout-text": "動作しないサイズは表示されません。",
-  "toolsnodistros-text": "ディストリビューションはまだありません。"
+  "toolsnodistros-text": "ディストリビューションはまだありません。",
+  "jobwaiting-text": "バックアップ待ち",
+  "backupinuse-text": "その間に再び起動されました。もう一度試すと停止します。",
+  "quitrunning-title": "今すぐ終了しますか?",
+  "quitrunning-text": "次の作業は終わっておらず、中断されます:",
+  "jobgoahead-text": "終わるまで続ける",
+  "toolstemplatename-text": "名前を入力してください。",
+  "toolstemplatenofile-text": "Windows ではこの名前をファイルに使えません。",
+  "toolstemplaterename-text": "テンプレートの名前を変更できませんでした。",
+  "byok-otheraddress-text": "以前のキーは以前のアドレス専用です。"
 }

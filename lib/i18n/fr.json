@@ -1529,7 +1529,7 @@
   "toolsdiskinfo-text": "Depuis ce PC ou un fichier",
   "stilltested-text": "Encore en test",
   "stilltestedinfo-text": "Activez ce que vous voulez voir ici.",
-  "toolscontainersinfo-text": "Docker et Podman sur ce PC",
+  "toolscontainersinfo-text": "Ce qu'exécutent Docker et Podman",
   "toolskubernetesinfo-text": "Vos clusters",
   "toolscloudinfo-text": "À placer sur un serveur loué",
   "toolscloudinitinfo-text": "Recettes de premier démarrage",
@@ -1705,7 +1705,7 @@
   "toolsnewfrom-text": "Nouvelle à partir de celui-ci",
   "toolstemplatetaken-text": "Un modèle porte déjà ce nom.",
   "toolspack-text": "Empaqueter une distribution",
-  "toolspackinfo-text": "Un fichier qui s'installe sur tout PC avec WSL. Elle est d'abord arrêtée.",
+  "toolspackinfo-text": "Un fichier qui s'installe sur tout PC avec WSL. La distribution est d'abord arrêtée.",
   "toolspackinstall-text": "Installer un paquet",
   "toolspackinstallinfo-text": "Avec le premier démarrage, l'utilisateur et le raccourci fournis par le paquet.",
   "toolspackinside-text": "Ce que le paquet apporte",
@@ -1717,5 +1717,14 @@
   "toolsnoprice-text": "Prix inconnu",
   "toolscosts-text": "Coût",
   "toolssizesleftout-text": "Les tailles sur lesquelles elle ne peut pas tourner ne sont pas affichées.",
-  "toolsnodistros-text": "Il n'y a pas encore de distribution."
+  "toolsnodistros-text": "Il n'y a pas encore de distribution.",
+  "jobwaiting-text": "En attente de sauvegarde",
+  "backupinuse-text": "Elle a été redémarrée entre-temps. Un nouvel essai l'arrête.",
+  "quitrunning-title": "Quitter maintenant ?",
+  "quitrunning-text": "Ceci n'est pas terminé et serait interrompu :",
+  "jobgoahead-text": "Laisser terminer",
+  "toolstemplatename-text": "Veuillez saisir un nom.",
+  "toolstemplatenofile-text": "Windows n'autorise pas ce nom pour un fichier.",
+  "toolstemplaterename-text": "Le modèle n'a pas pu être renommé.",
+  "byok-otheraddress-text": "L'ancienne clé ne vaut que pour l'ancienne adresse."
 }

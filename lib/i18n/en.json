@@ -1529,7 +1529,7 @@
   "toolsdiskinfo-text": "From this PC or a file",
   "stilltested-text": "Still being tested",
   "stilltestedinfo-text": "Switch on what you want to see here.",
-  "toolscontainersinfo-text": "Docker and Podman on this PC",
+  "toolscontainersinfo-text": "What Docker and Podman run",
   "toolskubernetesinfo-text": "Your clusters",
   "toolscloudinfo-text": "Put one on a rented server",
   "toolscloudinitinfo-text": "First-start recipes",
@@ -1705,7 +1705,7 @@
   "toolsnewfrom-text": "New from this",
   "toolstemplatetaken-text": "There is already a template with this name.",
   "toolspack-text": "Pack a distribution",
-  "toolspackinfo-text": "One file that installs on any PC with WSL. It is stopped first.",
+  "toolspackinfo-text": "One file that installs on any PC with WSL. The distribution is stopped first.",
   "toolspackinstall-text": "Install a package",
   "toolspackinstallinfo-text": "With the first start, user and shortcut the package brings along.",
   "toolspackinside-text": "What the package brings along",
@@ -1717,5 +1717,14 @@
   "toolsnoprice-text": "Price not known",
   "toolscosts-text": "It costs",
   "toolssizesleftout-text": "Sizes it cannot run on are not shown.",
-  "toolsnodistros-text": "There is no distribution yet."
+  "toolsnodistros-text": "There is no distribution yet.",
+  "jobwaiting-text": "Waiting for its backup",
+  "backupinuse-text": "It was started again in the meantime. Another try stops it.",
+  "quitrunning-title": "Quit now?",
+  "quitrunning-text": "This is not finished and would be cut off:",
+  "jobgoahead-text": "Let it finish",
+  "toolstemplatename-text": "Please enter a name.",
+  "toolstemplatenofile-text": "Windows does not allow this name for a file.",
+  "toolstemplaterename-text": "The template could not be renamed.",
+  "byok-otheraddress-text": "The old key is only for the old address."
 }

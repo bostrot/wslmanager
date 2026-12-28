@@ -1530,7 +1530,7 @@
   "toolsdiskinfo-text": "來自此電腦或檔案",
   "stilltested-text": "仍在測試",
   "stilltestedinfo-text": "開啟你想在這裡看到的功能。",
-  "toolscontainersinfo-text": "此電腦上的 Docker 和 Podman",
+  "toolscontainersinfo-text": "Docker 和 Podman 執行的內容",
   "toolskubernetesinfo-text": "你的叢集",
   "toolscloudinfo-text": "放到租用的伺服器上",
   "toolscloudinitinfo-text": "首次啟動配方",
@@ -1706,7 +1706,7 @@
   "toolsnewfrom-text": "以此新增",
   "toolstemplatetaken-text": "已有同名範本。",
   "toolspack-text": "封裝發行版本",
-  "toolspackinfo-text": "一個可安裝到任何有 WSL 的電腦的檔案。會先將其停止。",
+  "toolspackinfo-text": "一個可安裝到任何有 WSL 的電腦的檔案。會先停止該發行版。",
   "toolspackinstall-text": "安裝套件",
   "toolspackinstallinfo-text": "使用套件自帶的首次啟動、使用者和捷徑設定。",
   "toolspackinside-text": "套件自帶的設定",
@@ -1718,5 +1718,14 @@
   "toolsnoprice-text": "價格未知",
   "toolscosts-text": "費用",
   "toolssizesleftout-text": "不顯示它無法執行的規格。",
-  "toolsnodistros-text": "還沒有發行版本。"
+  "toolsnodistros-text": "還沒有發行版本。",
+  "jobwaiting-text": "等待備份",
+  "backupinuse-text": "它在此期間又啟動了。重試會將其停止。",
+  "quitrunning-title": "現在結束嗎？",
+  "quitrunning-text": "以下作業尚未完成，結束會將其中斷：",
+  "jobgoahead-text": "等待完成",
+  "toolstemplatename-text": "請輸入名稱。",
+  "toolstemplatenofile-text": "Windows 不允許將此名稱用於檔案。",
+  "toolstemplaterename-text": "無法重新命名範本。",
+  "byok-otheraddress-text": "舊金鑰僅用於舊位址。"
 }

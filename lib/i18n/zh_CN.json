@@ -1530,7 +1530,7 @@
   "toolsdiskinfo-text": "来自此电脑或文件",
   "stilltested-text": "仍在测试",
   "stilltestedinfo-text": "打开你想在这里看到的功能。",
-  "toolscontainersinfo-text": "此电脑上的 Docker 和 Podman",
+  "toolscontainersinfo-text": "Docker 和 Podman 运行的内容",
   "toolskubernetesinfo-text": "你的集群",
   "toolscloudinfo-text": "放到租用的服务器上",
   "toolscloudinitinfo-text": "首次启动配方",
@@ -1706,7 +1706,7 @@
   "toolsnewfrom-text": "以此新建",
   "toolstemplatetaken-text": "已有同名模板。",
   "toolspack-text": "打包发行版",
-  "toolspackinfo-text": "一个可安装到任何装有 WSL 的电脑上的文件。会先将其停止。",
+  "toolspackinfo-text": "一个可安装到任何装有 WSL 的电脑上的文件。会先停止该发行版。",
   "toolspackinstall-text": "安装软件包",
   "toolspackinstallinfo-text": "使用软件包自带的首次启动、用户和快捷方式设置。",
   "toolspackinside-text": "软件包自带的设置",
@@ -1718,5 +1718,14 @@
   "toolsnoprice-text": "价格未知",
   "toolscosts-text": "费用",
   "toolssizesleftout-text": "不显示它无法运行的规格。",
-  "toolsnodistros-text": "还没有发行版。"
+  "toolsnodistros-text": "还没有发行版。",
+  "jobwaiting-text": "等待备份",
+  "backupinuse-text": "它在此期间又启动了。重试会将其停止。",
+  "quitrunning-title": "现在退出吗？",
+  "quitrunning-text": "以下操作尚未完成，退出会将其中断：",
+  "jobgoahead-text": "等待完成",
+  "toolstemplatename-text": "请输入名称。",
+  "toolstemplatenofile-text": "Windows 不允许将此名称用于文件。",
+  "toolstemplaterename-text": "无法重命名模板。",
+  "byok-otheraddress-text": "旧密钥仅用于旧地址。"
 }

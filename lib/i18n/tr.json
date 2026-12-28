@@ -1529,7 +1529,7 @@
   "toolsdiskinfo-text": "Bu bilgisayardan veya bir dosyadan",
   "stilltested-text": "Henüz test ediliyor",
   "stilltestedinfo-text": "Burada görmek istediklerini aç.",
-  "toolscontainersinfo-text": "Bu bilgisayardaki Docker ve Podman",
+  "toolscontainersinfo-text": "Docker ve Podman'ın çalıştırdıkları",
   "toolskubernetesinfo-text": "Kümelerin",
   "toolscloudinfo-text": "Kiralık bir sunucuya koy",
   "toolscloudinitinfo-text": "İlk başlatma tarifleri",
@@ -1705,7 +1705,7 @@
   "toolsnewfrom-text": "Bundan yeni oluştur",
   "toolstemplatetaken-text": "Bu adda bir şablon zaten var.",
   "toolspack-text": "Dağıtımı paketle",
-  "toolspackinfo-text": "WSL olan her PC'ye kurulan tek dosya. Önce durdurulur.",
+  "toolspackinfo-text": "WSL olan her PC'ye kurulan tek dosya. Önce dağıtım durdurulur.",
   "toolspackinstall-text": "Paket kurun",
   "toolspackinstallinfo-text": "Paketle gelen ilk başlatma, kullanıcı ve kısayolla.",
   "toolspackinside-text": "Paketin getirdikleri",
@@ -1717,5 +1717,14 @@
   "toolsnoprice-text": "Fiyat bilinmiyor",
   "toolscosts-text": "Ücreti",
   "toolssizesleftout-text": "Çalışamayacağı boyutlar gösterilmez.",
-  "toolsnodistros-text": "Henüz dağıtım yok."
+  "toolsnodistros-text": "Henüz dağıtım yok.",
+  "jobwaiting-text": "Yedeklenmeyi bekliyor",
+  "backupinuse-text": "Bu arada yeniden başlatıldı. Yeni bir deneme onu durdurur.",
+  "quitrunning-title": "Şimdi çıkılsın mı?",
+  "quitrunning-text": "Bunlar bitmedi ve yarıda kesilir:",
+  "jobgoahead-text": "Bitmesini bekle",
+  "toolstemplatename-text": "Lütfen bir ad girin.",
+  "toolstemplatenofile-text": "Windows bu adı bir dosya için kabul etmiyor.",
+  "toolstemplaterename-text": "Şablon yeniden adlandırılamadı.",
+  "byok-otheraddress-text": "Eski anahtar yalnızca eski adres içindir."
 }

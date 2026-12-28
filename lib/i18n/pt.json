@@ -1531,7 +1531,7 @@
   "toolsdiskinfo-text": "Deste PC ou de um ficheiro",
   "stilltested-text": "Ainda em teste",
   "stilltestedinfo-text": "Ative o que quer ver aqui.",
-  "toolscontainersinfo-text": "Docker e Podman neste PC",
+  "toolscontainersinfo-text": "O que o Docker e o Podman executam",
   "toolskubernetesinfo-text": "Os seus clusters",
   "toolscloudinfo-text": "Coloque uma num servidor alugado",
   "toolscloudinitinfo-text": "Receitas para o primeiro arranque",
@@ -1707,7 +1707,7 @@
   "toolsnewfrom-text": "Nova a partir deste",
   "toolstemplatetaken-text": "Já existe um modelo com este nome.",
   "toolspack-text": "Empacotar uma distribuição",
-  "toolspackinfo-text": "Um ficheiro que se instala em qualquer PC com WSL. Ela é parada antes.",
+  "toolspackinfo-text": "Um ficheiro que se instala em qualquer PC com WSL. A distribuição é parada antes.",
   "toolspackinstall-text": "Instalar um pacote",
   "toolspackinstallinfo-text": "Com o primeiro início, o usuário e o atalho que o pacote traz.",
   "toolspackinside-text": "O que o pacote traz",
@@ -1719,5 +1719,14 @@
   "toolsnoprice-text": "Preço desconhecido",
   "toolscosts-text": "Custa",
   "toolssizesleftout-text": "Os tamanhos em que não pode funcionar não são mostrados.",
-  "toolsnodistros-text": "Ainda não há nenhuma distribuição."
+  "toolsnodistros-text": "Ainda não há nenhuma distribuição.",
+  "jobwaiting-text": "À espera do backup",
+  "backupinuse-text": "Foi iniciada de novo entretanto. Uma nova tentativa para-a.",
+  "quitrunning-title": "Sair agora?",
+  "quitrunning-text": "Isto não terminou e seria interrompido:",
+  "jobgoahead-text": "Deixar terminar",
+  "toolstemplatename-text": "Introduza um nome.",
+  "toolstemplatenofile-text": "O Windows não permite este nome para um ficheiro.",
+  "toolstemplaterename-text": "Não foi possível mudar o nome do modelo.",
+  "byok-otheraddress-text": "A chave antiga é só para o endereço antigo."
 }

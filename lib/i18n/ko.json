@@ -1529,7 +1529,7 @@
   "toolsdiskinfo-text": "이 PC 또는 파일에서",
   "stilltested-text": "아직 테스트 중",
   "stilltestedinfo-text": "여기에 표시할 항목을 켜세요.",
-  "toolscontainersinfo-text": "이 PC의 Docker 및 Podman",
+  "toolscontainersinfo-text": "Docker 및 Podman에서 실행되는 항목",
   "toolskubernetesinfo-text": "내 클러스터",
   "toolscloudinfo-text": "임대 서버에 올리기",
   "toolscloudinitinfo-text": "첫 시작 레시피",
@@ -1705,7 +1705,7 @@
   "toolsnewfrom-text": "이것으로 새로 만들기",
   "toolstemplatetaken-text": "이 이름의 템플릿이 이미 있습니다.",
   "toolspack-text": "배포판 패키지 만들기",
-  "toolspackinfo-text": "WSL이 있는 모든 PC에 설치되는 파일 하나. 먼저 중지됩니다.",
+  "toolspackinfo-text": "WSL이 있는 모든 PC에 설치되는 파일 하나. 먼저 배포판이 중지됩니다.",
   "toolspackinstall-text": "패키지 설치",
   "toolspackinstallinfo-text": "패키지에 들어 있는 첫 시작, 사용자, 바로 가기 설정을 사용합니다.",
   "toolspackinside-text": "패키지에 담을 설정",
@@ -1717,5 +1717,14 @@
   "toolsnoprice-text": "가격 알 수 없음",
   "toolscosts-text": "비용",
   "toolssizesleftout-text": "실행할 수 없는 크기는 표시되지 않습니다.",
-  "toolsnodistros-text": "아직 배포판이 없습니다."
+  "toolsnodistros-text": "아직 배포판이 없습니다.",
+  "jobwaiting-text": "백업 대기 중",
+  "backupinuse-text": "그동안 다시 시작되었습니다. 다시 시도하면 중지됩니다.",
+  "quitrunning-title": "지금 종료할까요?",
+  "quitrunning-text": "다음 작업이 끝나지 않았으며 중단됩니다:",
+  "jobgoahead-text": "끝날 때까지 계속",
+  "toolstemplatename-text": "이름을 입력해 주세요.",
+  "toolstemplatenofile-text": "Windows에서 파일에 쓸 수 없는 이름입니다.",
+  "toolstemplaterename-text": "템플릿 이름을 바꾸지 못했습니다.",
+  "byok-otheraddress-text": "이전 키는 이전 주소에만 사용됩니다."
 }

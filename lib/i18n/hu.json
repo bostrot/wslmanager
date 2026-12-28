@@ -1529,7 +1529,7 @@
   "toolsdiskinfo-text": "Erről a gépről vagy fájlból",
   "stilltested-text": "Még tesztelés alatt",
   "stilltestedinfo-text": "Kapcsold be, amit itt látni szeretnél.",
-  "toolscontainersinfo-text": "Docker és Podman ezen a gépen",
+  "toolscontainersinfo-text": "Amit a Docker és a Podman futtat",
   "toolskubernetesinfo-text": "A fürtjeid",
   "toolscloudinfo-text": "Tedd egy bérelt szerverre",
   "toolscloudinitinfo-text": "Receptek az első indításhoz",
@@ -1705,7 +1705,7 @@
   "toolsnewfrom-text": "Új ebből",
   "toolstemplatetaken-text": "Már van ilyen nevű sablon.",
   "toolspack-text": "Disztribúció csomagolása",
-  "toolspackinfo-text": "Egy fájl, amely bármely WSL-es gépre telepíthető. Előtte leáll.",
+  "toolspackinfo-text": "Egy fájl, amely bármely WSL-es gépre telepíthető. A disztribúció előtte leáll.",
   "toolspackinstall-text": "Csomag telepítése",
   "toolspackinstallinfo-text": "A csomagban lévő első indítással, felhasználóval és parancsikonnal.",
   "toolspackinside-text": "Amit a csomag magával hoz",
@@ -1717,5 +1717,14 @@
   "toolsnoprice-text": "Ismeretlen ár",
   "toolscosts-text": "Ennyibe kerül",
   "toolssizesleftout-text": "Azok a méretek, amelyeken nem futna, nem látszanak.",
-  "toolsnodistros-text": "Még nincs disztribúció."
+  "toolsnodistros-text": "Még nincs disztribúció.",
+  "jobwaiting-text": "Mentésre vár",
+  "backupinuse-text": "Időközben újra elindult. Az újabb próbálkozás leállítja.",
+  "quitrunning-title": "Kilép most?",
+  "quitrunning-text": "Ez még nem készült el, és megszakadna:",
+  "jobgoahead-text": "Hadd fejeződjön be",
+  "toolstemplatename-text": "Adjon meg egy nevet.",
+  "toolstemplatenofile-text": "A Windows nem engedi ezt a nevet fájlnak.",
+  "toolstemplaterename-text": "A sablont nem sikerült átnevezni.",
+  "byok-otheraddress-text": "A régi kulcs csak a régi címhez való."
 }

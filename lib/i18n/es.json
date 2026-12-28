@@ -1529,7 +1529,7 @@
   "toolsdiskinfo-text": "De este PC o de un archivo",
   "stilltested-text": "Aún en pruebas",
   "stilltestedinfo-text": "Activa lo que quieras ver aquí.",
-  "toolscontainersinfo-text": "Docker y Podman en este PC",
+  "toolscontainersinfo-text": "Lo que ejecutan Docker y Podman",
   "toolskubernetesinfo-text": "Tus clústeres",
   "toolscloudinfo-text": "Ponla en un servidor alquilado",
   "toolscloudinitinfo-text": "Recetas para el primer inicio",
@@ -1705,7 +1705,7 @@
   "toolsnewfrom-text": "Nueva a partir de esta",
   "toolstemplatetaken-text": "Ya existe una plantilla con este nombre.",
   "toolspack-text": "Empaquetar una distribución",
-  "toolspackinfo-text": "Un archivo que se instala en cualquier PC con WSL. Antes se detiene.",
+  "toolspackinfo-text": "Un archivo que se instala en cualquier PC con WSL. Antes se detiene la distribución.",
   "toolspackinstall-text": "Instalar un paquete",
   "toolspackinstallinfo-text": "Con el primer inicio, el usuario y el acceso directo que trae el paquete.",
   "toolspackinside-text": "Lo que trae el paquete",
@@ -1717,5 +1717,14 @@
   "toolsnoprice-text": "Precio desconocido",
   "toolscosts-text": "Cuesta",
   "toolssizesleftout-text": "No se muestran los tamaños en los que no puede funcionar.",
-  "toolsnodistros-text": "Aún no hay ninguna distribución."
+  "toolsnodistros-text": "Aún no hay ninguna distribución.",
+  "jobwaiting-text": "Esperando su copia",
+  "backupinuse-text": "Se volvió a iniciar entretanto. Un nuevo intento la detiene.",
+  "quitrunning-title": "¿Salir ahora?",
+  "quitrunning-text": "Esto no ha terminado y se interrumpiría:",
+  "jobgoahead-text": "Dejar que termine",
+  "toolstemplatename-text": "Introduzca un nombre.",
+  "toolstemplatenofile-text": "Windows no permite este nombre para un archivo.",
+  "toolstemplaterename-text": "No se pudo cambiar el nombre de la plantilla.",
+  "byok-otheraddress-text": "La clave anterior es solo para la dirección anterior."
 }

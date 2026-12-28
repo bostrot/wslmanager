@@ -1530,7 +1530,7 @@
   "toolsdiskinfo-text": "Von diesem PC oder aus einer Datei",
   "stilltested-text": "Noch im Test",
   "stilltestedinfo-text": "Schalte ein, was du hier sehen möchtest.",
-  "toolscontainersinfo-text": "Docker und Podman auf diesem PC",
+  "toolscontainersinfo-text": "Was Docker und Podman ausführen",
   "toolskubernetesinfo-text": "Deine Cluster",
   "toolscloudinfo-text": "Auf einen gemieteten Server legen",
   "toolscloudinitinfo-text": "Rezepte für den ersten Start",
@@ -1706,7 +1706,7 @@
   "toolsnewfrom-text": "Neu daraus",
   "toolstemplatetaken-text": "Es gibt schon eine Vorlage mit diesem Namen.",
   "toolspack-text": "Eine Distribution packen",
-  "toolspackinfo-text": "Eine Datei, die sich auf jedem PC mit WSL installieren lässt. Sie wird vorher gestoppt.",
+  "toolspackinfo-text": "Eine Datei, die sich auf jedem PC mit WSL installieren lässt. Die Distribution wird vorher gestoppt.",
   "toolspackinstall-text": "Ein Paket installieren",
   "toolspackinstallinfo-text": "Mit erstem Start, Benutzer und Verknüpfung, die das Paket mitbringt.",
   "toolspackinside-text": "Was das Paket mitbringt",
@@ -1718,5 +1718,14 @@
   "toolsnoprice-text": "Preis unbekannt",
   "toolscosts-text": "Das kostet",
   "toolssizesleftout-text": "Größen, auf denen sie nicht läuft, werden nicht gezeigt.",
-  "toolsnodistros-text": "Es gibt noch keine Distribution."
+  "toolsnodistros-text": "Es gibt noch keine Distribution.",
+  "jobwaiting-text": "Wartet auf die Sicherung",
+  "backupinuse-text": "Sie wurde inzwischen wieder gestartet. Ein neuer Versuch stoppt sie.",
+  "quitrunning-title": "Jetzt beenden?",
+  "quitrunning-text": "Das ist noch nicht fertig und würde abgebrochen:",
+  "jobgoahead-text": "Fertig werden lassen",
+  "toolstemplatename-text": "Bitte geben Sie einen Namen ein.",
+  "toolstemplatenofile-text": "Windows erlaubt diesen Namen für eine Datei nicht.",
+  "toolstemplaterename-text": "Die Vorlage konnte nicht umbenannt werden.",
+  "byok-otheraddress-text": "Der alte Schlüssel gilt nur für die alte Adresse."
 }
