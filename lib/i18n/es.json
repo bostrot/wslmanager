@@ -1553,7 +1553,7 @@
   "versionvalue-text": "versión %s",
   "storageandbackup-text": "Almacenamiento y copias",
   "programs-text": "Programas",
-  "programsinfo-text": "Terminal, editor, VS Code",
+  "programsinfo-text": "La terminal, el editor y VS Code",
   "aiaccess-text": "IA y acceso externo",
   "aiaccessinfo-text": "Clave propia, servidor MCP, página web",
   "otherpc-text": "WSL en otro PC",
