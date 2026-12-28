@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:wsl2distromanager/api/docker_local_image.dart'
-    show DockerImageConfig, imageConfigPrefKey;
+    show imageRefPrefKey, DockerImageConfig, imageConfigPrefKey;
 import 'package:wsl2distromanager/api/downloader.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -394,7 +395,7 @@ class DockerImage {
   Future<void> applySavedConfig(String name, String image,
       {String? tag, Duration timeout = const Duration(seconds: 30)}) async {
     distroName = name;
-    final stem = filename(image, tag);
+    final stem = _claimFilename(image, tag);
     var config = DockerImageConfig.saved(stem);
     if (config == null) {
       try {
@@ -419,7 +420,7 @@ class DockerImage {
   Future<String> _download(
       String image, String path, TotalProgressCallback progressCallback,
       {String? tag}) async {
-    final stem = filename(image, tag);
+    final stem = _claimFilename(image, tag);
     // Handle custom registry
     image = await _setupRegistry(image);
 
@@ -493,7 +494,7 @@ class DockerImage {
     }
 
     // Replace special chars
-    final imageName = filename(image, tag);
+    final imageName = _claimFilename(image, tag);
     final tmpImagePath = (getTmpPath()..cd(imageName)).path;
 
     // Create distro folder
@@ -646,12 +647,25 @@ class DockerImage {
     if (image.split('/').length == 1) {
       image = 'library/$image';
     }
-    final filename = image.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
-    if (tag == null) {
-      return filename;
+    final reference = tag == null ? image : '$image:$tag';
+    final stem = reference.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
+    // `a-b/c` and `a_b/c` would share a file, and `local_` belongs to
+    // [DockerImageRef.fileStem].
+    final owner = prefs.getString(imageRefPrefKey(stem));
+    if ((owner == null || owner == reference) && !stem.startsWith('local_')) {
+      return stem;
     }
-    final tagFilename = tag.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
-    return '${filename}_$tagFilename';
+    final hash = sha256.convert(utf8.encode(reference)).toString();
+    return '${stem}_${hash.substring(0, 8)}';
+  }
+
+  /// [filename], kept for this image from now on.
+  String _claimFilename(String image, String? tag) {
+    final stem = filename(image, tag);
+    if (image.split('/').length == 1) image = 'library/$image';
+    unawaited(prefs.setString(
+        imageRefPrefKey(stem), tag == null ? image : '$image:$tag'));
+    return stem;
   }
 
   /// List local Docker images available on the system.

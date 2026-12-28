@@ -1082,15 +1082,15 @@ systemd = true
       expect(mockShell.lastStartArguments, isNot(contains('--exec')));
     });
 
-    test('start() runs nothing of a start command on Windows itself', () async {
-      wslApi.start('Ubuntu', startCmd: 'run&calc; nginx -g daemon off;');
+    test('start() hands the start command to the instance as it is', () async {
+      wslApi.start('Ubuntu', startCmd: 'run&that; nginx -g daemon off;');
       await Future.delayed(const Duration(milliseconds: 50));
 
       expect(
           mockShell.lastStartArguments
               .skipWhile((arg) => !arg.startsWith('run'))
               .join(' '),
-          'run^&calc; nginx -g daemon off ;/bin/sh');
+          'run^&that; nginx -g daemon off ;/bin/sh');
     });
   });
 
@@ -1455,16 +1455,14 @@ systemd = true
           contains(r'kernel = C:\\Program Files\\WSL\\my kernel'));
     });
 
-    test('a single quote is escaped for PowerShell, not passed through',
+    test('quotes of every kind reach the file as typed',
         () async {
-      const value = "init='/bin/sh -c id'";
+      const value = "init='/bin/sh -c id' ’x’";
       expect(await wslApi.setConfig('kernelCommandLine', value), true);
 
-      // Unescaped, the quote closes the string literal the file is being
-      // carried in and the remainder is parsed as PowerShell code. The script
-      // crosses the wire base64-encoded (remote_command.dart), so look inside.
+      // PowerShell ends a literal at `’` as well as at `'`.
       expect(decodePowerShellScript(mockShell.runCalls.last.last),
-          contains("init=''/bin/sh -c id''"));
+          isNot(contains('/bin/sh')));
       expect((await wslApi.readConfig())['kernelCommandLine'], value);
     });
 

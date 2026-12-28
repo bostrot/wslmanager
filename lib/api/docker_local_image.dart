@@ -123,6 +123,10 @@ class DockerImageRef {
   String toString() => reference;
 }
 
+/// Which image the download [stem] holds. Different references can lead to the
+/// same stem; the later one gets a stem of its own, see [DockerImage.filename].
+String imageRefPrefKey(String stem) => 'ImageRef_${stem.toLowerCase()}';
+
 /// Where the settings of the downloaded image [stem] are kept, so the next
 /// instance made from the same download gets them too.
 String imageConfigPrefKey(String stem) => 'ImageConfig_$stem';
@@ -177,7 +181,7 @@ class DockerImageConfig {
       final rawUser = config['User'] ?? config['user'];
       if (rawUser is String) {
         user = dockerUserName(rawUser);
-        uid = dockerUserUid(rawUser);
+        uid = imageUid(rawUser);
       }
 
       final env = config['Env'] ?? config['env'];

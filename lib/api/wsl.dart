@@ -295,10 +295,6 @@ class WSLApi extends VmBackend {
     return remotePath.substring(0, lastSeparator);
   }
 
-  String _escapePowerShellSingleQuoted(String input) {
-    return input.replaceAll("'", "''");
-  }
-
   /// The remote `.wslconfig`, or null when the host could not be reached.
   ///
   /// The difference matters as much as it does for `/etc/wsl.conf`: an
@@ -336,9 +332,9 @@ class WSLApi extends VmBackend {
   }
 
   Future<void> _writeRemoteWslConfigText(String content) async {
-    final escapedContent = _escapePowerShellSingleQuoted(content);
+    final contentText = powerShellStringExpression(content);
     final script =
-        "\$p = Join-Path \$env:USERPROFILE '.wslconfig'; [IO.File]::WriteAllText(\$p, '$escapedContent', [Text.UTF8Encoding]::new(\$false))";
+        "\$p = Join-Path \$env:USERPROFILE '.wslconfig'; [IO.File]::WriteAllText(\$p, $contentText, [Text.UTF8Encoding]::new(\$false))";
 
     final result = (_broker != null)
         ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
@@ -359,39 +355,15 @@ class WSLApi extends VmBackend {
     }
   }
 
-  /// `mkdir` [path] on the remote host unless it exists. The path is passed
-  /// as a plain token: quoting for the host is [_buildRemoteArgs]'s job, and
-  /// a pre-quoted `"path"` would reach cmd.exe with the quotes doubled.
+  /// Creates [path] on the remote host unless it exists.
   Future<void> _ensureRemoteDirectory(String path) async {
+    final arguments = _buildRemotePowerShell('[void][IO.Directory]::'
+        'CreateDirectory(${powerShellStringExpression(path)})');
     if (_broker != null) {
-      await _broker!.run(ExecutionRequest(
-        command: 'ssh',
-        arguments: _buildRemoteArgs('cmd', [
-          '/c',
-          'if',
-          'not',
-          'exist',
-          path,
-          'mkdir',
-          path,
-        ]),
-      ));
+      await _broker!
+          .run(ExecutionRequest(command: 'ssh', arguments: arguments));
     } else {
-      await shell.run(
-        'ssh',
-        _buildRemoteArgs('cmd', [
-          '/c',
-          'if',
-          'not',
-          'exist',
-          path,
-          'mkdir',
-          path,
-        ]),
-        runInShell: false,
-        stdoutEncoding: systemEncoding,
-        stderrEncoding: systemEncoding,
-      );
+      await shell.run('ssh', arguments, runInShell: false);
     }
   }
 
@@ -509,6 +481,14 @@ class WSLApi extends VmBackend {
     return WslOutput(result.exitCode, result.stdout, result.stderr);
   }
 
+  /// Starts [executable] through cmd.exe, for a window of its own. The only
+  /// place that does, see [cmdCommand].
+  Future<Process> _startInCmd(String executable, List<String> args,
+      {ProcessStartMode mode = ProcessStartMode.normal}) {
+    final (program, escaped) = cmdCommand(executable, args);
+    return shell.start(program, escaped, mode: mode, runInShell: true);
+  }
+
   Future<Process> _startWsl(
     List<String> args, {
     bool runInShell = false,
@@ -516,12 +496,9 @@ class WSLApi extends VmBackend {
     bool allocateTty = false,
   }) {
     if (!_useRemoteWsl) {
-      return shell.start(
-        'wsl',
-        args,
-        runInShell: runInShell,
-        mode: mode,
-      );
+      return runInShell
+          ? _startInCmd('wsl', args, mode: mode)
+          : shell.start('wsl', args, runInShell: false, mode: mode);
     }
 
     return shell.start(
@@ -535,9 +512,8 @@ class WSLApi extends VmBackend {
   /// Byte size of a file on the remote host, or null if it doesn't exist or
   /// the check fails.
   Future<int?> _remoteFileSize(String path) async {
-    final escapedPath = _escapePowerShellSingleQuoted(path);
-    final script =
-        "if (Test-Path -LiteralPath '$escapedPath') { (Get-Item -LiteralPath '$escapedPath').Length }";
+    final script = '\$p = ${powerShellStringExpression(path)}; '
+        r'if (Test-Path -LiteralPath $p) { (Get-Item -LiteralPath $p).Length }';
 
     final result = (_broker != null)
         ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
@@ -665,13 +641,12 @@ class WSLApi extends VmBackend {
       return;
     }
 
-    shell.start(
+    _startInCmd(
         'powershell',
         [
           'Start-Process cmd -ArgumentList "/c wsl --install" -Verb RunAs',
         ],
-        mode: ProcessStartMode.detached,
-        runInShell: true);
+        mode: ProcessStartMode.detached);
   }
 
   /// Start a WSL distro by name
@@ -700,7 +675,10 @@ class WSLApi extends VmBackend {
       // the flattened argv, and that is what keeps the terminal window open
       // after startCmd finishes. Adding `--exec` here would exec `;/bin/sh`
       // as a literal argument instead. See lib/api/wsl_args.dart.
-      wslArgs.addAll(startCommandArgs(startCmd));
+      //
+      // `--` ends wsl.exe's own options: the command may begin with one.
+      final command = startCommandArgs(startCmd);
+      if (command.isNotEmpty) wslArgs.addAll(['--', ...command]);
     }
 
     // When remote, `args` must include the literal 'ssh' executable token:
@@ -715,8 +693,14 @@ class WSLApi extends VmBackend {
 
     String executable = 'start';
     String? terminal = prefs.getString('Terminal');
-    if (terminal != null && terminal.isNotEmpty) {
-      executable = terminal;
+    List<String> leading = const [];
+    if (terminal != null && terminal.trim().isNotEmpty) {
+      final (program, options) =
+          terminalCommand(terminal, Platform.environment);
+      if (canHandToTerminal(program, args)) {
+        executable = program;
+        leading = options;
+      }
     }
 
     // A distro's colours, font and opacity live in its Windows Terminal
@@ -731,7 +715,7 @@ class WSLApi extends VmBackend {
       remote: _useRemoteWsl,
     );
     executable = launch.executable;
-    args = launch.arguments;
+    args = [...leading, ...launch.arguments];
 
     if (Platform.isLinux) {
       await _startLinuxTerminal(args);
@@ -748,8 +732,7 @@ class WSLApi extends VmBackend {
       return;
     }
 
-    await shell.start(executable, escapeCmdArgs(args),
-        mode: ProcessStartMode.detached, runInShell: true);
+    await _startInCmd(executable, args, mode: ProcessStartMode.detached);
     if (kDebugMode) {
       print("Done starting $distribution");
     }
@@ -801,8 +784,7 @@ class WSLApi extends VmBackend {
       return '';
     }
 
-    Process results = await shell.start('start', argsRc,
-        mode: ProcessStartMode.normal, runInShell: true);
+    Process results = await _startInCmd('start', argsRc);
     return results.stdout.toString();
   }
 
@@ -822,7 +804,11 @@ class WSLApi extends VmBackend {
       final raw = result.stdout;
       final home =
           (raw is List<int> ? utf8Convert(raw) : raw.toString()).trim();
-      return home.startsWith('/') ? home : '';
+      // The instance writes this, and it ends up in two command lines.
+      return home.startsWith('/') &&
+              !home.contains(RegExp(r'''[\s;&|<>()$`\\"'*?!%^~#{}\[\]]'''))
+          ? home
+          : '';
     } catch (error, stack) {
       logError(error, stack, null);
       return '';
@@ -867,8 +853,7 @@ class WSLApi extends VmBackend {
 
     // /b keeps `start` from opening a console window that sticks around for
     // as long as the VS Code launcher runs.
-    shell.start('start', ['/b', ...args],
-        mode: ProcessStartMode.normal, runInShell: true);
+    _startInCmd('start', ['/b', ...args]);
   }
 
 
@@ -964,8 +949,7 @@ class WSLApi extends VmBackend {
     }
 
     String editor = prefs.getString('Editor') ?? 'notepad.exe';
-    shell.start('start', ['""', editor, getWslConfigPath()],
-        mode: ProcessStartMode.normal, runInShell: true);
+    _startInCmd('start', ['', editor, getWslConfigPath()]);
   }
 
   /// Launch [command] in a fresh Terminal.app window — macOS's stand-in for
@@ -1101,58 +1085,12 @@ class WSLApi extends VmBackend {
 
     final path = getInstancePath(distribution).path;
     if (Platform.isWindows) {
-      await shell.start('start', ['explorer.exe', path],
-          mode: ProcessStartMode.normal, runInShell: true);
+      await _startInCmd('start', ['explorer.exe', path]);
       return;
     }
 
     await shell.start('xdg-open', [path],
         mode: ProcessStartMode.detached, runInShell: false);
-  }
-
-  /// Start Windows Terminal or PowerShell
-  void startWindowsTerminal(String distribution) async {
-    // See start() for why 'ssh' must be included explicitly here.
-    List<String> launchWslHome = _useRemoteWsl
-        ? ['ssh', ..._buildRemoteArgs('wsl', ['-d', distribution, '--cd', '~'])]
-        : ['wsl', '-d', distribution, '--cd', '~'];
-
-    if (_useRemoteWsl && Platform.isLinux) {
-      await _startLinuxTerminal(launchWslHome);
-      return;
-    }
-    if (_useRemoteWsl && Platform.isMacOS) {
-      await _startMacosTerminal(launchWslHome);
-      return;
-    }
-
-      try {
-        // Run windows terminal in same window wt -w 0 nt, dressed in the
-        // instance's own profile.
-        final launch = _terminalLauncher.resolve(
-          instance: distribution,
-          executable: 'wt',
-          arguments: launchWslHome,
-          remote: _useRemoteWsl,
-        );
-        var args = [launch.executable, ...launch.arguments];
-
-        if (_broker != null) {
-          await _broker!.run(ExecutionRequest(command: 'start', arguments: args));
-        } else {
-          await shell.run('start', args);
-        }
-      } catch (_) {
-        // Windows Terminal not installed
-        Notify.message('openwithwt-not-found-error'.i18n());
-
-        var args = ['powershell', '-noexit', '-command', launchWslHome.join(' ')];
-        if (_broker != null) {
-          await _broker!.run(ExecutionRequest(command: 'start', arguments: args, runInShell: true));
-        } else {
-          await shell.run('start', args, runInShell: true);
-        }
-      }
   }
 
   /// [path] of a file the WSL service is to read, as it can find it from
@@ -1593,7 +1531,6 @@ class WSLApi extends VmBackend {
   Future<String> execCmdAsRoot(String distribution, String cmd) async {
     ProcessResult results = await _runWsl(
         wslShellArgs(distribution, cmd, user: 'root'),
-        runInShell: false,
         stdoutEncoding: utf8,
         stderrEncoding: utf8);
     return results.stdout;
@@ -1635,7 +1572,7 @@ class WSLApi extends VmBackend {
         // See start() for why 'ssh' must be included explicitly here.
         // The command is part of what the host runs, so it joins the wsl
         // argv before _buildRemoteArgs wraps it — see startVSCode.
-        final wslArgs = <String>['-d', distribution, ...splitShellArgs(cmd)];
+        final wslArgs = <String>['-d', distribution, '--', ...splitShellArgs(cmd)];
         args = _useRemoteWsl
             ? ['ssh', ..._buildRemoteArgs('wsl', wslArgs, allocateTty: true)]
             : ['wsl', ...wslArgs];
@@ -1649,9 +1586,8 @@ class WSLApi extends VmBackend {
           // `""` is the console title `start` would otherwise take the first
           // quoted argument for; `/wait` is what makes the exit code below
           // belong to the password prompt rather than to `start` itself.
-          Process result = await shell.start(
-              'start', ['', '/wait', ...escapeCmdArgs(args)],
-              mode: ProcessStartMode.normal, runInShell: true);
+          Process result =
+              await _startInCmd('start', ['', '/wait', ...args]);
           exitCode = await result.exitCode;
         }
         processes.add(exitCode);
@@ -1662,7 +1598,7 @@ class WSLApi extends VmBackend {
         // wsl.exe's default-shell re-parse to choke on. Hand the whole string
         // to `bash -c` instead. See lib/api/wsl_args.dart.
         args = wslShellArgs(distribution, cmd);
-        ProcessResult result = await _runWsl(args, runInShell: false);
+        ProcessResult result = await _runWsl(args);
         exitCode = result.exitCode;
         processes.add(exitCode);
       }
@@ -2171,7 +2107,6 @@ exit 0''';
     return _runWsl(
       wslShellArgs(distribution, buildUserSetupScript(user),
           user: 'root', shell: 'sh'),
-      runInShell: false,
     );
   }
 
@@ -2190,7 +2125,6 @@ exit 0''';
     final result = await _runWsl(
       wslShellArgs(distribution, 'passwd -S $user 2>/dev/null',
           user: 'root', shell: 'sh'),
-      runInShell: false,
     );
     if (result.exitCode != 0) return null;
     final fields = result.stdout.toString().trim().split(RegExp(r'\s+'));
@@ -2292,7 +2226,7 @@ exit 0''';
   /// query fails (non-Windows, unmapped drive, permission error).
   Future<int?> freeSpaceBytes(String path) async {
     if (!Platform.isWindows) return null;
-    final escaped = _escapePowerShellSingleQuoted(path);
+    final drive = powerShellStringExpression(path);
     try {
       final result = (_broker != null)
           ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
@@ -2300,13 +2234,13 @@ exit 0''';
               arguments: [
                 '-NoProfile',
                 '-Command',
-                "[System.IO.DriveInfo]::new('$escaped').AvailableFreeSpace"
+                "[System.IO.DriveInfo]::new($drive).AvailableFreeSpace"
               ],
             )))
           : _ShellResult.fromProcess(await shell.run('powershell', [
               '-NoProfile',
               '-Command',
-              "[System.IO.DriveInfo]::new('$escaped').AvailableFreeSpace"
+              "[System.IO.DriveInfo]::new($drive).AvailableFreeSpace"
             ]));
       if (result.exitCode != 0) return null;
       return int.tryParse(result.stdout.toString().trim());
@@ -2338,17 +2272,15 @@ exit 0''';
         onProgress?.call('compacting-vdisk'.i18n());
         final remoteInstallPath = _remoteInstallPathFor(distribution);
         final vhdxPath = '$remoteInstallPath\\ext4.vhdx';
-        final escapedVhdxPath = _escapePowerShellSingleQuoted(vhdxPath);
         final scriptName =
             'wsl2dm_diskpart_${_remoteSafeComponent(distribution)}.txt';
-        final escapedScriptName = _escapePowerShellSingleQuoted(scriptName);
         final script = """
 \$ErrorActionPreference = 'Stop'
-\$vhdxPath = '$escapedVhdxPath'
+\$vhdxPath = ${powerShellStringExpression(vhdxPath)}
 if (-not (Test-Path -LiteralPath \$vhdxPath)) {
   throw "VHDX file not found: \$vhdxPath"
 }
-\$scriptPath = Join-Path \$env:TEMP '$escapedScriptName'
+\$scriptPath = Join-Path \$env:TEMP (${powerShellStringExpression(scriptName)})
 \$diskpartScript = @"
 select vdisk file="\$vhdxPath"
 attach vdisk readonly
@@ -2437,17 +2369,23 @@ try {
       try {
         // Step 3: Run diskpart with admin privileges
         // We use PowerShell to elevate the process and capture its exit code
+        // (`Stop`: a dismissed prompt is an error, not exit code 0).
+        final compact = r"$ErrorActionPreference = 'Stop'; "
+            r'$p = Start-Process '
+            r'"$([Environment]::SystemDirectory)\diskpart.exe" '
+            '-ArgumentList (${powerShellStringExpression('/s "$scriptPath"')}) '
+            r'-Verb RunAs -Wait -PassThru; exit $p.ExitCode';
         var result = (_broker != null)
             ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
                 command: 'powershell',
                 arguments: [
                   '-Command',
-                  '\$p = Start-Process diskpart -ArgumentList "/s \\"$scriptPath\\"" -Verb RunAs -Wait -PassThru; exit \$p.ExitCode'
+                  compact
                 ],
               )))
             : _ShellResult.fromProcess(await shell.run('powershell', [
                 '-Command',
-                '\$p = Start-Process diskpart -ArgumentList "/s \\"$scriptPath\\"" -Verb RunAs -Wait -PassThru; exit \$p.ExitCode'
+                compact
               ]));
 
         if (result.exitCode != 0) {

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/archive.dart';
 import 'package:wsl2distromanager/api/docker_images.dart';
+import 'package:wsl2distromanager/api/docker_local_image.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 
@@ -268,8 +269,8 @@ void main() {
       ],
     };
 
-    void serve(Object config) {
-      const repo = '$customRegistry/v2/library/nginx';
+    void serve(Object config, {String image = 'library/nginx'}) {
+      final repo = '$customRegistry/v2/$image';
       adapter.responses['token'] = answer({'token': 't'});
       // A tag for several machines, as Docker Hub serves nearly all of them.
       adapter.responses['$repo/manifests/latest'] = answer({
@@ -330,6 +331,28 @@ void main() {
       await dockerImage.applySavedConfig('third', 'library/nginx',
           tag: 'latest');
       expectSettings('third');
+    });
+
+    test('stay with their image when another leads to the same file', () async {
+      serve(config, image: 'my-app/web');
+      await dockerImage.applySavedConfig('one', 'my-app/web', tag: 'latest');
+      final first = dockerImage.filename('my-app/web', 'latest');
+      final second = dockerImage.filename('my_app/web', 'latest');
+      expect(first, 'my_app_web_latest');
+      expect(second, startsWith('my_app_web_latest_'));
+
+      // Its own settings, also after both are known.
+      serve({'config': {}}, image: 'my_app/web');
+      await dockerImage.applySavedConfig('two', 'my_app/web', tag: 'latest');
+      expect(prefs.getString('StartUser_two'), isNull);
+      expect(dockerImage.filename('my-app/web', 'latest'), first);
+      expect(dockerImage.filename('my_app/web', 'latest'), second);
+      expect(prefs.getString('ImageConfig_$second'), isNotNull);
+    });
+
+    test('do not share a file with an image of the local Docker', () {
+      expect(dockerImage.filename('local/x', 'latest'),
+          isNot(DockerImageRef.parse('x:latest').fileStem));
     });
 
     test('are reported missing when nobody can tell', () async {

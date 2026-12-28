@@ -444,25 +444,21 @@ class MockShell implements Shell {
     }
 
     // WSLApi._readRemoteWslConfigText / _writeRemoteWslConfigText. The whole
-    // file crosses the wire inside a PowerShell **single-quoted** string
-    // literal, so the doubled `''` is undone here on the way in: a writer that
-    // stopped escaping would land a truncated script rather than the value.
+    // file crosses the wire as a [powerShellStringExpression].
     if (arguments.contains('-Command') &&
         arguments.isNotEmpty &&
         arguments.last.contains('.wslconfig')) {
       final String script = arguments.last;
-      const String writeMarker = "WriteAllText(\$p, '";
-      const String writeSuffix = "', [Text.UTF8Encoding]::new(\$false))";
+      final write =
+          RegExp(r"WriteAllText\(\$p, .*?FromBase64String\('([^']*)'\)\), \[Text")
+              .firstMatch(script);
 
-      if (script.contains(writeMarker)) {
+      if (write != null) {
         if (remoteWslConfigWriteFails) {
           stderr = 'Access to the path is denied.';
           exitCode = 1;
         } else {
-          final start = script.indexOf(writeMarker) + writeMarker.length;
-          final end = script.lastIndexOf(writeSuffix);
-          remoteWslConfigContents =
-              script.substring(start, end).replaceAll("''", "'");
+          remoteWslConfigContents = decodePowerShellScript(write[1]!);
         }
       } else if (script.contains('Get-Content')) {
         // `Get-Content -Raw` on a file that is not there prints nothing, and

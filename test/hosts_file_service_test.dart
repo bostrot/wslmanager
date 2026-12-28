@@ -13,6 +13,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/hosts_file_service.dart';
+import 'package:wsl2distromanager/api/remote_command.dart';
 import 'package:wsl2distromanager/api/shell.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -477,6 +478,13 @@ void main() {
       expect(script, contains(r"$ErrorActionPreference = 'Stop'"));
       expect(script, contains('-Verb RunAs'));
       expect(script, contains(r'exit $p.ExitCode'));
+    });
+
+    test('the path is a value in the script, not part of it', () {
+      const path = r"C:\Users\O'Neil $(x) `y\Temp\wslm_hosts.bat";
+      final script = HostsFileService.windowsElevationScript(path);
+      expect(script, isNot(contains('Neil')));
+      expect(script, contains(powerShellStringExpression(path)));
     });
 
     test('drops the resolver cache on macOS too', () {

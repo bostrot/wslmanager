@@ -4,52 +4,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wsl2distromanager/api/remote_command.dart';
 import 'package:wsl2distromanager/api/wsl_args.dart';
 
-/// What cmd.exe makes of [line]: the text it hands on, or null when it would
-/// have ended the command at an `&`, `|`, `<` or `>`.
-String? _throughCmd(String line) {
-  // Expanded in one pass: what an expansion leaves is not expanded again.
-  line = line.replaceAll('%cd:~,%', '\u0000');
-  if (RegExp('%[^%\u0000]+%').hasMatch(line)) return null;
-  line = line.replaceAll('\u0000', '');
-  final out = StringBuffer();
-  var quoted = false;
-  for (var i = 0; i < line.length; i++) {
-    final char = line[i];
-    if (char == '"') quoted = !quoted;
-    if (!quoted && char == '^') {
-      if (++i < line.length) out.write(line[i]);
-      continue;
-    }
-    if (!quoted && '&|<>'.contains(char)) return null;
-    out.write(char);
-  }
-  return out.toString();
-}
-
-/// How dart:io writes [args] behind `cmd /c` (`_windowsArgumentEscape`).
-String _dartCommandLine(List<String> args) => [
-      for (final arg in args)
-        arg.contains(RegExp(r'[ \t"]')) ? windowsCommandLine([arg]) : arg
-    ].join(' ');
-
-const List<String> _awkward = [
-  'x&echo INJECTED',
-  'x&calc',
-  'a|b>c<d',
-  'a^b^&c',
-  '(x)',
-  'say "hi" & calc',
-  'one"&calc',
-  '%PATH%',
-  '%CMDCMDLINE:~-1%&calc',
-  r'$(id);`id`',
-  "O'Neil",
-  'Jörg Müller',
-  r'C:\Program Files\x\',
-];
+import 'cmd_model.dart';
 
 void main() {
   group('wslExecArgs', () {
@@ -133,7 +90,7 @@ void main() {
         'true &&  true',
       ]) {
         // A `; ;` is collapsed before the start (list_item.dart).
-        final line = _dartCommandLine(
+        final line = dartCommandLine(
             startCommandArgs(command.replaceAll(RegExp(r';[ ]*;'), ';')));
         final result = await Process.run('/bin/sh', ['-n', '-c', line]);
         expect(result.exitCode, 0, reason: '$line\n${result.stderr}');
@@ -141,15 +98,17 @@ void main() {
     }, skip: Platform.isWindows);
   });
 
-  // A start command may come from a Docker image, and `start` runs in cmd.exe.
+  // `start` is part of cmd.exe, so every argument passes through it.
   group('escapeCmdArgs', () {
     test('cmd.exe hands every argument on unchanged', () {
-      final plain = _dartCommandLine(_awkward);
-      expect(_throughCmd(plain), isNull, reason: 'the model sees the problem');
-      expect(_throughCmd(_dartCommandLine(escapeCmdArgs(_awkward))), plain);
-      for (final arg in _awkward) {
-        expect(_throughCmd(_dartCommandLine(escapeCmdArgs([arg]))),
-            _dartCommandLine([arg]),
+      String? behind(List<String> args) =>
+          throughCmd('echo ${dartCommandLine(args)}')?.substring(5);
+      final plain = dartCommandLine(awkwardArguments);
+      expect(behind(awkwardArguments), isNull,
+          reason: 'the model tells the two apart');
+      expect(behind(escapeCmdArgs(awkwardArguments)), plain);
+      for (final arg in awkwardArguments) {
+        expect(behind(escapeCmdArgs([arg])), dartCommandLine([arg]),
             reason: arg);
       }
     });
@@ -161,11 +120,11 @@ void main() {
 
     test('the real cmd.exe agrees', () async {
       // Not the umlauts: what `echo` prints is in another code page.
-      for (final arg in _awkward.where((a) => !a.contains('ö'))) {
+      for (final arg in awkwardArguments.where((a) => !a.contains('ö'))) {
         final result = await Process.run('echo', escapeCmdArgs([arg]),
             runInShell: true);
         expect((result.stdout as String).trim(),
-            _dartCommandLine([arg]),
+            dartCommandLine([arg]),
             reason: arg);
       }
     }, skip: !Platform.isWindows);

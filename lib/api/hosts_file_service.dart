@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/remote_command.dart';
 import 'package:wsl2distromanager/api/shell.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
@@ -422,7 +423,7 @@ exit /b 0
   /// successful write.
   static String windowsElevationScript(String batPath) =>
       "\$ErrorActionPreference = 'Stop'; "
-      '\$p = Start-Process "$batPath" -Verb RunAs -WindowStyle Hidden '
+      '\$p = Start-Process -FilePath (${powerShellStringExpression(batPath)}) -Verb RunAs -WindowStyle Hidden '
       '-Wait -PassThru; exit \$p.ExitCode';
 
   Future<void> _writeElevatedWindows(String stagedPath) async {

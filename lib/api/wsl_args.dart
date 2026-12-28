@@ -124,19 +124,55 @@ List<String> startCommandArgs(String startCmd) {
   return [...args, background ? '/bin/sh' : ';/bin/sh'];
 }
 
-/// [args] for a `runInShell: true` start on Windows, so that cmd.exe passes
-/// on what it would otherwise act on.
+/// [executable] and [args] for `cmd /c`, which is what `runInShell: true` is
+/// on Windows, so that the program gets every argument as it is written here.
+///
+/// Everything started that way goes through this; test/cmd_command_test.dart
+/// fails on a place that does not.
+(String, List<String>) cmdCommand(String executable, List<String> args) {
+  // A quote at the start of the line makes cmd.exe drop it and the last one.
+  // `start` in front keeps the line as it is; its first argument is a title.
+  if (executable.contains(RegExp(r'[\s"&|<>^()%]'))) {
+    return ('start', escapeCmdArgs(['', executable, ...args]));
+  }
+  return (executable, escapeCmdArgs(args));
+}
+
+/// The program and leading arguments behind the terminal [setting]: the path
+/// of a program, or a command like `wezterm start --`. `%NAME%` stands for an
+/// entry of [environment].
+(String, List<String>) terminalCommand(
+    String setting, Map<String, String> environment) {
+  final names = {
+    for (final entry in environment.entries)
+      entry.key.toUpperCase(): entry.value,
+  };
+  final text = setting.trim().replaceAllMapped(
+      RegExp('%([^%]+)%'), (m) => names[m[1]!.toUpperCase()] ?? m[0]!);
+  if (text.contains(RegExp(r'[\\/:]'))) return (text, const []);
+  final words = text.split(RegExp(r'\s+'));
+  return (words.first, words.sublist(1));
+}
+
+/// Whether [args] reach [terminal], a program from the settings, unchanged.
+///
+/// A batch file goes through cmd.exe once more, with nothing left of the
+/// escaping, so only a program that is certainly none gets everything.
+bool canHandToTerminal(String terminal, List<String> args) =>
+    RegExp(r'(^wt|\.(exe|com))$', caseSensitive: false).hasMatch(terminal) ||
+    !args.any((arg) => arg.contains(RegExp(r'[&|<>^%!"\r\n]')));
+
+/// [args] with what cmd.exe acts on escaped. See [cmdCommand].
 ///
 /// dart:io quotes an argument for the program that receives it, not for the
-/// `cmd /c` in between: an `&` in a start command, which a Docker image may
-/// bring along, ended the `start` and ran the rest on Windows. cmd.exe takes
-/// `^` as an escape outside quotes only, and counts every `"` dart:io writes,
-/// the escaped ones too. `%` is active inside quotes as well and is kept by
-/// putting an expansion to nothing behind it.
+/// `cmd /c` in between. cmd.exe takes `^` as an escape outside quotes only,
+/// and counts every `"` dart:io writes, the escaped ones too. `%` is active
+/// inside quotes as well and is kept by putting an expansion to nothing behind
+/// it. A line break ends the command, so it becomes a space.
 List<String> escapeCmdArgs(List<String> args) {
   var quoted = false;
   return [
-    for (final arg in args)
+    for (final arg in args.map((a) => a.replaceAll(RegExp(r'[\r\n]+'), ' ')))
       () {
         final quotes = arg.contains(RegExp(r'[ \t"]'));
         if (quotes) quoted = !quoted;
