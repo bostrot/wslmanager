@@ -78,6 +78,7 @@ class CreateProgress {
   const CreateProgress({
     required this.phase,
     required this.label,
+    this.amount = '',
     this.fraction,
   });
 
@@ -85,6 +86,9 @@ class CreateProgress {
 
   /// Already translated: this is rendered verbatim.
   final String label;
+
+  /// Size, speed and time left alone, for a bar with its percentage beside it.
+  final String amount;
 
   final double? fraction;
 }
@@ -2068,6 +2072,7 @@ class WSLApi extends VmBackend {
                   formatTransferSize(count),
                   formatTransferSize(speed.round()),
                 ]),
+          amount: describeAmount(count, total, speed),
         ));
       },
     );

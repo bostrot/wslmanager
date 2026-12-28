@@ -3,7 +3,6 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/transfer_progress.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
-import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 
@@ -145,7 +144,8 @@ class LongJob extends ChangeNotifier {
       TransferPhase.importing => JobStep.import,
     };
     if (step == JobStep.export) replace(JobStep.copyDisk, step);
-    at(step, detail: progress.describe(), fraction: progress.fraction);
+    at(step,
+        detail: progress.describe(percent: false), fraction: progress.fraction);
   }
 
   VoidCallback? _bar;
@@ -183,7 +183,7 @@ class LongJobs extends ChangeNotifier {
       _jobs.where((job) => job.item == item).firstOrNull;
 
   /// Whether something works on [item] now, so that its buttons wait. Classic
-  /// keeps to [ActionGuard] alone.
+  /// keeps to its own guard alone.
   bool isAtWork(String item) =>
       DesignChoice.isNext &&
       _jobs.any((job) => job.item == item && !job.failed);

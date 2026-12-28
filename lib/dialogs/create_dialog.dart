@@ -252,7 +252,7 @@ Future<bool> _createInstance(
           isDockerLocalImage ? JobStep.read : JobStep.unpack,
         CreatePhase.importing => JobStep.setup,
       },
-      detail: progress.label,
+      detail: progress.amount.isEmpty ? progress.label : progress.amount,
       fraction: progress.fraction,
     );
   }
