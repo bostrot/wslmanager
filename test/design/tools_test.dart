@@ -285,6 +285,24 @@ void main() {
       expect(find.textContaining('the disk is busy'), findsWidgets);
       await closeDesign(tester);
     });
+
+    testWidgets('and still told after leaving the page', (tester) async {
+      await pumpDesign(tester);
+      final wait = Completer<void>();
+      final disks = pretendDisks()
+        ..failure = Exception('the disk is busy')
+        ..wait = wait;
+      pretendTools(disks: disks);
+      await openPath(tester, '/disk');
+      await tester.tap(keyed('test-mount-submit'));
+      await settle(tester, 3);
+      await openPath(tester, '/tools');
+      wait.complete();
+      await settle(tester, 3);
+      expect(find.byType(ContentDialog), findsNothing);
+      expect(find.textContaining('the disk is busy'), findsOneWidget);
+      await closeDesign(tester);
+    });
   });
 
   group('Kubernetes', () {

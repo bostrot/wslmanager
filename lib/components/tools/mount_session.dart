@@ -177,8 +177,17 @@ class MountSession extends ToolSession {
       }
       return true;
     } catch (e) {
-      if (!context.mounted) return false;
-      return await _explain(context, WslFailure.from(e));
+      final failure = WslFailure.from(e);
+      if (!context.mounted) {
+        // The page was left meanwhile, but the disk is still not there.
+        final what = mode == MountMode.unmount
+            ? 'unmountfailed-text'
+            : 'mountfailed-text';
+        Notify.message('${what.i18n()}: ${failure.shortReason}',
+            severity: InfoBarSeverity.error);
+        return false;
+      }
+      return await _explain(context, failure);
     } finally {
       change(() => loading = false);
     }

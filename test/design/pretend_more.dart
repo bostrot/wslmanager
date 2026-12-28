@@ -35,6 +35,9 @@ class PretendDisks extends MountService {
   /// Thrown by the next command when set.
   Object? failure;
 
+  /// Holds back the answer of mounting a disk.
+  Completer<void>? wait;
+
   void _do(String call) {
     calls.add(call);
     final failure = this.failure;
@@ -58,6 +61,7 @@ class PretendDisks extends MountService {
       String? options,
       String? name,
       bool bare = false}) async {
+    await wait?.future;
     _do('disk $diskPath ${_said(partition, type, options, name, bare)}');
     mounted.add(diskPath.replaceAll(r'\\.\', ''));
   }
