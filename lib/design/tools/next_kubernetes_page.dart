@@ -31,7 +31,6 @@ class _NextKubernetesPageState extends State<NextKubernetesPage> {
   final TextEditingController _find = TextEditingController();
 
   /// The workloads whose pods are shown.
-  final Set<String> _open = {};
 
   @override
   void initState() {
@@ -215,7 +214,7 @@ class _NextKubernetesPageState extends State<NextKubernetesPage> {
     final tokens = DesignTokens.from(context);
     final id = KubeSession.keyOf(workload);
     final busy = _session.isBusy(workload);
-    final open = _open.contains(id);
+    final open = _session.openRows.contains(id);
     return Column(
       key: ValueKey('test-workload-$id'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -231,10 +230,7 @@ class _NextKubernetesPageState extends State<NextKubernetesPage> {
                 color: _color(tokens, workload.health),
               ),
               expanded: open,
-              onPressed: () {
-                setState(() => open ? _open.remove(id) : _open.add(id));
-                if (!open) _session.loadPods(workload);
-              },
+              onPressed: () => _session.toggleRow(workload),
             ),
           ),
           const SizedBox(width: 6),

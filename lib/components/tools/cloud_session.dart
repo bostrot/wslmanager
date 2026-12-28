@@ -269,13 +269,13 @@ class CloudSession extends ToolSession {
           severity: InfoBarSeverity.warning);
       return null;
     }
-    final instances = (await backend.list(false)).all;
-    if (instances.isEmpty) {
-      Notify.message('clouddeploynoinstances-text'.i18n(),
-          severity: InfoBarSeverity.warning);
-      return null;
-    }
     try {
+      final instances = (await backend.list(false)).all;
+      if (instances.isEmpty) {
+        Notify.message('clouddeploynoinstances-text'.i18n(),
+            severity: InfoBarSeverity.warning);
+        return null;
+      }
       return DeployDraft(
         instances: instances,
         catalogue: await provider.catalogue(),

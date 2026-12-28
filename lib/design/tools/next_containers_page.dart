@@ -7,6 +7,7 @@ import 'package:wsl2distromanager/api/containers/container_ports.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/tools/container_draft.dart';
 import 'package:wsl2distromanager/components/tools/container_session.dart';
+import 'package:wsl2distromanager/components/tools/tool_session.dart';
 import 'package:wsl2distromanager/design/add/add_parts.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/beta_tag.dart';
@@ -27,6 +28,8 @@ import 'package:wsl2distromanager/design/tools/tool_parts.dart';
 class NextContainersPage extends StatefulWidget {
   const NextContainersPage({super.key});
 
+  static final KeptForm<ContainerDraft> kept = KeptForm();
+
   @override
   State<NextContainersPage> createState() => _NextContainersPageState();
 }
@@ -42,12 +45,19 @@ class _NextContainersPageState extends State<NextContainersPage> {
   void initState() {
     super.initState();
     plausible.event(page: 'containers');
+    _draft = NextContainersPage.kept.take()?..onCreated = _session.reload;
   }
 
   @override
   void dispose() {
     _session.dispose();
-    _draft?.dispose();
+    final draft = _draft;
+    if (draft != null) {
+      // One that is being created says by itself how it went.
+      draft.creating || draft.isEmpty
+          ? draft.dispose()
+          : NextContainersPage.kept.keep(draft);
+    }
     super.dispose();
   }
 
@@ -154,9 +164,8 @@ class _NextContainersPageState extends State<NextContainersPage> {
                           key: ValueKey(
                               'test-create-engine-${engine.executable}')),
                   ],
-                  onSelected: draft.creating
-                      ? null
-                      : (engine) => draft.engine = engine,
+                  onSelected:
+                      draft.creating ? null : (engine) => draft.engine = engine,
                 ),
               ),
             ),

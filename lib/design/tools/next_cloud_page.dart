@@ -5,6 +5,7 @@ import 'package:wsl2distromanager/api/cloud/cloud_models.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/tools/cloud_session.dart';
+import 'package:wsl2distromanager/components/tools/tool_session.dart';
 import 'package:wsl2distromanager/design/add/add_parts.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/beta_tag.dart';
@@ -24,6 +25,8 @@ import 'package:wsl2distromanager/design/tools/tool_parts.dart';
 class NextCloudPage extends StatefulWidget {
   const NextCloudPage({super.key});
 
+  static final KeptForm<DeployDraft> kept = KeptForm();
+
   @override
   State<NextCloudPage> createState() => _NextCloudPageState();
 }
@@ -39,26 +42,31 @@ class _NextCloudPageState extends State<NextCloudPage> {
   void initState() {
     super.initState();
     plausible.event(page: 'cloud');
+    if (_session.isConnected) _draft = NextCloudPage.kept.take();
   }
 
   @override
   void dispose() {
     _session.dispose();
-    _draft?.dispose();
+    if (_draft case final draft?) NextCloudPage.kept.keep(draft);
     super.dispose();
   }
 
   Future<void> _prepare() async {
     setState(() => _preparing = true);
-    final draft = await _session.prepareDeploy();
-    if (!mounted) {
-      draft?.dispose();
-      return;
+    DeployDraft? draft;
+    try {
+      draft = await _session.prepareDeploy();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _preparing = false;
+          _draft = draft;
+        });
+      } else {
+        draft?.dispose();
+      }
     }
-    setState(() {
-      _preparing = false;
-      _draft = draft;
-    });
   }
 
   void _closeDraft() {

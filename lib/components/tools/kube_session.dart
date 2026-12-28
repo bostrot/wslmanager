@@ -85,6 +85,18 @@ class KubeSession extends ToolSession {
   /// Pods per workload, fetched when its row is first opened.
   final Map<String, Future<List<KubePod>>> _pods = {};
 
+  /// Rows the page shows open. Their pods are asked for whenever they are on
+  /// screen again.
+  final Set<String> openRows = {};
+
+  void toggleRow(KubeWorkload workload) {
+    final key = keyOf(workload);
+    if (openRows.remove(key)) return change();
+    openRows.add(key);
+    change();
+    loadPods(workload);
+  }
+
   String get query => _query;
   String _query = '';
   set query(String value) => change(() => _query = value);
@@ -99,7 +111,9 @@ class KubeSession extends ToolSession {
       _pods[keyOf(workload)];
 
   void chooseContext(String? name) {
-    if (name == null || name == view?.contextName) return;
+    if (name == null || name == (_selectedContext ?? view?.contextName)) {
+      return;
+    }
     _selectedContext = name;
     // The namespace belongs to the old cluster; _read picks the new
     // context's default.
@@ -108,7 +122,9 @@ class KubeSession extends ToolSession {
   }
 
   void chooseNamespace(String? name) {
-    if (name == null || name == view?.namespace) return;
+    if (name == null || name == (_selectedNamespace ?? view?.namespace)) {
+      return;
+    }
     _selectedNamespace = name;
     reload();
   }
@@ -205,8 +221,7 @@ class KubeSession extends ToolSession {
   /// `onStateChanged` a second time and nothing would ask for pods again.
   /// Which is exactly the moment the user most wants to watch them come back.
   void _refreshOpenPods(KubeView view) {
-    if (_pods.isEmpty) return;
-    final open = _pods.keys.toSet();
+    final open = {..._pods.keys, ...openRows};
     _pods.clear();
     for (final workload in view.workloads) {
       final key = keyOf(workload);

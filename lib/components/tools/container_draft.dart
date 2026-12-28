@@ -21,7 +21,7 @@ class ContainerDraft extends ToolSession {
   final List<ContainerEngine> engines;
 
   /// After the engine has accepted the container, for the page to reload.
-  final void Function()? onCreated;
+  void Function()? onCreated;
 
   final TextEditingController image = TextEditingController();
   final TextEditingController name = TextEditingController();
@@ -50,6 +50,9 @@ class ContainerDraft extends ToolSession {
   bool get removeOnExit => _removeOnExit;
   bool _removeOnExit = false;
   set removeOnExit(bool value) => change(() => _removeOnExit = value);
+
+  bool get isEmpty => [image, name, ports, volumes, env, command]
+      .every((box) => box.text.trim().isEmpty);
 
   bool get creating => _creating;
   bool _creating = false;

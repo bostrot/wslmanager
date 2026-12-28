@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/templates.dart';
+import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
 
 /// Name and description of the template [name]; [onSaved] when they changed.
@@ -38,14 +39,17 @@ class _TemplateDialogState extends State<_TemplateDialog> {
     super.dispose();
   }
 
+  /// What Windows refuses: signs, a dot at the end, and names of devices.
+  static final RegExp _noFileName = RegExp(
+      r'[\\/:*?"<>|\x00-\x1f]|\.$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)',
+      caseSensitive: false);
+
   /// The name is the file's name too, and renaming onto another template
   /// would replace that one's file.
   String? _problem(String name) {
-    if (name.isEmpty) return 'errorentername-text'.i18n();
+    if (name.isEmpty) return 'toolstemplatename-text'.i18n();
     if (name == widget.name) return null;
-    if (RegExp(r'[\\/:*?"<>|]').hasMatch(name)) {
-      return 'playbooknameinvalid-text'.i18n();
-    }
+    if (_noFileName.hasMatch(name)) return 'toolstemplatenofile-text'.i18n();
     final taken = Templates()
         .getTemplates()
         .any((other) => other.toLowerCase() == name.toLowerCase());
@@ -61,8 +65,16 @@ class _TemplateDialogState extends State<_TemplateDialog> {
       setState(() => _wrong = wrong);
       return;
     }
-    Navigator.pop(context);
-    await Templates().renameTemplate(widget.name, name);
+    try {
+      await Templates().renameTemplate(widget.name, name);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _wrong = '${'toolstemplaterename-text'.i18n()} '
+            '${friendlyErrorReason(e)}');
+      }
+      return;
+    }
+    if (mounted) Navigator.pop(context);
     await Templates().setTemplateDescription(name, _description.text);
     widget.onSaved();
   }

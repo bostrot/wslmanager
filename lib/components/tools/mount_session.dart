@@ -91,7 +91,11 @@ class MountSession extends ToolSession {
     change();
     try {
       disks = await _service.getPhysicalDisks();
-      if (disks.isNotEmpty) disk = disks.first;
+      // The one that was chosen, unless it was unplugged.
+      final chosen = disk?.deviceId;
+      disk = chosen == null
+          ? disks.firstOrNull
+          : disks.where((found) => found.deviceId == chosen).firstOrNull;
     } finally {
       change(() => loading = false);
     }

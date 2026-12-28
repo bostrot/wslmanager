@@ -19,6 +19,8 @@ import 'package:wsl2distromanager/api/community_scripts.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
 import 'package:wsl2distromanager/api/quick_actions.dart';
 import 'package:wsl2distromanager/design/pro/next_pro_page.dart';
+import 'package:wsl2distromanager/design/tools/next_cloud_page.dart';
+import 'package:wsl2distromanager/design/tools/next_containers_page.dart';
 import 'package:wsl2distromanager/components/snippets/community_catalogue.dart';
 import 'package:wsl2distromanager/api/execution/broker.dart';
 import 'package:wsl2distromanager/api/hosts_file_service.dart';
@@ -463,8 +465,8 @@ class PretendCommunity extends CommunityScripts {
     _script('go-toolchain', 'The newest Go for your user', ['Alpine'], 40),
     _script('node-lts', 'Node.js with npm, long-term support',
         ['Debian', 'Ubuntu'], 12),
-    _script('redis', 'An in-memory store, started with the system',
-        ['Ubuntu'], 200),
+    _script('redis', 'An in-memory store, started with the system', ['Ubuntu'],
+        200),
   ];
 
   @override
@@ -605,6 +607,8 @@ Future<PretendWsl> pumpDesign(
   longJobs.reset();
   AddDraft.current = AddDraft();
   VmDraft.current = VmDraft();
+  NextContainersPage.kept.take()?.dispose();
+  NextCloudPage.kept.take()?.dispose();
   ConfSession.reset();
   KeepAliveService.instance = KeepAliveService(
       broker: ExecutionBroker(shell: api.shell),
@@ -613,8 +617,9 @@ Future<PretendWsl> pumpDesign(
   await tester.runAsync(() => LicenseManager().init());
   rootBundle.clear();
   router.go('/');
-  await tester.pumpWidget(
-      tools == null ? const WSLManager() : WSLManager(aiWorkspaceService: tools));
+  await tester.pumpWidget(tools == null
+      ? const WSLManager()
+      : WSLManager(aiWorkspaceService: tools));
   await settle(tester);
   addTearDown(() {
     longJobs.reset();

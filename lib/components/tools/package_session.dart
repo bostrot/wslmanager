@@ -248,9 +248,14 @@ class PackageSession extends ToolSession {
     if (!isDisposed) await _loadDistro();
   }
 
+  /// A job stops the distribution, and two would write into each other.
+  static bool _isAtWork(String distro) =>
+      longJobs.all.any((job) => job.item == distro && !job.failed);
+
   Future<void> pack() async {
     final distro = selected;
-    if (distro == null) return;
+    // The page may be a new one, while the first run still goes on.
+    if (distro == null || _isAtWork(distro)) return;
     final file = output.text.trim();
     if (file.isEmpty) {
       Notify.message('packagenopath-text'.i18n());
