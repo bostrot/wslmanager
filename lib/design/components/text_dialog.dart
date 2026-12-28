@@ -107,6 +107,19 @@ class _TextDialogState extends State<_TextDialog> {
                   placeholder: widget.placeholder,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: WidgetStatePropertyAll(BoxDecoration(
+                    color: tokens.page,
+                    borderRadius:
+                        BorderRadius.circular(DesignTokens.controlRadius),
+                  )),
+                  foregroundDecoration:
+                      WidgetStateProperty.resolveWith((states) => BoxDecoration(
+                            borderRadius: BorderRadius.circular(
+                                DesignTokens.controlRadius),
+                            border: states.isFocused
+                                ? Border.all(color: tokens.accent, width: 2)
+                                : Border.all(color: tokens.line),
+                          )),
                   onSubmitted: (_) => _save(),
                 ),
               ),

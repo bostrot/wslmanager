@@ -94,6 +94,27 @@ FluentThemeData buildNextTheme({
             borderRadius: BorderRadius.circular(DesignTokens.controlRadius))),
       ),
     ),
+    // fluent_ui takes a shade of the accent that is hard to see in the dark.
+    toggleSwitchTheme: ToggleSwitchThemeData(
+      checkedDecoration: WidgetStateProperty.resolveWith((states) {
+        final fill = states.isDisabled
+            ? tokens.track
+            : states.isHovered || states.isPressed
+                ? Color.lerp(tokens.accent, tokens.text, 0.12)!
+                : tokens.accent;
+        return BoxDecoration(
+          borderRadius: BorderRadius.circular(100),
+          color: fill,
+          // Keeps the knob round, as wide as the one that is off.
+          border: Border.all(color: fill),
+        );
+      }),
+      checkedKnobDecoration: WidgetStateProperty.resolveWith((states) =>
+          BoxDecoration(
+            borderRadius: BorderRadius.circular(100),
+            color: states.isDisabled ? tokens.textQuiet : tokens.onAccent,
+          )),
+    ),
     dialogTheme: ContentDialogThemeData(
       decoration: BoxDecoration(
         color: tokens.popup,

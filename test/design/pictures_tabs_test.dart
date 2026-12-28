@@ -41,9 +41,9 @@ void main() {
       await expectPicture(tester, 'tab-settings-$mode');
 
       await press(tester, 'test-advanced');
-      await press(tester, 'test-explain-automount-enabled');
+      await press(tester, 'test-explain-boot-protectBinfmt');
       await tester.ensureVisible(
-          find.byKey(const ValueKey('test-setting-network-hostname')));
+          find.byKey(const ValueKey('test-keep-running')));
       await settle(tester, 2);
       await expectPicture(tester, 'tab-settings-advanced-$mode');
       await closeDesign(tester);
