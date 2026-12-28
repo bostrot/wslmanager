@@ -6,17 +6,20 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
 import 'package:wsl2distromanager/api/ai_workspace/shared_settings.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
+import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/settings/ai_key_settings.dart';
 import 'package:wsl2distromanager/components/settings/mcp_settings.dart';
 import 'package:wsl2distromanager/components/settings/settings_actions.dart';
 import 'package:wsl2distromanager/components/settings/web_dashboard_settings.dart';
+import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/choice.dart';
 import 'package:wsl2distromanager/design/components/note.dart';
-import 'package:wsl2distromanager/design/components/saved_field.dart';
+import 'package:wsl2distromanager/design/components/text_box.dart';
 import 'package:wsl2distromanager/design/settings/setting.dart';
 import 'package:wsl2distromanager/design/settings/setting_row.dart';
 import 'package:wsl2distromanager/design/settings/settings_host.dart';
+import 'package:wsl2distromanager/design/settings/unsaved_bar.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
@@ -110,7 +113,6 @@ class _AiPageState extends State<AiPage> {
   late final WebDashboardSettings _page;
   late final Listenable _shared;
 
-  /// Looked up early: the last text may be kept while the page goes away.
   AiWorkspaceSharedSettingsService? _workspace;
 
   @override
@@ -121,17 +123,54 @@ class _AiPageState extends State<AiPage> {
     _page = WebDashboardSettings(service: host.web)..read();
     _shared = Listenable.merge([_ai, _server, _page]);
     _workspace = workspaceSharedSettings(context);
+    _ai.baseUrl.addListener(_ai.keepKeyWithAddress);
+    for (final field in [_ai.baseUrl, _ai.apiKey, _ai.model]) {
+      field.addListener(_changed);
+    }
   }
 
   @override
   void dispose() {
+    UnsavedChangesGuard.release(_leave);
     _ai.dispose();
     _server.dispose();
     _page.dispose();
     super.dispose();
   }
 
-  void _keep([String? _]) => _ai.save(_workspace);
+  void _changed() {
+    if (_ai.isSaved) {
+      UnsavedChangesGuard.release(_leave);
+    } else {
+      UnsavedChangesGuard.register(_leave);
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _discard() {
+    _ai.revert();
+    _changed();
+  }
+
+  void _save() {
+    _ai.save(_workspace);
+    _changed();
+    Notify.message('settingssaved-text'.i18n(),
+        severity: InfoBarSeverity.success);
+  }
+
+  Future<bool> _leave() async {
+    if (!mounted || _ai.isSaved) return true;
+    switch (await showUnsavedChangesDialog(context)) {
+      case UnsavedChangesChoice.cancel:
+        return false;
+      case UnsavedChangesChoice.discard:
+        _discard();
+      case UnsavedChangesChoice.save:
+        _save();
+    }
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -142,6 +181,9 @@ class _AiPageState extends State<AiPage> {
             title: 'aiaccess-text'.i18n(),
             settings: aiSettings(),
             target: widget.target,
+            footer: _ai.isSaved
+                ? null
+                : UnsavedBar(onDiscard: _discard, onSave: _save),
             children: [
               _keySection(isPro),
               _mcpSection(isPro),
@@ -186,7 +228,13 @@ class _AiPageState extends State<AiPage> {
           _field(_baseUrl, _ai.baseUrl, 'test-byok-baseurl-input', isPro,
               AiService.defaultByokBaseUrl),
           _field(_apiKey, _ai.apiKey, 'test-byok-apikey-input', isPro, 'sk-...',
-              secret: true),
+              secret: true,
+              below: _ai.keyTakenOut && _ai.apiKey.text.isEmpty
+                  ? Semantics(
+                      liveRegion: true,
+                      child: QuietText('byok-otheraddress-text'.i18n(),
+                          key: const ValueKey('test-byok-key-out')))
+                  : null),
           _field(_model, _ai.model, 'test-byok-model-input', isPro,
               AiService.defaultByokModel,
               below: _ai.modelSuggestions.isEmpty ? null : _models(),
@@ -219,7 +267,8 @@ class _AiPageState extends State<AiPage> {
         ],
       );
 
-  /// Not while typing: every change goes to the installed AI tools as well.
+  /// Kept together with a button: they go to the installed AI tools as well,
+  /// and the new address is nothing for the old key.
   Widget _field(Setting setting, TextEditingController text, String key,
           bool isPro, String example,
           {bool secret = false, Widget? action, Widget? below}) =>
@@ -228,17 +277,19 @@ class _AiPageState extends State<AiPage> {
         shape: ControlShape.field,
         about: isPro ? null : 'byok-locked-text'.i18n(),
         below: below,
-        control: SavedField(
-          boxKey: ValueKey(key),
-          controller: text,
-          label: setting.name,
-          enabled: isPro,
-          obscureText: secret,
-          placeholder: isPro ? example : null,
-          whileTyping: false,
-          onSave: _keep,
-          action: action == null ? null : (_) => action,
-        ),
+        control: Row(children: [
+          Expanded(
+            child: DesignTextBox(
+              key: ValueKey(key),
+              controller: text,
+              label: setting.name,
+              enabled: isPro,
+              obscureText: secret,
+              placeholder: isPro ? example : null,
+            ),
+          ),
+          if (action != null) ...[const SizedBox(width: 8), action],
+        ]),
       );
 
   Widget _models() => Align(
@@ -253,11 +304,7 @@ class _AiPageState extends State<AiPage> {
                   _ai.model.text.isEmpty ? _model.name : _ai.model.text),
             for (final model in _ai.modelSuggestions) Choice(model, model),
           ],
-          onSelected: (model) {
-            _ai.model.text = model;
-            _keep();
-            setState(() {});
-          },
+          onSelected: (model) => _ai.model.text = model,
         ),
       );
 

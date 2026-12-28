@@ -7,7 +7,7 @@ import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/settings/open_settings.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/design/components/design_toggle.dart';
-import 'package:wsl2distromanager/design/components/saved_field.dart';
+import 'package:wsl2distromanager/design/components/text_box.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/design/settings/setting.dart';
 import 'package:wsl2distromanager/design/settings/setting_row.dart';
@@ -269,6 +269,7 @@ void main() {
       await pumpDesign(tester, pro: true);
       await open(tester, '?page=ai');
       await type(tester, 'test-byok-apikey-input', 'pretend');
+      await press(tester, 'test-settings-save');
       expect(prefs.getString('ByokApiKey') ?? prefs.getString('AiApiKey'),
           'pretend');
       await closeDesign(tester);
@@ -276,10 +277,8 @@ void main() {
       await pumpDesign(tester);
       await open(tester, '?page=ai');
       expect(
-          tester
-              .widgetList<SavedField>(find.byType(SavedField))
-              .every((field) => !field.enabled),
-          isTrue);
+          tester.widget<DesignTextBox>(key('test-byok-apikey-input')).enabled,
+          isFalse);
       expect(tester.widget<DesignToggle>(key('test-mcp-toggle')).onChanged,
           isNull);
       await press(tester, 'test-mcp-upgrade');

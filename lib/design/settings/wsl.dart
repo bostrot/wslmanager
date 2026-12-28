@@ -20,7 +20,7 @@ import 'package:wsl2distromanager/design/components/text_box.dart';
 import 'package:wsl2distromanager/design/settings/setting.dart';
 import 'package:wsl2distromanager/design/settings/setting_row.dart';
 import 'package:wsl2distromanager/design/settings/settings_host.dart';
-import 'package:wsl2distromanager/design/tokens.dart';
+import 'package:wsl2distromanager/design/settings/unsaved_bar.dart';
 import 'package:wsl2distromanager/dialogs/wsl_version_dialog.dart';
 
 const _version = Setting('wsl-version', title: 'wslversion-text');
@@ -64,7 +64,7 @@ List<Setting> wslSettings() => [
 
 /// What is the same for every distribution: `.wslconfig`, and WSL's version.
 ///
-/// The one page with a Save button: WSL has to stop before it reads the file.
+/// Has a Save button: WSL has to stop before it reads the file.
 class WslPage extends StatefulWidget {
   const WslPage({super.key, this.target});
 
@@ -192,7 +192,7 @@ class _WslPageState extends State<WslPage> {
           settings: wslSettings(),
           target: widget.target,
           footer:
-              _dirty ? _UnsavedBar(onDiscard: _discard, onSave: _save) : null,
+              _dirty ? UnsavedBar(onDiscard: _discard, onSave: _save) : null,
           children: [
             if (!_loaded)
               const Center(
@@ -455,50 +455,5 @@ class _WslPageState extends State<WslPage> {
         },
       ),
     ]);
-  }
-}
-
-/// Under the page while something is not saved.
-class _UnsavedBar extends StatelessWidget {
-  const _UnsavedBar({required this.onDiscard, required this.onSave});
-
-  final VoidCallback onDiscard;
-  final VoidCallback onSave;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = DesignTokens.from(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-          horizontal: DesignTokens.pagePadding, vertical: 12),
-      decoration: BoxDecoration(
-        color: tokens.card,
-        border: Border(top: BorderSide(color: tokens.line)),
-      ),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        alignment: WrapAlignment.end,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 6),
-            child: Text('unsavedchanges-marker-text'.i18n(),
-                key: const ValueKey('test-settings-dirty')),
-          ),
-          Button(
-            key: const ValueKey('test-settings-discard'),
-            onPressed: onDiscard,
-            child: Text('discardchanges-text'.i18n()),
-          ),
-          FilledButton(
-            key: const ValueKey('test-settings-save'),
-            onPressed: onSave,
-            child: Text('save-text'.i18n()),
-          ),
-        ],
-      ),
-    );
   }
 }

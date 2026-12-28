@@ -48,6 +48,48 @@ class AiKeySettings extends SettingsController {
     autoProvision = AiWorkspaceService.autoProvision;
   }
 
+  String get _keptUrl => prefs.getString('ByokBaseUrl') ?? '';
+  String get _keptModel => prefs.getString('ByokModel') ?? '';
+
+  bool get isSaved =>
+      baseUrl.text.trim() == _keptUrl &&
+      apiKey.text.trim() == service.byokApiKey &&
+      model.text.trim() == _keptModel;
+
+  void revert() {
+    keyTakenOut = false;
+    baseUrl.text = _keptUrl;
+    apiKey.text = service.byokApiKey;
+    model.text = _keptModel;
+  }
+
+  /// The key was emptied because the address leads somewhere else now.
+  bool keyTakenOut = false;
+
+  /// To be called while the address changes. A key is only for the server it
+  /// was entered for: without this, the next test, model list or save would
+  /// hand the old one to the new server.
+  void keepKeyWithAddress() {
+    final kept = service.byokApiKey;
+    final here = _server(baseUrl.text) == _server(_keptUrl);
+    if (!here && kept.isNotEmpty && apiKey.text == kept) {
+      keyTakenOut = true;
+      apiKey.text = '';
+    } else if (here && keyTakenOut) {
+      keyTakenOut = false;
+      if (apiKey.text.isEmpty) apiKey.text = kept;
+    }
+  }
+
+  static String _server(String url) {
+    final text = url.trim();
+    final uri =
+        Uri.tryParse(text.isEmpty ? AiService.defaultByokBaseUrl : text);
+    return uri == null || uri.host.isEmpty
+        ? text
+        : '${uri.scheme}://${uri.host}:${uri.port}'.toLowerCase();
+  }
+
   void setEnabled(bool value) {
     enabled = value;
     changed();
@@ -69,9 +111,15 @@ class AiKeySettings extends SettingsController {
     service.setByokBaseUrl(baseUrl.text);
     service.setByokApiKey(apiKey.text);
     service.setByokModel(model.text);
-    if (workspace != null &&
-        AiWorkspaceSharedSettings.fromAssistant() != before) {
-      unawaited(workspace.applyCurrentAndNotify());
+    keyTakenOut = false;
+    final now = AiWorkspaceSharedSettings.fromAssistant();
+    if (workspace != null && now != before) {
+      unawaited(workspace.applyCurrentAndNotify(
+        // Otherwise a tool would go on with the old key at the new address.
+        dropKey: now.apiKey.isEmpty &&
+            before.apiKey.isNotEmpty &&
+            _server(now.endpoint) != _server(before.endpoint),
+      ));
     }
   }
 

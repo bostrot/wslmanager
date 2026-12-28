@@ -44,21 +44,30 @@ class AiWorkspaceSharedSettings {
   /// that did not set one.
   final String apiKey;
 
+  /// The key a tool may hold belongs to another address than [endpoint], so
+  /// it is taken out although there is no new one.
+  final bool dropKey;
+
   const AiWorkspaceSharedSettings({
     this.endpoint = '',
     this.model = '',
     this.apiKey = '',
+    this.dropKey = false,
   });
+
+  /// Whether the tools are told about the key at all.
+  bool get writesKey => apiKey.isNotEmpty || dropKey;
 
   /// What the assistant is set to right now: its stored base URL, model and
   /// key, with the assistant's own defaults where nothing is stored — so a
   /// tool asks the same endpoint the same question the chat would.
-  factory AiWorkspaceSharedSettings.fromAssistant() {
+  factory AiWorkspaceSharedSettings.fromAssistant({bool dropKey = false}) {
     final assistant = AiService();
     return AiWorkspaceSharedSettings(
       endpoint: assistant.byokBaseUrl,
       model: assistant.byokModel,
       apiKey: assistant.byokApiKey,
+      dropKey: dropKey,
     );
   }
 
@@ -93,10 +102,11 @@ class AiWorkspaceSharedSettings {
       other is AiWorkspaceSharedSettings &&
       other.endpoint == endpoint &&
       other.model == model &&
-      other.apiKey == apiKey;
+      other.apiKey == apiKey &&
+      other.dropKey == dropKey;
 
   @override
-  int get hashCode => Object.hash(endpoint, model, apiKey);
+  int get hashCode => Object.hash(endpoint, model, apiKey, dropKey);
 }
 
 /// Whether [value] can sit on a shell line.
@@ -192,7 +202,7 @@ final Map<AiWorkspaceTool, _Binding> _bindings = {
       'provider.$kSharedProviderId.npm': '@ai-sdk/openai-compatible',
       'provider.$kSharedProviderId.name': kSharedProviderName,
       'provider.$kSharedProviderId.options.baseURL': settings.endpoint,
-      if (settings.apiKey.isNotEmpty)
+      if (settings.writesKey)
         'provider.$kSharedProviderId.options.apiKey': settings.apiKey,
       'provider.$kSharedProviderId.models': {
         settings.model: {'name': settings.model},
@@ -217,7 +227,7 @@ final Map<AiWorkspaceTool, _Binding> _bindings = {
       return {
         'models.providers.$kSharedProviderId': {
           'baseUrl': settings.endpoint,
-          if (settings.apiKey.isNotEmpty) 'apiKey': settings.apiKey,
+          if (settings.writesKey) 'apiKey': settings.apiKey,
           'api': 'openai-completions',
           'models': [...kept, _openClawModelEntry(settings.model)],
         },
@@ -236,7 +246,7 @@ final Map<AiWorkspaceTool, _Binding> _bindings = {
       'hermes config set model.provider custom',
       'hermes config set model.base_url ${shellQuote(settings.endpoint)}',
       'hermes config set model.default ${shellQuote(settings.model)}',
-      if (settings.apiKey.isNotEmpty)
+      if (settings.writesKey)
         'hermes config set model.api_key ${shellQuote(settings.apiKey)}',
     ].join(' && '),
   ),
@@ -349,13 +359,35 @@ class AiWorkspaceSharedSettingsService {
   /// installed tool and reports through [Notify] — for the caller with no
   /// result list of its own, Settings saving new values. Nothing is written
   /// while nothing is set up.
-  Future<List<SharedSettingsResult>> applyCurrentAndNotify() async {
+  ///
+  /// One at a time: pushes side by side could end in any order and leave a
+  /// tool on the older values. One that is asked for meanwhile joins the
+  /// running one, which goes on until the tools have the newest.
+  Future<List<SharedSettingsResult>> applyCurrentAndNotify(
+      {bool dropKey = false}) {
+    _dropKey = _dropKey || dropKey;
+    _again = true;
+    return _pushing ??= _push().whenComplete(() => _pushing = null);
+  }
+
+  // The service is built anew by every page.
+  static Future<List<SharedSettingsResult>>? _pushing;
+  static bool _again = false;
+  static bool _dropKey = false;
+
+  Future<List<SharedSettingsResult>> _push() async {
     // With AI switched off nothing reaches the workspace distro — this is
     // the one path from Save that would otherwise provision it.
-    if (!AiService.featuresEnabled) return const [];
-    final settings = current();
-    if (!settings.isConfigured) return const [];
-    final results = await applyToAll(settings);
+    var results = const <SharedSettingsResult>[];
+    while (_again) {
+      _again = false;
+      final settings =
+          AiWorkspaceSharedSettings.fromAssistant(dropKey: _dropKey);
+      _dropKey = false;
+      if (!AiService.featuresEnabled) return const [];
+      if (!settings.isConfigured && !settings.dropKey) return const [];
+      results = await applyToAll(settings);
+    }
     for (final result in results) {
       if (result.outcome == SharedSettingsOutcome.failed) {
         _notifyFailure(result);
