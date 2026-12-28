@@ -1,0 +1,128 @@
+import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/design/components/basics.dart';
+import 'package:wsl2distromanager/design/tokens.dart';
+
+/// fluent_ui's text box with the corners and lines of the new design.
+class DesignTextBox extends StatelessWidget {
+  const DesignTextBox({
+    super.key,
+    this.controller,
+    this.focusNode,
+    this.placeholder,
+    this.label,
+    this.prefix,
+    this.suffix,
+    this.enabled = true,
+    this.readOnly = false,
+    this.obscureText = false,
+    this.autofocus = false,
+    this.onChanged,
+    this.onSubmitted,
+  });
+
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+  final String? placeholder;
+
+  /// Its name for a screen reader, where the words next to it are not enough.
+  final String? label;
+  final Widget? prefix;
+  final Widget? suffix;
+  final bool enabled;
+  final bool readOnly;
+  final bool obscureText;
+  final bool autofocus;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTokens.from(context);
+    final corners = BorderRadius.circular(DesignTokens.controlRadius);
+    final box = TextBox(
+      controller: controller,
+      focusNode: focusNode,
+      placeholder: placeholder,
+      placeholderStyle: TextStyle(color: tokens.textQuiet),
+      enabled: enabled,
+      readOnly: readOnly,
+      obscureText: obscureText,
+      autofocus: autofocus,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      prefix: prefix,
+      suffix: suffix,
+      decoration: WidgetStatePropertyAll(BoxDecoration(
+        color: enabled ? tokens.card : tokens.soft,
+        borderRadius: corners,
+        border: Border.all(color: tokens.line),
+      )),
+      foregroundDecoration:
+          WidgetStateProperty.resolveWith((states) => BoxDecoration(
+                borderRadius: corners,
+                border: states.isFocused
+                    ? Border.all(color: tokens.accent, width: 2)
+                    : Border.all(color: tokens.line),
+              )),
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+    );
+    return label == null ? box : Semantics(label: label, child: box);
+  }
+}
+
+/// A [DesignTextBox] to search with: a glass in front, a cross to empty it.
+class FindBox extends StatelessWidget {
+  const FindBox({
+    super.key,
+    required this.controller,
+    required this.placeholder,
+    required this.onChanged,
+    this.boxKey,
+    this.clearKey,
+    this.focusNode,
+    this.autofocus = false,
+    this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final String placeholder;
+  final ValueChanged<String> onChanged;
+  final Key? boxKey;
+  final Key? clearKey;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => DesignTextBox(
+          key: boxKey,
+          controller: controller,
+          focusNode: focusNode,
+          autofocus: autofocus,
+          placeholder: placeholder,
+          prefix: const Padding(
+            padding: EdgeInsetsDirectional.only(start: 13),
+            child: Icon(FluentIcons.search_20_regular, size: 18),
+          ),
+          suffix: controller.text.isEmpty
+              ? null
+              : SymbolButton(
+                  key: clearKey,
+                  icon: FluentIcons.dismiss_20_regular,
+                  label: 'clear-text'.i18n(),
+                  plain: true,
+                  size: 34,
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
+                ),
+          onChanged: onChanged,
+          onSubmitted: onSubmitted,
+        ),
+      );
+}

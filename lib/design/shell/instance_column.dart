@@ -8,6 +8,7 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/instance_actions.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
+import 'package:wsl2distromanager/design/components/text_box.dart';
 import 'package:wsl2distromanager/design/components/page.dart';
 import 'package:wsl2distromanager/design/home/instance_menu.dart';
 import 'package:wsl2distromanager/design/home/list_state.dart';
@@ -200,40 +201,12 @@ class InstanceColumnState extends State<InstanceColumn> {
     );
   }
 
-  Widget _findBox() => TextBox(
-        key: const ValueKey('test-instance-filter'),
+  Widget _findBox() => FindBox(
+        boxKey: const ValueKey('test-instance-filter'),
+        clearKey: const ValueKey('test-instance-filter-clear'),
         controller: _find,
         focusNode: _findFocus,
         placeholder: 'find-text'.i18n(),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-        prefix: const Padding(
-          padding: EdgeInsetsDirectional.only(start: 13),
-          child: Icon(FluentIcons.search_20_regular, size: 18),
-        ),
-        suffix: _controller.query.isEmpty
-            ? null
-            : SymbolButton(
-                key: const ValueKey('test-instance-filter-clear'),
-                icon: FluentIcons.dismiss_20_regular,
-                label: 'clear-text'.i18n(),
-                plain: true,
-                size: 34,
-                onPressed: () => _setQuery(''),
-              ),
-        decoration: WidgetStatePropertyAll(BoxDecoration(
-          color: DesignTokens.from(context).card,
-          borderRadius: BorderRadius.circular(DesignTokens.controlRadius),
-          border: Border.all(color: DesignTokens.from(context).line),
-        )),
-        foregroundDecoration:
-            WidgetStateProperty.resolveWith((states) => BoxDecoration(
-                  borderRadius:
-                      BorderRadius.circular(DesignTokens.controlRadius),
-                  border: states.isFocused
-                      ? Border.all(
-                          color: DesignTokens.from(context).accent, width: 2)
-                      : Border.all(color: DesignTokens.from(context).line),
-                )),
         onChanged: (value) => _controller.query = value,
       );
 
