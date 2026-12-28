@@ -34,8 +34,11 @@ class _DiskTabState extends State<DiskTab> {
     super.initState();
     _disk.addListener(() => setState(() {}));
     // Reading what is inside would start a stopped one.
-    _disk.load(inside: widget.actions.running);
+    _look();
   }
+
+  Future<void> _look() =>
+      widget.actions.running ? _disk.look() : _disk.load(inside: () => false);
 
   @override
   void didUpdateWidget(DiskTab oldWidget) {
@@ -46,7 +49,7 @@ class _DiskTabState extends State<DiskTab> {
         !_disk.loading) {
       // Not now: it tells its listeners, and this is a build.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _disk.load();
+        if (mounted) _disk.look();
       });
     }
   }
@@ -64,33 +67,39 @@ class _DiskTabState extends State<DiskTab> {
   }
 
   /// One of the two things that need the disk for themselves.
-  void _work(String action, Future<bool> Function() job) {
-    final changed = widget.actions.onChanged;
-    actionGuard.run(widget.actions.item, action, () async {
+  void _work(String action, Future<bool> Function() job,
+      {VoidCallback? changed}) {
+    changed ??= widget.actions.onChanged;
+    actionGuard.run(_disk.item, action, () async {
       final done = await job();
       // It is stopped now, and stays so.
-      if (done && mounted) await _disk.load(inside: false);
+      if (done && mounted) await _disk.load(inside: () => false);
       changed?.call();
     });
   }
 
-  void _resize() => showTextDialog(
-        context,
-        title: 'resizedisk-text'.i18n(),
-        about: 'resizediskinfo-text'.i18n(),
-        value: '',
-        placeholder: '256GB',
-        action: 'resizedisk-text'.i18n(),
-        onSave: (text) async {
-          final size = normalizeResizeSize(text);
-          if (size == null) return 'resizediskinvalid-text'.i18n();
-          if (mounted) _work('resize', () => _disk.resize(size));
-          return null;
-        },
-      );
+  void _resize() {
+    // The page behind the dialog can go; what it is about stays.
+    final disk = _disk;
+    final changed = widget.actions.onChanged ?? () {};
+    showTextDialog(
+      context,
+      title: 'resizedisk-text'.i18n(),
+      about: '${distroLabel(disk.item)}\n\n${'resizediskinfo-text'.i18n()}',
+      value: '',
+      placeholder: '256GB',
+      action: 'resizedisk-text'.i18n(),
+      onSave: (text) async {
+        final size = normalizeResizeSize(text);
+        if (size == null) return 'resizediskinvalid-text'.i18n();
+        _work('resize', () => disk.resize(size), changed: changed);
+        return null;
+      },
+    );
+  }
 
   void _freeUp() => widget.actions.cleanup(onCleaning: (cleaning) {
-        if (!cleaning && mounted) _disk.load(inside: false);
+        if (!cleaning && mounted) _disk.load(inside: () => false);
       });
 
   @override

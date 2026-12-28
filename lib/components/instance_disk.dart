@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
@@ -52,8 +54,13 @@ class InstanceDisk extends ChangeNotifier {
   /// `--manage` came with WSL 2.5.
   bool get canManage => capabilities?.supportsManage ?? false;
 
+  /// Reads the numbers, the one from inside only while it runs. The list may
+  /// be some seconds old, so WSL is asked.
+  Future<void> look() =>
+      load(inside: () async => (await _api().listRunning()).contains(item));
+
   /// Reads the numbers. The one from [inside] starts a stopped distribution.
-  Future<void> load({bool inside = true}) async {
+  Future<void> load({FutureOr<bool> Function()? inside}) async {
     loading = true;
     _changed();
     final api = _api();
@@ -64,7 +71,8 @@ class InstanceDisk extends ChangeNotifier {
       // Through the API instance rather than the app-wide singleton, so a
       // test's fake wsl.exe is the one that decides about `--manage`.
       capabilities = await api.capabilities.load();
-      usage = inside ? await api.diskUsage(item) : null;
+      final read = inside == null || await inside();
+      usage = read ? await api.diskUsage(item) : null;
     } finally {
       loading = false;
       _changed();

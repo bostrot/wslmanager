@@ -81,6 +81,8 @@ class InstanceReadings extends ChangeNotifier with WidgetsBindingObserver {
     final api = this.api;
     if (api is! WSLApi) return;
     try {
+      // It may have stopped while the window was hidden.
+      if (!(await api.listRunning()).contains(name)) return;
       final read = await api.diskUsage(name);
       if (_disposed || read == null) return;
       disk = read;
