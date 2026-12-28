@@ -245,7 +245,7 @@ class WslConfigDraft {
   final Map<String, TextEditingController> controllers =
       <String, TextEditingController>{};
 
-  /// The file as it was read, changed in place by [save]. The whole file, not
+  /// The file as it was read or last written. The whole file, not
   /// a flat map: comments, blank lines, key order, unknown keys and the
   /// sections they sit in all survive a round trip
   /// (doc/audit/wsl-docs/ P05-02). Null when it could not be read; then
@@ -301,14 +301,16 @@ class WslConfigDraft {
   /// [applyWslConfigEdits], which is where the diff and its reasoning live.
   /// False when the file could not be written.
   Future<bool> save(WSLApi api) async {
-    final config = file;
-    if (config == null) return true;
-    final before = Map<String, String>.from(_loaded);
-    if (applyWslConfigEdits(config, _loaded, _edits) == 0) return true;
-    final written = await api.writeWslConfig(config);
-    // Still not in the file, so still unsaved.
-    if (!written) _loaded = before;
-    return written;
+    final now = file;
+    if (now == null) return true;
+    // A copy: what was not written must not come along with the next save.
+    final next = WslConfigFile.parse(now.serialize());
+    final loaded = Map<String, String>.from(_loaded);
+    if (applyWslConfigEdits(next, loaded, _edits) == 0) return true;
+    if (!await api.writeWslConfig(next)) return false;
+    file = next;
+    _loaded = loaded;
+    return true;
   }
 
   /// A `.wslconfig` boolean read the way WSL reads it: an absent key means the
