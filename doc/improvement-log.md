@@ -29,13 +29,13 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-21 · User experience · Start, Stop, Keep running and Open terminal from the tray, instance-changing MCP/AI chat tool calls and the web dashboard's card actions update the Home list at once instead of after its next 5 s poll · https://github.com/bostrot/wslmanager/pull/372
 - 2026-12-22 · Bug fix · A Docker image that runs as a uid (`USER 1001`, Bitnami and distroless images) opens as that uid's account from the new instance's `/etc/passwd`, instead of as root behind a "pick a user name yourself" notice; if the uid has no account, the create says so · https://github.com/bostrot/wslmanager/pull/383
 - 2026-12-23 · Accessibility · Status bar messages (started, stopped, failed, downloaded) and the Add instance failure banner are announced to Narrator, NVDA and VoiceOver, with progress paced to one reading every 20 s · https://github.com/bostrot/wslmanager/pull/386
+- 2026-12-28 · Feature · A running container's row has an "Open port 8080" button per published port that opens it in the browser · https://github.com/bostrot/wslmanager/pull/393
 
 ## Lessons from reviews
 
-- None yet: #323–#368 merged without review comments on the code (the two
-  comments on #356/#357 were CI and merge-order notes), no
-  `daily-improvement` PR has been closed unmerged, and the open #372/#383
-  have no comments either (checked 2026-12-23).
+- None yet: #323–#386 merged without review comments on the code (the two
+  comments on #356/#357 were CI and merge-order notes), and no
+  `daily-improvement` PR has been closed unmerged (checked 2026-12-28).
 
 ## Ideas backlog
 
@@ -145,12 +145,14 @@ One line per run of the daily improvement job: date · area · change · PR.
   `--allow-unsafe`), and 3.0.2 reportedly turned the refusal into a warning.
   A per-row action needs that warning in a confirmation, a stopped instance
   and a WSL-version gate, so it is a run of its own.
-- **Don't poll while hidden in the tray.** Home's 5 s `wsl --list` poll keeps
-  running while the window is closed to the tray, which spawns `wsl.exe`
-  around the clock for a window nobody sees. WSL Dashboard
-  (https://gitpedia.pages.dev/changelog/owu/wsl-dashboard, v0.5.0) stops its
-  refresh in that state; ours could pause `reloadEvery5Seconds` while
-  hidden and fire `InstanceChanges.notify()` on show.
+- **Not worth doing: "don't poll while hidden in the tray".** Checked
+  2026-12-28: it already pauses. Flutter turns frames off once the window is
+  hidden or minimised (`AppLifecycleState.hidden`), and Home only lists
+  instances from `build`, so a widget test counted no `list()` call in 30 s
+  hidden and one right after coming back. Two leftovers to check on Windows:
+  whether a start straight into the tray also counts as hidden, and that a
+  service chosen at create time installs only once the window is shown,
+  because `_installPendingRecipes` runs from the same `build`.
 - **More `InstanceChanges` sources.** The container screen's actions and the
   Cloud screen's pull-back (a new local instance) don't notify yet; the
   pull-back should, since it creates an instance Home only finds at its

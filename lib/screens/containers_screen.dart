@@ -1,6 +1,8 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:wsl2distromanager/api/containers/container_models.dart';
+import 'package:wsl2distromanager/api/containers/container_ports.dart';
 import 'package:wsl2distromanager/api/containers/container_service.dart';
 import 'package:wsl2distromanager/dialogs/create_container_dialog.dart';
 import 'package:wsl2distromanager/components/empty_state.dart';
@@ -26,10 +28,13 @@ class ContainerSnapshot {
 /// share is this app's habit of never touching anything without saying so —
 /// removing a container asks first, exactly like unregistering a distro.
 class ContainersPage extends StatefulWidget {
-  const ContainersPage({super.key, this.service});
+  const ContainersPage({super.key, this.service, this.openUrl});
 
   /// Injected by tests; production builds one per page.
   final ContainerService? service;
+
+  /// Injected by tests; production hands the address to the browser.
+  final Future<bool> Function(Uri url)? openUrl;
 
   @override
   State<ContainersPage> createState() => _ContainersPageState();
@@ -89,6 +94,19 @@ class _ContainersPageState extends State<ContainersPage> {
         setState(() => _busy.remove(key));
         _reload();
       }
+    }
+  }
+
+  Future<void> _openPort(PublishedPort port) async {
+    var opened = false;
+    try {
+      // No canLaunchUrl gate: on Windows it says false for working http URLs.
+      opened = await (widget.openUrl?.call(port.url) ??
+          launchUrl(port.url, mode: LaunchMode.externalApplication));
+    } catch (_) {}
+    if (!opened) {
+      Notify.message('openportfailed-text'.i18n(['${port.url}']),
+          severity: InfoBarSeverity.error);
     }
   }
 
@@ -437,6 +455,26 @@ class _ContainersPageState extends State<ContainersPage> {
                 ],
               ),
             ),
+            // Nothing listens behind a stopped or paused container's ports.
+            if (running)
+              for (final port in publishedPorts(container.ports,
+                  remoteHost: _service.remoteHost))
+                Tooltip(
+                  message: '${port.url}',
+                  child: Button(
+                    key: ValueKey(
+                        'test-container-open-${container.ref}-${port.hostPort}'),
+                    onPressed: busy ? null : () => _openPort(port),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(FluentIcons.open_in_new_window),
+                        const SizedBox(width: 10),
+                        Text('openport-text'.i18n(['${port.hostPort}'])),
+                      ],
+                    ),
+                  ),
+                ),
             Button(
               key: ValueKey('test-container-logs-${container.ref}'),
               onPressed: busy ? null : () => _showLogs(context, container),

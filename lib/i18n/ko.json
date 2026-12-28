@@ -1151,6 +1151,8 @@
   "startedcontainer-text": "%s을(를) 시작했습니다",
   "stoppedcontainer-text": "%s을(를) 중지했습니다",
   "restartedcontainer-text": "%s을(를) 다시 시작했습니다",
+  "openport-text": "포트 %s 열기",
+  "openportfailed-text": "브라우저에서 %s을(를) 열 수 없습니다.",
   "resume-text": "재개",
   "resumedcontainer-text": "%s을(를) 재개했습니다",
   "deletedcontainer-text": "컨테이너 %s을(를) 삭제했습니다",

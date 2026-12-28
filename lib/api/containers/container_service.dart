@@ -127,6 +127,11 @@ class ContainerService {
     }
   }
 
+  /// The machine the engine runs on when that is not this one, without the
+  /// SSH user; null for a local engine.
+  String? get remoteHost =>
+      _useRemote ? _remoteTarget.split('@').last : null;
+
   /// The engine the user pinned in settings, or null when they never did.
   ContainerEngine? get preferredEngine {
     try {
