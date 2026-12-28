@@ -1,0 +1,251 @@
+import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:wsl2distromanager/design/components/basics.dart';
+import 'package:wsl2distromanager/design/tokens.dart';
+
+/// A rounded surface. With [rows] it separates them by thin lines.
+class DesignCard extends StatelessWidget {
+  const DesignCard({
+    super.key,
+    required Widget this.child,
+    this.padding = const EdgeInsets.all(20),
+    this.bad = false,
+  }) : rows = null;
+
+  const DesignCard.rows(List<Widget> this.rows, {super.key})
+      : child = null,
+        padding = const EdgeInsets.symmetric(vertical: 4),
+        bad = false;
+
+  final Widget? child;
+  final List<Widget>? rows;
+  final EdgeInsetsGeometry padding;
+
+  /// Something went wrong: a line in the colour for it.
+  final bool bad;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTokens.from(context);
+    final rows = this.rows;
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: tokens.card,
+        borderRadius: BorderRadius.circular(DesignTokens.cardRadius),
+        border: Border.all(
+            color: bad ? tokens.bad : tokens.line, width: bad ? 2 : 1),
+      ),
+      child: rows == null
+          ? child
+          : Column(children: [
+              for (final (index, row) in rows.indexed) ...[
+                if (index > 0) Container(height: 1, color: tokens.line),
+                row,
+              ],
+            ]),
+    );
+  }
+}
+
+/// One line of a [DesignCard.rows]: symbol, name, at most one line about it,
+/// and the value, switch or arrow at the end.
+class DesignRow extends StatelessWidget {
+  const DesignRow({
+    super.key,
+    this.icon,
+    this.leading,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onPressed,
+  });
+
+  final IconData? icon;
+  final Widget? leading;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  /// Opens something; the row then ends in an arrow.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTokens.from(context);
+    final typography = FluentTheme.of(context).typography;
+    final row = LayoutBuilder(
+      builder: (context, box) => Container(
+        constraints: const BoxConstraints(minHeight: 58),
+        alignment: AlignmentDirectional.centerStart,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+        child: _line(context, box, tokens, typography),
+      ),
+    );
+    if (onPressed == null) return MergeSemantics(child: row);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Pressable(
+        onPressed: onPressed,
+        radius: DesignTokens.rowRadius,
+        child: row,
+      ),
+    );
+  }
+
+  Widget _line(BuildContext context, BoxConstraints box, DesignTokens tokens,
+          Typography typography) =>
+      Row(children: [
+        if (leading != null) ...[
+          leading!,
+          const SizedBox(width: 15),
+        ] else if (icon != null) ...[
+          Icon(icon, size: 22, color: tokens.text),
+          const SizedBox(width: 16),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(title, style: typography.bodyStrong),
+              if (subtitle != null && subtitle!.isNotEmpty)
+                Text(subtitle!,
+                    style:
+                        typography.caption?.copyWith(color: tokens.textQuiet)),
+            ],
+          ),
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: 14),
+          // Its own width, but never more than half: the name stays.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+            child: trailing!,
+          ),
+        ],
+        if (onPressed != null) ...[
+          const SizedBox(width: 10),
+          Icon(FluentIcons.chevron_right_20_regular,
+              size: 18, color: tokens.textQuiet),
+        ],
+      ]);
+}
+
+/// A coloured tile that does one thing, with its name on it.
+class ActionTile extends StatelessWidget {
+  const ActionTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.tint,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final Tint tint;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTokens.from(context);
+    final fill = tokens.tint(tint);
+    return Pressable(
+      onPressed: onPressed,
+      radius: DesignTokens.cardRadius,
+      color: fill,
+      hoverColor: Color.lerp(fill, tokens.onTint, 0.08),
+      border: tokens.tint(tint) == tokens.page,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 88),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Icon(icon, size: 24, color: tokens.onTint),
+              const SizedBox(height: 10),
+              Text(label,
+                  style: FluentTheme.of(context)
+                      .typography
+                      .bodyStrong
+                      ?.copyWith(color: tokens.onTint)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How much of something is used.
+class UsageBar extends StatelessWidget {
+  const UsageBar({super.key, required this.value, this.color});
+
+  /// From 0 to 1.
+  final double value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTokens.from(context);
+    return ExcludeSemantics(
+      child: Container(
+        height: 10,
+        decoration: BoxDecoration(
+          color: tokens.track,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        alignment: AlignmentDirectional.centerStart,
+        child: FractionallySizedBox(
+          widthFactor: value.clamp(0.0, 1.0),
+          child: Container(
+            decoration: BoxDecoration(
+              color: color ?? tokens.accent,
+              borderRadius: BorderRadius.circular(5),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The parts of one distribution (Overview, Disk, …).
+class DesignTabs extends StatelessWidget {
+  const DesignTabs({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTokens.from(context);
+    return Wrap(spacing: 6, runSpacing: 6, children: [
+      for (final (index, label) in labels.indexed)
+        Pressable(
+          selected: index == selected,
+          onPressed: () => onSelected(index),
+          color: index == selected ? tokens.text : null,
+          hoverColor: index == selected ? tokens.text : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            child: Text(
+              label,
+              style: FluentTheme.of(context).typography.bodyStrong?.copyWith(
+                  color: index == selected ? tokens.page : tokens.textQuiet),
+            ),
+          ),
+        ),
+    ]);
+  }
+}

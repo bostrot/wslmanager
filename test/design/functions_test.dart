@@ -1,0 +1,118 @@
+import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/nav/router.dart';
+
+import 'support.dart';
+
+/// One thing the app can do, and how to get to it in each design.
+class _Function {
+  const _Function(this.name, {required this.classic, this.next});
+
+  final String name;
+  final List<_Step> classic;
+
+  /// Null while the new design cannot do it yet. The new design is not ready
+  /// for people before every one of these is filled in.
+  final List<_Step>? next;
+}
+
+typedef _Step = Future<void> Function(WidgetTester tester);
+
+_Step _go(String path) => (tester) async {
+      router.go(path);
+      await settle(tester, 4);
+    };
+
+_Step _press(String key) => (tester) async {
+      final target = find.byKey(ValueKey(key));
+      expect(target, findsWidgets, reason: key);
+      await tester.ensureVisible(target.first);
+      await tester.tap(target.first);
+      await settle(tester, 4);
+    };
+
+_Step _sees(String key) => (tester) async =>
+    expect(find.byKey(ValueKey(key)), findsWidgets, reason: key);
+
+_Step _reads(String text) => (tester) async =>
+    expect(find.textContaining(text), findsWidgets, reason: text);
+
+_Step _at(String path) => (tester) async => expect(router.state.uri.path, path);
+
+/// The row of a distribution in Classic, whose buttons are inside.
+_Step _open(String name) => (tester) async {
+      await tester.tap(find.text(name).first);
+      await settle(tester, 4);
+    };
+
+final _functions = [
+  _Function('start or open a terminal',
+      classic: [_sees('test-listitem-start')],
+      next: [_sees('test-home-start'), _sees('test-start-Debian')]),
+  _Function('stop',
+      classic: [_sees('test-listitem-stop')], next: [_sees('test-home-stop')]),
+  _Function('find a distribution',
+      classic: [_sees('test-instance-filter')],
+      next: [_sees('test-instance-filter')]),
+  _Function('add a distribution',
+      classic: [_go('/addinstance'), _at('/addinstance')],
+      next: [_press('test-add-instance'), _at('/addinstance')]),
+  _Function('templates',
+      classic: [_go('/templates'), _reads('Templates')],
+      next: [_go('/tools'), _reads('Templates')]),
+  _Function('packages',
+      classic: [_go('/package'), _reads('package')],
+      next: [_go('/tools'), _reads('packages')]),
+  _Function('attach a disk',
+      classic: [_reads('Mount')], next: [_go('/tools'), _reads('Mount')]),
+  _Function('AI chat',
+      classic: [_press('test-ai-chat-toggle')],
+      next: [_press('test-ai-chat-toggle')]),
+  _Function('snippets',
+      classic: [_go('/quickactions'), _reads('nippet')],
+      next: [_press('test-nav-quickactions'), _reads('nippet')]),
+  _Function('settings of the app',
+      classic: [_go('/settings'), _sees('test-design-next')],
+      next: [_press('test-nav-settings'), _sees('test-design-classic')]),
+  _Function('switch a test feature on',
+      classic: [_go('/settings')],
+      next: [_go('/tools'), _sees('test-experimental-containers')]),
+  _Function('note',
+      classic: [_open('Debian'), _sees('test-listitem-editnote-Debian')]),
+  _Function('address', classic: [_sees('test-listitem-ip-Ubuntu-24.04')]),
+  _Function('copy files',
+      classic: [_open('Debian'), _sees('test-listitem-transfer-Debian')]),
+  _Function('shared folders',
+      classic: [_open('Debian'), _sees('test-listitem-mounts-Debian')]),
+  _Function('make default',
+      classic: [_open('Debian'), _sees('test-listitem-setdefault-Debian')]),
+];
+
+void main() {
+  setUpAll(loadDesignFonts);
+
+  for (final design in AppDesign.values) {
+    testWidgets('each function can be reached, ${design.name}', (tester) async {
+      final missing = <String>[];
+      for (final function in _functions) {
+        final steps =
+            design == AppDesign.classic ? function.classic : function.next;
+        if (steps == null) {
+          missing.add(function.name);
+          continue;
+        }
+        await pumpDesign(tester,
+            design: design, pro: true, size: const Size(1500, 1000));
+        for (final step in steps) {
+          await step(tester);
+        }
+        expect(takeProblems(tester), isEmpty, reason: function.name);
+        router.go('/');
+        await tester.pumpWidget(const SizedBox());
+      }
+      if (kNewDesignReady) expect(missing, isEmpty);
+      await closeDesign(tester);
+    });
+  }
+}

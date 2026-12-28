@@ -4,6 +4,9 @@ import 'package:plausible_analytics/navigator_observer.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
+import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/design/home/next_home_page.dart';
+import 'package:wsl2distromanager/design/tools/more_tools_page.dart';
 import 'package:wsl2distromanager/nav/root_screen.dart';
 import 'package:wsl2distromanager/screens/ai_workspace_screen.dart';
 import 'package:wsl2distromanager/screens/actions_screen.dart';
@@ -65,6 +68,17 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 String? experimentalRedirect(ExperimentalFeature feature) =>
     ExperimentalFeatures.isVisible(feature) ? null : '/';
 
+/// One address, two layouts. Follows a switch of the design at once; the
+/// router alone would keep the page it has already built.
+Widget perDesign({
+  required Widget Function() classic,
+  required Widget Function() next,
+}) =>
+    ValueListenableBuilder(
+      valueListenable: DesignChoice.changed,
+      builder: (context, _, __) => DesignChoice.isNext ? next() : classic(),
+    );
+
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
 final router = GoRouter(
   navigatorKey: rootNavigatorKey,
@@ -85,9 +99,19 @@ final router = GoRouter(
         GoRoute(
           path: '/',
           name: 'home',
-          builder: (context, state) => const HomePage(
-            title: "WSL Manager",
+          builder: (context, state) => perDesign(
+            classic: () => const HomePage(title: "WSL Manager"),
+            next: () => const NextHomePage(),
           ),
+        ),
+
+        /// More tools: a page of the new design. Classic has all of it in
+        /// its pane.
+        GoRoute(
+          path: '/tools',
+          name: 'tools',
+          redirect: (context, state) => DesignChoice.isNext ? null : '/',
+          builder: (context, state) => const MoreToolsPage(),
         ),
 
         /// Settings

@@ -88,6 +88,11 @@ abstract class Shell {
 
 /// Default implementation using dart:io Process
 class ProcessShell implements Shell {
+  /// Takes every call instead, for tests of whole pages: many of them build
+  /// their own API, and none may start a real process.
+  @visibleForTesting
+  static Shell? testShell;
+
   /// Whether [ProcessShell.start] ties a child started in [mode] to the app's
   /// lifetime.
   @visibleForTesting
@@ -105,6 +110,16 @@ class ProcessShell implements Shell {
     Encoding? stdoutEncoding = systemEncoding,
     Encoding? stderrEncoding = systemEncoding,
   }) {
+    final instead = testShell;
+    if (instead != null) {
+      return instead.run(executable, arguments,
+          workingDirectory: workingDirectory,
+          environment: environment,
+          includeParentEnvironment: includeParentEnvironment,
+          runInShell: runInShell,
+          stdoutEncoding: stdoutEncoding,
+          stderrEncoding: stderrEncoding);
+    }
     return Process.run(
       executable,
       arguments,
@@ -127,6 +142,15 @@ class ProcessShell implements Shell {
     bool runInShell = false,
     ProcessStartMode mode = ProcessStartMode.normal,
   }) async {
+    final instead = testShell;
+    if (instead != null) {
+      return instead.start(executable, arguments,
+          workingDirectory: workingDirectory,
+          environment: environment,
+          includeParentEnvironment: includeParentEnvironment,
+          runInShell: runInShell,
+          mode: mode);
+    }
     final process = await Process.start(
       executable,
       arguments,

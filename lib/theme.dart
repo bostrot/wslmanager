@@ -117,6 +117,10 @@ AccentColor get systemAccentColor {
   return Colors.blue;
 }
 
+/// The font both designs write in. Null is the platform's own (Segoe UI on
+/// Windows); a test names one it has loaded, to see letters and not boxes.
+String? appFontFamily;
+
 /// The app's theme, built once per brightness so light and dark cannot drift.
 ///
 /// [tenFootScreen] adds the TV-distance glow; [focusTheme] is what widens the
@@ -132,6 +136,7 @@ FluentThemeData buildAppTheme({
   final base = FluentThemeData(
     brightness: brightness,
     accentColor: accentColor,
+    fontFamily: appFontFamily,
     visualDensity: VisualDensity.standard,
     tooltipTheme: const TooltipThemeData(
       waitDuration: Duration(milliseconds: 50),

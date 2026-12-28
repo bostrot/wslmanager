@@ -43,6 +43,7 @@ import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/components/windows_terminal_settings_section.dart';
 import 'package:wsl2distromanager/components/wsl_size.dart';
+import 'package:wsl2distromanager/design/design_switch.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
 import 'package:wsl2distromanager/dialogs/update_dialog.dart';
 import 'package:wsl2distromanager/dialogs/wsl_version_dialog.dart';
@@ -765,6 +766,7 @@ class SettingsPageState extends State<SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const DesignSwitch(),
         Expander(
           header: Text('generalsettings-text'.i18n()),
           content: _buildGeneralSettings(context),

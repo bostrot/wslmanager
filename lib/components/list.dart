@@ -12,6 +12,7 @@ import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/dialogs/dialogs.dart';
 import 'package:wsl2distromanager/nav/keyboard_shortcuts.dart';
 import 'package:wsl2distromanager/nav/router.dart';
+import 'instance_actions.dart';
 import 'instance_feed.dart';
 import 'list_item.dart';
 import 'helpers.dart';
@@ -204,37 +205,8 @@ class DistroListState extends State<DistroList> {
     if (inFilter) return false;
     final row = _selected == null ? null : _rows[_selected];
     if (row == null || !row.mounted) return false;
-    if ((key == LogicalKeyboardKey.enter ||
-            key == LogicalKeyboardKey.numpadEnter) &&
-        noModifierHeld()) {
-      if (!_listHoldsKeyboard()) return false;
-      row.actions.openOrStart();
-      return true;
-    }
-    if (key == LogicalKeyboardKey.keyT && onlyCommandHeld(shift: true)) {
-      row.actions.openTerminalShortcut();
-      return true;
-    }
-    if (key == LogicalKeyboardKey.keyS && onlyCommandHeld(shift: true)) {
-      row.actions.stopShortcut();
-      return true;
-    }
-    if (key == LogicalKeyboardKey.f2 && noModifierHeld()) {
-      row.actions.rename();
-      return true;
-    }
-    if (key == LogicalKeyboardKey.keyD && onlyCommandHeld()) {
-      row.actions.duplicate();
-      return true;
-    }
-    final delete = macShortcuts
-        ? key == LogicalKeyboardKey.backspace && onlyCommandHeld()
-        : key == LogicalKeyboardKey.delete && noModifierHeld();
-    if (delete) {
-      row.actions.delete();
-      return true;
-    }
-    return false;
+    return runInstanceKey(key, row.actions,
+        enterAllowed: _listHoldsKeyboard());
   }
 
   /// Ctrl+F (Cmd+F on a Mac) jumps to the filter, F5 reloads the list now

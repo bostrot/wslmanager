@@ -1,0 +1,240 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:fluent_ui/fluent_ui.dart' hide Page;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wsl2distromanager/api/experimental_features.dart';
+import 'package:wsl2distromanager/api/pricing.dart';
+import 'package:wsl2distromanager/api/shell.dart';
+import 'package:wsl2distromanager/api/vm/vm_backend.dart';
+import 'package:wsl2distromanager/api/vm/vm_platform.dart';
+import 'package:wsl2distromanager/api/wsl.dart';
+import 'package:wsl2distromanager/components/action_guard.dart';
+import 'package:wsl2distromanager/components/constants.dart';
+import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/unsaved_changes.dart';
+import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/main.dart';
+import 'package:wsl2distromanager/nav/root_screen.dart';
+import 'package:wsl2distromanager/nav/router.dart';
+import 'package:wsl2distromanager/theme.dart';
+
+import '../mocks.dart';
+
+/// Invented distributions, and what each weighs.
+const pretendSizes = {
+  'Ubuntu-24.04': '18.4 GB',
+  'web-dev': '27.6 GB',
+  'Debian': '3.1 GB',
+  'Fedora-43': '6.9 GB',
+  'kali-lab': '14.2 GB',
+  'old-project': '52.4 GB',
+  'Alpine': '0.1 GB',
+};
+
+/// A WSL that only exists in the test: no process is ever started.
+class PretendWsl extends WSLApi {
+  PretendWsl({List<String>? all, List<String>? on})
+      : all = all ?? pretendSizes.keys.toList(),
+        on = on ?? ['Ubuntu-24.04', 'web-dev'],
+        super(shell: MockShell()..distros.addAll(all ?? pretendSizes.keys));
+
+  List<String> all;
+  List<String> on;
+
+  /// Thrown by [list] when set.
+  Object? failure;
+  final List<String> calls = [];
+
+  @override
+  Future<Instances> list(bool showDocker) async {
+    final failure = this.failure;
+    if (failure != null) throw failure;
+    return lastDistroList = Instances(List.of(all), List.of(on));
+  }
+
+  @override
+  Future<List<String>> listRunning() async => on;
+
+  @override
+  Future<void> start(String distribution,
+      {String startPath = '',
+      String startUser = '',
+      String startCmd = ''}) async {
+    calls.add('start $distribution');
+    if (!on.contains(distribution)) on = [...on, distribution];
+  }
+
+  @override
+  Future<String> stop(String distribution) async {
+    calls.add('stop $distribution');
+    on = on.where((name) => name != distribution).toList();
+    return '';
+  }
+
+  @override
+  void startExplorer(String distribution) => calls.add('folder $distribution');
+
+  @override
+  String instanceMetaLabel(String distribution) =>
+      pretendSizes[distribution] ?? '';
+
+  @override
+  InstanceAddress? instanceAddress(String distribution) =>
+      on.contains(distribution) ? const InstanceAddress('172.24.80.7') : null;
+
+  @override
+  void trackAddresses(List<String> running, {void Function()? onChange}) {}
+
+  @override
+  void trackDefaultInstance(List<String> all, {void Function()? onChange}) {}
+
+  @override
+  String? defaultInstance() => 'Ubuntu-24.04';
+}
+
+bool _fontsLoaded = false;
+
+/// Real letters instead of the test font's boxes: Selawik has the widths of
+/// Segoe UI and may be shipped, Segoe UI may not.
+Future<void> loadDesignFonts() async {
+  if (_fontsLoaded) return;
+  _fontsLoaded = true;
+  final text = FontLoader('Selawik');
+  for (final file in ['selawk', 'selawksb', 'selawkb']) {
+    text.addFont(File('test/design/fonts/$file.ttf')
+        .readAsBytes()
+        .then((bytes) => ByteData.view(Uint8List.fromList(bytes).buffer)));
+  }
+  await text.load();
+  appFontFamily = 'Selawik';
+  final manifest =
+      json.decode(await rootBundle.loadString('FontManifest.json')) as List;
+  for (final family in manifest) {
+    final loader = FontLoader(family['family'] as String);
+    for (final font in family['fonts'] as List) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
+/// Lets the frames, futures and assets of the page arrive.
+Future<void> settle(WidgetTester tester, [int rounds = 8]) async {
+  for (var i = 0; i < rounds; i++) {
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// The whole app with [backend] behind it, in one design, language and size.
+Future<PretendWsl> pumpDesign(
+  WidgetTester tester, {
+  AppDesign design = AppDesign.next,
+  bool dark = false,
+  Size size = const Size(1180, 760),
+  double text = 1,
+  String language = 'en',
+  bool pro = false,
+  bool experimental = false,
+  PretendWsl? backend,
+  Map<String, Object> extra = const {},
+}) async {
+  debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = text;
+  final data = Directory.systemTemp.createTempSync('design_test');
+  SharedPreferences.setMockInitialValues({
+    'version': currentVersion,
+    'LastChangelogVersion': currentVersion,
+    'LastMotd': DateTime.now().toIso8601String().substring(0, 10),
+    'AiFeaturesEnabled': pro,
+    'UpdateAutoCheck': false,
+    'language': language,
+    'themeMode': dark ? 'dark' : 'light',
+    'DataPath': data.path,
+    'DistroPath': data.path,
+    DesignChoice.prefKey: design.name,
+    ...extra,
+  });
+  prefs = await SharedPreferences.getInstance();
+  final api = backend ?? PretendWsl();
+  vmBackendBuilder = () => api;
+  ProcessShell.testShell = api.shell;
+  DesignChoice.readyOverride = true;
+  RootPage.windowButtons = false;
+  GlobalVariable.initialSnapshot = null;
+  GlobalVariable.testProEnabled = pro;
+  ExperimentalFeatures.overrideAll = experimental;
+  PricingService.saleOverride = () async => null;
+  UnsavedChangesGuard.reset();
+  actionGuard.reset();
+  rootBundle.clear();
+  router.go('/');
+  await tester.pumpWidget(const WSLManager());
+  await settle(tester);
+  addTearDown(() {
+    data.deleteSync(recursive: true);
+    vmBackendBuilder = defaultVmBackendBuilder;
+    ProcessShell.testShell = null;
+    DesignChoice.readyOverride = null;
+    RootPage.windowButtons = null;
+    GlobalVariable.initialSnapshot = null;
+    GlobalVariable.testProEnabled = false;
+    GlobalVariable.aiPanel.value = false;
+    ExperimentalFeatures.overrideAll = null;
+    PricingService.saleOverride = null;
+    tester.view.reset();
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+  });
+  return api;
+}
+
+/// Takes the app down again; every test that pumped it ends with this.
+Future<void> closeDesign(WidgetTester tester) async {
+  router.go('/');
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(minutes: 2));
+  debugDefaultTargetPlatformOverride = null;
+}
+
+/// Everything drawn past an edge since the last look.
+List<String> takeProblems(WidgetTester tester) {
+  final problems = <String>[];
+  for (Object? error; (error = tester.takeException()) != null;) {
+    problems.add(error is FlutterError ? error.toStringDeep() : '$error');
+  }
+  return problems;
+}
+
+/// The picture under test/design/pictures, compared so that another machine's
+/// smoothing of letters does not count as a change.
+Future<void> expectPicture(WidgetTester tester, String name) async {
+  if (!Platform.isMacOS) return;
+  final previous = goldenFileComparator;
+  goldenFileComparator = _Forgiving(
+      Uri.file('${Directory.current.path}/test/design/pictures_test.dart'));
+  try {
+    await expectLater(
+        find.byType(WSLManager), matchesGoldenFile('pictures/$name.png'));
+  } finally {
+    goldenFileComparator = previous;
+  }
+}
+
+class _Forgiving extends LocalFileComparator {
+  _Forgiving(super.testFile);
+
+  @override
+  Future<bool> compare(Uint8List imageBytes, Uri golden) async {
+    final result = await GoldenFileComparator.compareLists(
+        imageBytes, await getGoldenBytes(golden));
+    if (result.passed || result.diffPercent <= 0.01) return true;
+    throw FlutterError(await generateFailureOutput(result, golden, basedir));
+  }
+}

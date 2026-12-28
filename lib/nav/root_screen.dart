@@ -25,6 +25,9 @@ import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/status_announcer.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
+import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/design/shell/destinations.dart';
+import 'package:wsl2distromanager/design/shell/next_shell.dart';
 import 'package:wsl2distromanager/dialogs/bug_dialog.dart';
 import 'package:wsl2distromanager/main.dart';
 import 'package:wsl2distromanager/nav/init.dart';
@@ -41,6 +44,11 @@ class RootPage extends StatefulWidget {
     required this.shellContext,
     required this.state,
   }) : super(key: key);
+
+  /// Over the platform's own answer, for tests: the buttons ask the window
+  /// plugin, which a test has none of.
+  @visibleForTesting
+  static bool? windowButtons;
 
   final Widget child;
   final BuildContext? shellContext;
@@ -75,6 +83,10 @@ class RootPageState extends State<RootPage> with WindowListener {
     GlobalVariable.sandboxChat,
     AiService.featuresChanged,
   ]);
+
+  /// Keeps what is typed into the chat when the page or the design around it
+  /// changes.
+  final GlobalKey _dockKey = GlobalKey(debugLabel: 'chat-dock');
 
   String status = '';
   bool loading = false;
@@ -141,6 +153,7 @@ class RootPageState extends State<RootPage> with WindowListener {
     AiService.featuresChanged.addListener(_onLicenseChanged);
     // And the experimental destinations when one is switched on or off.
     ExperimentalFeatures.generation.addListener(_onLicenseChanged);
+    DesignChoice.changed.addListener(_onLicenseChanged);
     initRoot(statusMsg);
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => adoptKeyboardFocus());
@@ -182,6 +195,7 @@ class RootPageState extends State<RootPage> with WindowListener {
     LicenseManager().removeListener(_onLicenseChanged);
     AiService.featuresChanged.removeListener(_onLicenseChanged);
     ExperimentalFeatures.generation.removeListener(_onLicenseChanged);
+    DesignChoice.changed.removeListener(_onLicenseChanged);
     searchController.dispose();
     searchFocusNode.dispose();
     shellFocusScope.dispose();
@@ -208,6 +222,37 @@ class RootPageState extends State<RootPage> with WindowListener {
     // it was built with while a newly picked language was still loading.
     Localizations.localeOf(context);
 
+    final onBack =
+        widget.shellContext == null || !router.canPop() ? null : _back;
+    if (DesignChoice.isNext) {
+      final path = widget.state.uri.path;
+      final isMac = !kIsWeb && Platform.isMacOS;
+      final drawsButtons = RootPage.windowButtons ?? !(kIsWeb || isMac);
+      return AppShortcuts(
+        destinations: () => [
+          for (final place in nextDestinations()) place.toPaneItem(),
+        ],
+        currentPath: () => path,
+        child: FocusTraversalGroup(
+          policy: shellTraversalPolicy,
+          child: FocusScope(
+            node: shellFocusScope,
+            child: NextShell(
+              page: _pageArea(path),
+              currentPath: path,
+              onBack: onBack,
+              leadingInset: isMac && RootPage.windowButtons == null
+                  ? ShellTitleBar.macTrafficLightInset
+                  : 0,
+              windowButtons: drawsButtons
+                  ? const WindowButtons(height: NextShell.titleBarHeight)
+                  : null,
+            ),
+          ),
+        ),
+      );
+    }
+
     final navigationView = NavigationView(
       key: viewKey,
       titleBar: ShellTitleBar(
@@ -216,80 +261,13 @@ class RootPageState extends State<RootPage> with WindowListener {
         // still a tab stop on every screen and still rendered near-white —
         // enabled-looking — in dark (audit IA-03, LN-13), so it is only built
         // when it can actually do something.
-        onBack: widget.shellContext == null || !router.canPop() ? null : _back,
+        onBack: onBack,
+        windowButtons: RootPage.windowButtons,
       ),
       paneBodyBuilder: (item, child) {
         final name =
             item?.key is ValueKey ? (item!.key as ValueKey).value : null;
-        // A column rather than a stack: overlaid at the bottom, the status bar
-        // covered the Create / Cancel row outright on a short window, and the
-        // user had no way to move it.
-        // The page plus its status/notification bar. On a short window the
-        // bar used to overlay the page bottom; as a column child it takes its
-        // own row instead.
-        final statusBar = statusBuilder(
-          status,
-          statusWidget,
-          loading,
-          statusLeading,
-          statusSeverity,
-          clearStatus,
-        );
-        final pageWithStatus = Column(
-          children: [
-            Expanded(child: widget.child),
-            statusBar,
-          ],
-        );
-
-        // The AI chat is docked here, at the shell, rather than inside the
-        // home page — so the status bar above sits to the *left* of the dock
-        // instead of sliding underneath it and colliding with the panel's own
-        // input and the chat button (the design the user flagged). On every
-        // page, not just home: a sandbox chat is opened from the AI Workspace
-        // page and stays put while the user moves around — a dock the user
-        // can keep "in the background", unlike the modal it replaces.
-        final body = ListenableBuilder(
-          listenable: _dockListenable,
-          builder: (context, _) {
-            if (!GlobalVariable.aiPanel.value || !AiService.featuresEnabled) {
-              return pageWithStatus;
-            }
-            var sandbox = GlobalVariable.sandboxChat.value;
-            // A sandbox deleted while docked (any path — the button, the MCP
-            // tool) must not leave a dead transcript on screen.
-            if (sandbox != null && !SandboxService().isSandbox(sandbox)) {
-              sandbox = null;
-              WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => GlobalVariable.sandboxChat.value = null);
-            }
-            // The dock owns the split: its width is draggable and
-            // remembered, and expanding it gives the chat the whole page
-            // area while the navigation pane stays put (ai-tasks#104).
-            final docked = sandbox;
-            return AiChatDock(
-              page: widget.child,
-              statusBar: statusBar,
-              panelBuilder: (context, expanded, toggleExpanded) =>
-                  // Keyed: switching between the assistant and a sandbox
-                  // session swaps the panel state instead of mixing them.
-                  AiChatPanel(
-                key: ValueKey('chat-${docked ?? 'main'}'),
-                sandbox: docked == null ? null : SandboxChat.of(docked),
-                onClose: () => GlobalVariable.aiPanel.value = false,
-                expanded: expanded,
-                onToggleExpanded: toggleExpanded,
-              ),
-            );
-          },
-        );
-
-        return ShellBodyScope(
-          child: FocusTraversalGroup(
-            key: ValueKey('body$name'),
-            child: body,
-          ),
-        );
+        return _pageArea(name);
       },
       pane: NavigationPane(
         size: const NavigationPaneSize(openWidth: 220),
@@ -321,6 +299,81 @@ class RootPageState extends State<RootPage> with WindowListener {
       child: FocusTraversalGroup(
         policy: shellTraversalPolicy,
         child: FocusScope(node: shellFocusScope, child: navigationView),
+      ),
+    );
+  }
+
+  /// The page with its status bar, and the AI chat beside it. The same in
+  /// both designs; they only frame it.
+  Widget _pageArea(Object? name) {
+    // A column rather than a stack: overlaid at the bottom, the status bar
+    // covered the Create / Cancel row outright on a short window, and the
+    // user had no way to move it.
+    // The page plus its status/notification bar. On a short window the
+    // bar used to overlay the page bottom; as a column child it takes its
+    // own row instead.
+    final statusBar = statusBuilder(
+      status,
+      statusWidget,
+      loading,
+      statusLeading,
+      statusSeverity,
+      clearStatus,
+    );
+    final pageWithStatus = Column(
+      children: [
+        Expanded(child: widget.child),
+        statusBar,
+      ],
+    );
+
+    // The AI chat is docked here, at the shell, rather than inside the
+    // home page — so the status bar above sits to the *left* of the dock
+    // instead of sliding underneath it and colliding with the panel's own
+    // input and the chat button (the design the user flagged). On every
+    // page, not just home: a sandbox chat is opened from the AI Workspace
+    // page and stays put while the user moves around — a dock the user
+    // can keep "in the background", unlike the modal it replaces.
+    final body = ListenableBuilder(
+      listenable: _dockListenable,
+      builder: (context, _) {
+        if (!GlobalVariable.aiPanel.value || !AiService.featuresEnabled) {
+          return pageWithStatus;
+        }
+        var sandbox = GlobalVariable.sandboxChat.value;
+        // A sandbox deleted while docked (any path — the button, the MCP
+        // tool) must not leave a dead transcript on screen.
+        if (sandbox != null && !SandboxService().isSandbox(sandbox)) {
+          sandbox = null;
+          WidgetsBinding.instance.addPostFrameCallback(
+              (_) => GlobalVariable.sandboxChat.value = null);
+        }
+        // The dock owns the split: its width is draggable and
+        // remembered, and expanding it gives the chat the whole page
+        // area while the navigation pane stays put (ai-tasks#104).
+        final docked = sandbox;
+        return AiChatDock(
+          key: _dockKey,
+          page: widget.child,
+          statusBar: statusBar,
+          panelBuilder: (context, expanded, toggleExpanded) =>
+              // Keyed: switching between the assistant and a sandbox
+              // session swaps the panel state instead of mixing them.
+              AiChatPanel(
+            key: ValueKey('chat-${docked ?? 'main'}'),
+            sandbox: docked == null ? null : SandboxChat.of(docked),
+            onClose: () => GlobalVariable.aiPanel.value = false,
+            expanded: expanded,
+            onToggleExpanded: toggleExpanded,
+          ),
+        );
+      },
+    );
+
+    return ShellBodyScope(
+      child: FocusTraversalGroup(
+        key: ValueKey('body$name'),
+        child: body,
       ),
     );
   }
@@ -529,7 +582,9 @@ class ShellAppBarActions extends StatelessWidget {
 }
 
 class WindowButtons extends StatelessWidget {
-  const WindowButtons({Key? key}) : super(key: key);
+  const WindowButtons({super.key, this.height = 50});
+
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -537,7 +592,7 @@ class WindowButtons extends StatelessWidget {
 
     return SizedBox(
       width: 138,
-      height: 50,
+      height: height,
       child: WindowCaption(
         brightness: theme.brightness,
         backgroundColor: Colors.transparent,

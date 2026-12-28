@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
 import 'package:wsl2distromanager/api/quick_actions.dart';
@@ -18,6 +19,7 @@ import 'package:wsl2distromanager/dialogs/dialogs.dart';
 import 'package:wsl2distromanager/dialogs/file_transfer_dialog.dart';
 import 'package:wsl2distromanager/dialogs/guest_access_dialog.dart';
 import 'package:wsl2distromanager/dialogs/snippet_env_dialog.dart';
+import 'package:wsl2distromanager/nav/keyboard_shortcuts.dart';
 
 /// What can be done with one instance: the logic behind the buttons and the
 /// keys, once, for both designs. A design only decides where a button sits.
@@ -382,6 +384,44 @@ class InstanceActions {
               }
             }));
   }
+}
+
+/// Runs what [key] means for the chosen instance: Enter, F2, Delete and the
+/// rest of [AppKeys]. [enterAllowed] is false while a button has the
+/// keyboard, whose own key Enter then is.
+bool runInstanceKey(LogicalKeyboardKey key, InstanceActions actions,
+    {required bool enterAllowed}) {
+  if ((key == LogicalKeyboardKey.enter ||
+          key == LogicalKeyboardKey.numpadEnter) &&
+      noModifierHeld()) {
+    if (!enterAllowed) return false;
+    actions.openOrStart();
+    return true;
+  }
+  if (key == LogicalKeyboardKey.keyT && onlyCommandHeld(shift: true)) {
+    actions.openTerminalShortcut();
+    return true;
+  }
+  if (key == LogicalKeyboardKey.keyS && onlyCommandHeld(shift: true)) {
+    actions.stopShortcut();
+    return true;
+  }
+  if (key == LogicalKeyboardKey.f2 && noModifierHeld()) {
+    actions.rename();
+    return true;
+  }
+  if (key == LogicalKeyboardKey.keyD && onlyCommandHeld()) {
+    actions.duplicate();
+    return true;
+  }
+  final delete = macShortcuts
+      ? key == LogicalKeyboardKey.backspace && onlyCommandHeld()
+      : key == LogicalKeyboardKey.delete && noModifierHeld();
+  if (delete) {
+    actions.delete();
+    return true;
+  }
+  return false;
 }
 
 /// Rename [item]: the row's pencil and F2.
