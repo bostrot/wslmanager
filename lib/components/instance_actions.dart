@@ -243,9 +243,29 @@ class InstanceActions {
     }
   }
 
-  void startInstance() async {
+  Future<void> startInstance() async {
     final hold = _begin('start', until: true);
+    if (hold != null) await _start(hold);
+  }
+
+  /// Stops and starts it, for a setting that is only read at the start.
+  Future<void> restartInstance() async {
+    final hold = _begin('restart');
     if (hold == null) return;
+    try {
+      Notify.message('stoppinginstance-text'.i18n([distroLabel(item)]),
+          loading: true);
+      await api.stop(item);
+    } catch (e) {
+      hold.failed();
+      _failed('stop', 'stopfailed-text'.i18n([distroLabel(item)]), e);
+      _finish(hold);
+      return;
+    }
+    await _start(hold);
+  }
+
+  Future<void> _start(ActionHold hold) async {
     plausible.event(name: "wsl_started");
     String? startPath = prefs.getString('StartPath_$item') ?? '';
     String? startName = prefs.getString('StartUser_$item') ?? '';

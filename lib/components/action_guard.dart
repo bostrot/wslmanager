@@ -84,6 +84,8 @@ class ActionGuard extends ChangeNotifier {
     'template',
     'cleanup',
     'move',
+    'resize',
+    'sparse',
   };
 
   final Map<String, ActionHold> _holds = {};
