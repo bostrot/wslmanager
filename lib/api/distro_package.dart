@@ -322,7 +322,7 @@ class DistroPackager {
   /// deliberately nothing more.
   Future<PackageResult> package(String distro, String outputPath,
       {String format = 'tar.gz'}) async {
-    if (!(await api.capabilities.load()).supportsWslPackages) {
+    if (!(await api.capabilities.load(host: api.host)).supportsWslPackages) {
       return const PackageResult.failure('requires WSL 2.4.4');
     }
 

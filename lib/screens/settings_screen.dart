@@ -5,6 +5,7 @@ import 'package:localization/localization.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:provider/provider.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/background_settings_section.dart';
 import 'package:wsl2distromanager/components/backup_settings_section.dart';
@@ -690,12 +691,7 @@ class SettingsPageState extends State<SettingsPage> {
       prefs.remove("DockerMirror");
     }
 
-    prefs.setBool("UseRemoteWSL", _useRemoteWsl);
-    if (_isRemoteWslTargetValid(remoteTarget)) {
-      prefs.setString("RemoteWSLTarget", remoteTarget);
-    } else {
-      prefs.remove("RemoteWSLTarget");
-    }
+    WslHost.choose(enabled: _useRemoteWsl, target: remoteTarget);
 
     // AI settings. The AI Workspace tools run on the same endpoint, key and
     // model (bostrot/ai-tasks#81): a change here is pushed into every

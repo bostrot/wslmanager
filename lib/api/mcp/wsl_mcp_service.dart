@@ -11,6 +11,7 @@ import 'dart:math';
 
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as io;
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/experimental_features.dart';
 import 'package:wsl2distromanager/api/mcp/cloudflare_tunnel_service.dart';
 import 'package:wsl2distromanager/api/mcp/mcp_server.dart';
@@ -47,8 +48,10 @@ class WslMcpService {
   /// every WslMcpService() must agree on what is running.
   static McpServer? _mcp;
   static int _mcpGeneration = 0;
+  static WslHost? _mcpHost;
 
-  final VmBackend wslApi;
+  final FollowingBackend _backend;
+  VmBackend get wslApi => _backend.value;
   final McpServerFactory serverFactory;
   final CloudflareTunnelService tunnel;
 
@@ -56,7 +59,7 @@ class WslMcpService {
     VmBackend? wslApi,
     McpServerFactory? serverFactory,
     CloudflareTunnelService? tunnel,
-  })  : wslApi = wslApi ?? vmBackend(),
+  })  : _backend = FollowingBackend(wslApi),
         serverFactory = serverFactory ?? _defaultMcpServerFactory,
         tunnel = tunnel ?? CloudflareTunnelService();
 
@@ -159,7 +162,7 @@ class WslMcpService {
   Future<void> start() async {
     if (isRunning) return;
 
-    _terminalManager = WslTerminalManager(wslApi: wslApi);
+    _terminalManager = WslTerminalManager(wslApi: _backend.fixed);
     _mcp = _buildMcp();
 
     final handler = const Pipeline()
@@ -191,6 +194,7 @@ class WslMcpService {
 
   McpServer _buildMcp() {
     _mcpGeneration = ExperimentalFeatures.generation.value;
+    _mcpHost = WslHost.current;
     return McpServer(
       serverName: 'wsl2-distro-manager',
       serverVersion: currentVersion,
@@ -199,10 +203,11 @@ class WslMcpService {
   }
 
   /// The server for this request: the one built at start, or a fresh one
-  /// when an experimental switch has moved since. The terminal manager is
-  /// kept, so open shells survive the rebuild.
+  /// when an experimental switch or the chosen PC has moved since. The
+  /// terminal manager is kept, so open shells survive the rebuild.
   McpServer _currentMcp() {
-    if (_mcpGeneration != ExperimentalFeatures.generation.value) {
+    if (_mcpGeneration != ExperimentalFeatures.generation.value ||
+        _mcpHost != WslHost.current) {
       _mcp = _buildMcp();
     }
     return _mcp!;
@@ -221,7 +226,7 @@ class WslMcpService {
       return Response(400, body: 'Invalid JSON-RPC message');
     }
 
-    final response = await mcp.handle(message);
+    final response = await WslHost.current.run(() => mcp.handle(message));
     if (response == null) {
       // Notification — no reply expected.
       return Response(202);

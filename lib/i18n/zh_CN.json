@@ -668,6 +668,8 @@
   "listfailedremote-text": "无法连接远程 WSL 主机 %s。",
   "listfailedremotehint-text": "请检查主机名、主机是否开机以及 SSH 是否接受你的密钥。你也可以切换回本地 WSL。",
   "remotenotset-text": "未配置",
+  "thispc-text": "这台电脑",
+  "wslhostchanged-text": "此条目来自%s，但应用现在使用的是%s。未执行任何操作。请从当前列表重试。",
   "uselocalwsl-text": "使用本地 WSL",
   "connectingtoremote-text": "正在连接远程 WSL 主机 %s...",
   "stopfailed-text": "无法停止 %s。",

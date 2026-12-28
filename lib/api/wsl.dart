@@ -13,7 +13,6 @@ import 'package:wsl2distromanager/api/app.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/default_instance.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
-import 'package:wsl2distromanager/api/remote_target.dart';
 import 'package:wsl2distromanager/api/package_paths.dart';
 import 'package:wsl2distromanager/api/process_output.dart';
 import 'package:wsl2distromanager/api/rootfs_architecture.dart';
@@ -155,7 +154,8 @@ class WSLApi extends VmBackend {
       ExecutionBroker? broker,
       WslCapabilityService? capabilities,
       ChunkedDownloaderFactory? downloaderFactory,
-      WindowsTerminalLauncher? terminalLauncher})
+      WindowsTerminalLauncher? terminalLauncher,
+      super.host})
       : shell = shell ?? ProcessShell(),
         _broker = broker,
         _hasInjectedShell = shell != null,
@@ -230,34 +230,13 @@ class WSLApi extends VmBackend {
   ExecutionBroker get executionBroker =>
       _broker ?? (_lazyBroker ??= ExecutionBroker(shell: shell));
 
-  bool get _useRemoteWsl {
-    final enabled = prefs.getBool('UseRemoteWSL') ?? false;
-    final target = prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-    return enabled && _isValidRemoteTarget(target);
-  }
+  bool get _useRemoteWsl => host.isRemote;
 
   bool get useRemoteWsl => _useRemoteWsl;
 
-  @override
-  bool get isRemote => _useRemoteWsl;
+  String get remoteTargetLabel => host.target;
 
-  @override
-  String get remoteLabel => remoteTargetLabel;
-
-  String get remoteTargetLabel {
-    final target = prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-    return target;
-  }
-
-  bool _isValidRemoteTarget(String target) => isValidRemoteTarget(target);
-
-  String get _remoteTarget {
-    final target = prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-    if (!_isValidRemoteTarget(target)) {
-      throw StateError('Invalid remote WSL target configured.');
-    }
-    return target;
-  }
+  String get _remoteTarget => host.target;
 
   List<String> get _sshClientOptions => getSshClientOptions();
 
@@ -1853,6 +1832,9 @@ class WSLApi extends VmBackend {
                 onProgress: onProgress,
                 total: total,
                 totalIsEstimate: totalIsEstimate);
+    // Outside the try: cancelled before the import began, there is nothing of
+    // ours to unregister.
+    cancelSignal?.throwIfCancelled();
     ProcessResult results;
     try {
       results = await _runWatched([
@@ -2585,7 +2567,7 @@ try {
   /// missing distro; naming the destructive path before starting it is exactly
   /// what that report asked for.
   Future<bool> supportsNativeMove() async =>
-      (await capabilities.load()).supportsManage;
+      (await capabilities.load(host: host)).supportsManage;
 
   /// Move WSL distro to another location by [distro] and [newPath].
   ///
@@ -2611,6 +2593,12 @@ try {
 
   @visibleForTesting
   static Duration moveDiskReleasePoll = const Duration(seconds: 5);
+
+  /// What a move exports to before it unregisters anything. A name of its own
+  /// each time: a file that is there afterwards is this move's, and never the
+  /// backup an earlier, failed one told the user to keep.
+  static String _moveExportName() =>
+      '${DateTime.now().microsecondsSinceEpoch}-export.ext4';
 
   Future<String> move(String distro, String newPath,
       {void Function(TransferProgress)? onProgress}) async {
@@ -2686,7 +2674,7 @@ try {
             "Cannot move '$distro': new path must be different from current path ($currentPath).");
       }
 
-      String exportFilePath = _remoteStagingPath(distro, 'export.ext4');
+      String exportFilePath = _remoteStagingPath(distro, _moveExportName());
       await _ensureRemoteDirectory(_remoteParentPath(exportFilePath));
 
       await export(distro, exportFilePath, onProgress: onProgress);
@@ -2742,7 +2730,7 @@ try {
     }
 
     SafePath path = SafePath(newPath);
-    String exportFilePath = path.file('export.ext4');
+    String exportFilePath = path.file(_moveExportName());
 
     // Check if new path is same as old path (normalize + absolute paths, compare case-insensitive on Windows)
     String currentPath = currentDistroPath(distro);

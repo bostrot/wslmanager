@@ -667,6 +667,8 @@
   "listfailedremote-text": "L’hôte WSL distant %s n’a pas pu être joint.",
   "listfailedremotehint-text": "Vérifiez le nom d’hôte, que la machine est allumée et que SSH accepte votre clé. Vous pouvez aussi revenir au WSL local.",
   "remotenotset-text": "non configuré",
+  "thispc-text": "ce PC",
+  "wslhostchanged-text": "Cette entrée vient de %s, mais l’application utilise maintenant %s. Rien n’a été fait. Veuillez réessayer depuis la liste actuelle.",
   "uselocalwsl-text": "Utiliser le WSL local",
   "connectingtoremote-text": "Connexion à l’hôte WSL distant %s...",
   "stopfailed-text": "%s n’a pas pu être arrêtée.",

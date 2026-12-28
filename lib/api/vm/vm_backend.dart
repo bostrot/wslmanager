@@ -1,3 +1,4 @@
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'dart:io';
 
 import '../process_output.dart';
@@ -151,6 +152,12 @@ class VmCommandOutput {
 /// talk to this type so they work on every platform; anything WSL-specific
 /// stays on [WSLApi] and is gated behind [features].
 abstract class VmBackend {
+  VmBackend({WslHost? host}) : host = host ?? WslHost.current;
+
+  /// The PC this backend works on, for good: a switch in Settings needs a
+  /// new backend, and work under way finishes on this one.
+  final WslHost host;
+
   /// Stable identifier, e.g. `wsl` or `applevirt`.
   String get backendId;
 
@@ -164,10 +171,10 @@ abstract class VmBackend {
   VmFeatures get features;
 
   /// Whether this backend is driving a remote host rather than this machine.
-  bool get isRemote => false;
+  bool get isRemote => host.isRemote;
 
   /// Label of the remote target, or '' when local.
-  String get remoteLabel => '';
+  String get remoteLabel => host.target;
 
   /// The most recent successful [list] answer, kept so transient failures can
   /// fall back to the last known state.

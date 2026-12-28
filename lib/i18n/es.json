@@ -667,6 +667,8 @@
   "listfailedremote-text": "No se pudo contactar con el host remoto de WSL %s.",
   "listfailedremotehint-text": "Comprueba el nombre del host, que esté encendido y que SSH acepte tu clave. También puedes volver al WSL local.",
   "remotenotset-text": "sin configurar",
+  "thispc-text": "este PC",
+  "wslhostchanged-text": "Esta entrada es de %s, pero la aplicación usa ahora %s. No se ha hecho nada. Inténtelo de nuevo desde la lista actual.",
   "uselocalwsl-text": "Usar WSL local",
   "connectingtoremote-text": "Conectando con el host remoto de WSL %s...",
   "stopfailed-text": "No se pudo detener %s.",

@@ -667,6 +667,8 @@
   "listfailedremote-text": "원격 WSL 호스트 %s에 연결할 수 없습니다.",
   "listfailedremotehint-text": "호스트 이름이 맞는지, 켜져 있는지, SSH가 키를 받아들이는지 확인하세요. 로컬 WSL로 다시 전환할 수도 있습니다.",
   "remotenotset-text": "설정되지 않음",
+  "thispc-text": "이 PC",
+  "wslhostchanged-text": "이 항목은 %s의 항목이지만 앱은 현재 %s을(를) 사용합니다. 아무 작업도 하지 않았습니다. 현재 목록에서 다시 시도하세요.",
   "uselocalwsl-text": "로컬 WSL 사용",
   "connectingtoremote-text": "원격 WSL 호스트 %s에 연결하는 중...",
   "stopfailed-text": "%s을(를) 중지할 수 없습니다.",

@@ -56,7 +56,7 @@ copyDialog(item, {BuildContext? hostContext}) async {
       onSubmit: (inputText) => actionGuard.run(item, 'copy', () async {
         // The same sanitiser Create uses (audit CI-05).
         inputText = sanitizeDistroName(inputText);
-        final useRemoteWsl = prefs.getBool('UseRemoteWSL') ?? false;
+        final useRemoteWsl = api.isRemote;
 
         // A copy writes a staging file and a distro nobody had before, so it
         // can be undone at any point; the bar offers Cancel throughout.

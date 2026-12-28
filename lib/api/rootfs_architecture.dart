@@ -34,7 +34,7 @@ import 'dart:io' show Platform;
 // machine" is enough.
 import 'package:wsl2distromanager/api/cloud/cloud_deploy_service.dart'
     show cloudLocalArchitecture;
-import 'package:wsl2distromanager/components/helpers.dart' show prefs;
+import 'package:wsl2distromanager/api/wsl_host.dart';
 
 /// 64-bit ARM, as [rootfsTokenFamily] reports it.
 const String rootfsArmFamily = 'arm';
@@ -86,21 +86,9 @@ String rootfsHostArchitecture({
   Abi? abi,
   Map<String, String>? environment,
 }) {
-  if (remote ?? _remoteWslConfigured()) return '';
+  if (remote ?? WslHost.current.isRemote) return '';
   if (!(isWindows ?? Platform.isWindows)) return '';
   return cloudLocalArchitecture(abi: abi, environment: environment);
-}
-
-/// Whether the app drives WSL on another machine, the same way `WSLApi`
-/// decides it. Read defensively: the catalogue is also parsed by tooling that
-/// never initialised the preferences.
-bool _remoteWslConfigured() {
-  try {
-    return (prefs.getBool('UseRemoteWSL') ?? false) &&
-        (prefs.getString('RemoteWSLTarget')?.trim() ?? '').isNotEmpty;
-  } catch (_) {
-    return false;
-  }
 }
 
 /// One download URL per distribution out of a parsed `images.json`, keeping

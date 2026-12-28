@@ -669,6 +669,8 @@
   "listfailedremote-text": "Não foi possível contactar o anfitrião WSL remoto %s.",
   "listfailedremotehint-text": "Verifica o nome do anfitrião, se está ligado e se o SSH aceita a tua chave. Também podes voltar ao WSL local.",
   "remotenotset-text": "não configurado",
+  "thispc-text": "este PC",
+  "wslhostchanged-text": "Esta entrada é de %s, mas a aplicação usa agora %s. Nada foi feito. Tente novamente a partir da lista atual.",
   "uselocalwsl-text": "Usar o WSL local",
   "connectingtoremote-text": "A ligar ao anfitrião WSL remoto %s...",
   "stopfailed-text": "Não foi possível parar %s.",

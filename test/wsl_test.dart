@@ -410,6 +410,8 @@ void main() {
     setUp(() {
       prefs.setBool('UseRemoteWSL', true);
       prefs.setString('RemoteWSLTarget', 'user@192.168.1.20');
+      // An API keeps the PC it was built for.
+      wslApi = WSLApi(shell: mockShell);
     });
 
     tearDown(() {
@@ -419,12 +421,12 @@ void main() {
 
     test('useRemoteWsl is false with a malformed target', () async {
       prefs.setString('RemoteWSLTarget', '-not-a-valid-target');
-      expect(wslApi.useRemoteWsl, false);
+      expect(WSLApi(shell: mockShell).useRemoteWsl, false);
     });
 
     test('useRemoteWsl is false when the toggle is off', () async {
       prefs.setBool('UseRemoteWSL', false);
-      expect(wslApi.useRemoteWsl, false);
+      expect(WSLApi(shell: mockShell).useRemoteWsl, false);
     });
 
     test('useRemoteWsl is true with a valid target and toggle on', () async {
@@ -1361,6 +1363,9 @@ systemd = true
         'RemoteWSLTarget': 'user@host',
       });
       prefs = await SharedPreferences.getInstance();
+      wslApi = WSLApi(shell: mockShell);
+      expect(wslApi.isRemote, isTrue,
+          reason: "these write; it must not be this machine's own file");
       mockShell.remoteWslConfigContents = '';
     });
 

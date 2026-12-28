@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/vm/instance_changes.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/recipes/recipe_service.dart';
@@ -594,8 +595,8 @@ class DistroListState extends State<DistroList> {
                             padding: const EdgeInsets.only(right: 8.0),
                             child: FilledButton(
                               key: const ValueKey('test-list-use-local'),
-                              onPressed: () async {
-                                await prefs.setBool('UseRemoteWSL', false);
+                              onPressed: () {
+                                WslHost.choose(enabled: false);
                                 if (mounted) {
                                   setState(() {
                                     reloadTick++;
@@ -652,8 +653,8 @@ class DistroListState extends State<DistroList> {
                   // branch offers.
                   Button(
                     key: const ValueKey('test-list-loading-use-local'),
-                    onPressed: () async {
-                      await prefs.setBool('UseRemoteWSL', false);
+                    onPressed: () {
+                      WslHost.choose(enabled: false);
                       if (mounted) {
                         setState(() {
                           reloadTick++;

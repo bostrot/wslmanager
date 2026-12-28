@@ -28,7 +28,7 @@ import 'package:wsl2distromanager/api/containers/container_create_request.dart';
 import 'package:wsl2distromanager/api/containers/container_models.dart';
 import 'package:wsl2distromanager/api/execution/broker.dart';
 import 'package:wsl2distromanager/api/execution/models.dart';
-import 'package:wsl2distromanager/api/remote_target.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/shell.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
@@ -78,6 +78,9 @@ class ContainerService {
   /// ANSI colouring out of the output on the way.
   final ExecutionBroker _broker;
 
+  /// The PC these commands run on, for good; see [WslHost].
+  final WslHost host = WslHost.current;
+
   /// How long any single engine command may take before it is abandoned.
   final Duration timeout;
 
@@ -103,29 +106,14 @@ class ContainerService {
   /// Whether the app is driving a remote Windows host over SSH. The container
   /// commands follow the rest of the app: with a remote target configured the
   /// engine that matters is the remote one, not the laptop's.
-  bool get _useRemote {
-    try {
-      final enabled = prefs.getBool('UseRemoteWSL') ?? false;
-      final target = prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-      return enabled && isValidRemoteTarget(target);
-    } catch (_) {
-      // Preferences not initialised (tests, early startup) — stay local.
-      return false;
-    }
-  }
+  bool get _useRemote => host.isRemote;
 
   /// Whether the engine commands land on a Windows host — this machine, or
   /// the remote one when the app is driving WSL over SSH, where `wslc` is as
   /// real as it is locally.
   bool get _windowsHost => _isWindows || _useRemote;
 
-  String get _remoteTarget {
-    try {
-      return prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-    } catch (_) {
-      return '';
-    }
-  }
+  String get _remoteTarget => host.target;
 
   /// The machine the engine runs on when that is not this one, without the
   /// SSH user; null for a local engine.

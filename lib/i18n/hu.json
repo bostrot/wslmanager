@@ -667,6 +667,8 @@
   "listfailedremote-text": "A távoli WSL-gép (%s) nem érhető el.",
   "listfailedremotehint-text": "Ellenőrizd a gép nevét, hogy be van-e kapcsolva, és hogy az SSH elfogadja-e a kulcsodat. Vissza is válthatsz a helyi WSL-re.",
   "remotenotset-text": "nincs beállítva",
+  "thispc-text": "ez a PC",
+  "wslhostchanged-text": "A bejegyzés helye: %s, az alkalmazás viszont most ezzel dolgozik: %s. Nem történt semmi. Próbálja újra az aktuális listából.",
   "uselocalwsl-text": "Helyi WSL használata",
   "connectingtoremote-text": "Kapcsolódás a távoli WSL-géphez: %s...",
   "stopfailed-text": "%s leállítása nem sikerült.",

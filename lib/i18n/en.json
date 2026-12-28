@@ -667,6 +667,8 @@
   "listfailedremote-text": "The remote WSL host %s could not be reached.",
   "listfailedremotehint-text": "Check the host name, that it is switched on and that SSH accepts your key. You can also switch back to the local WSL.",
   "remotenotset-text": "not configured",
+  "thispc-text": "this PC",
+  "wslhostchanged-text": "This entry is from %s, but the app now uses %s. Nothing was done. Please try again from the current list.",
   "uselocalwsl-text": "Use local WSL",
   "connectingtoremote-text": "Connecting to the remote WSL host %s...",
   "stopfailed-text": "%s could not be stopped.",

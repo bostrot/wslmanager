@@ -22,6 +22,7 @@
 // [WslCapabilities.warnings] carries WSL's own words through to the user.
 
 import 'package:wsl2distromanager/api/wsl.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 
 /// A `wsl.exe` invocation whose stderr matters as much as its exit code.
 class WslOutput {
@@ -253,22 +254,40 @@ class WslCapabilityService {
   WslCapabilities? _cached;
   Future<WslCapabilities>? _inFlight;
 
+  /// The PC the two above are about; see [_follow].
+  WslHost _host = WslHost.current;
+
+  /// Another PC has another WSL: its answer must not decide, say, whether a
+  /// move here takes the route that unregisters the instance.
+  void _follow(WslHost host) {
+    if (host == _host) return;
+    reset();
+    _host = host;
+  }
+
   /// The last answer, or null if nothing has asked yet. Synchronous, for
   /// `build()` methods that must not await.
-  WslCapabilities? get cached => _cached;
+  WslCapabilities? get cached {
+    _follow(WslHost.current);
+    return _cached;
+  }
 
   /// Ask, or hand back the cached answer. Concurrent callers share one probe.
-  Future<WslCapabilities> load({bool force = false}) {
+  Future<WslCapabilities> load({bool force = false, WslHost? host}) {
+    final asked = host ?? WslHost.current;
+    _follow(asked);
     if (!force && _cached != null) return Future.value(_cached);
     if (!force && _inFlight != null) return _inFlight!;
 
-    final api = _apiBuilder();
+    final api = asked.run(_apiBuilder);
     final future = () async {
       final version = await api.versionInfo();
       final status = await api.statusInfo();
       final capabilities = WslCapabilities.parse(version, status);
-      _cached = capabilities;
-      _inFlight = null;
+      if (asked == _host) {
+        _cached = capabilities;
+        _inFlight = null;
+      }
       return capabilities;
     }();
     _inFlight = future;

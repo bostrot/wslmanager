@@ -186,7 +186,7 @@ Future<bool> createInstance(
         current, total, currentStep, totalStep, onProgress == null ? null : report);
   }
 
-  final useRemoteWsl = prefs.getBool('UseRemoteWSL') ?? false;
+  final useRemoteWsl = api.isRemote;
   String label = nameController.text;
   // Replace all special characters with _
   String name = sanitizeDistroName(label);

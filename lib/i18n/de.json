@@ -668,6 +668,8 @@
   "listfailedremote-text": "Der entfernte WSL-Host %s war nicht erreichbar.",
   "listfailedremotehint-text": "Prüfe den Hostnamen, ob der Rechner eingeschaltet ist und ob SSH deinen Schlüssel akzeptiert. Du kannst auch zurück zum lokalen WSL wechseln.",
   "remotenotset-text": "nicht konfiguriert",
+  "thispc-text": "diesem PC",
+  "wslhostchanged-text": "Dieser Eintrag stammt von %s, die App arbeitet jetzt aber mit %s. Es wurde nichts ausgeführt. Bitte aus der aktuellen Liste erneut versuchen.",
   "uselocalwsl-text": "Lokales WSL verwenden",
   "connectingtoremote-text": "Verbinde mit dem entfernten WSL-Host %s...",
   "stopfailed-text": "%s konnte nicht gestoppt werden.",

@@ -667,6 +667,8 @@
   "listfailedremote-text": "Uzak WSL sunucusuna (%s) ulaşılamadı.",
   "listfailedremotehint-text": "Sunucu adını, açık olup olmadığını ve SSH'ın anahtarınızı kabul ettiğini kontrol edin. Yerel WSL'e de dönebilirsiniz.",
   "remotenotset-text": "yapılandırılmadı",
+  "thispc-text": "bu bilgisayar",
+  "wslhostchanged-text": "Bu kaydın yeri: %s, uygulama ise şu anda şununla çalışıyor: %s. Hiçbir işlem yapılmadı. Lütfen güncel listeden yeniden deneyin.",
   "uselocalwsl-text": "Yerel WSL'i kullan",
   "connectingtoremote-text": "Uzak WSL sunucusuna bağlanılıyor: %s...",
   "stopfailed-text": "%s durdurulamadı.",
