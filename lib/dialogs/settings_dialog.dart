@@ -319,7 +319,17 @@ Column settingsColumn(
             label: 'move-text'.i18n(),
             icon: FluentIcons.move,
             destructive: true,
-            onPressed: () => actionGuard.once('$item/move', () async {
+            onPressed: () => moveInstance(item),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+/// Moves the disk of [item] to a folder the user picks: the settings of a
+/// distribution in Classic, its menu in the new design.
+void moveInstance(String item) => actionGuard.once('$item/move', () async {
               // Pick directory
               String? selectedDirectory =
                   await pickFolderPath(
@@ -381,13 +391,7 @@ Column settingsColumn(
                           severity: InfoBarSeverity.error);
                     }
                   }));
-            }),
-          ),
-        ],
-      ),
-    ],
-  );
-}
+            });
 
 /// One documented `/etc/wsl.conf` key, with everything the dialog needs to
 /// render it.

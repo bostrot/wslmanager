@@ -1,14 +1,16 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
-import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout, kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:localization/localization.dart';
-import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/instance_actions.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
+import 'package:wsl2distromanager/design/components/page.dart';
+import 'package:wsl2distromanager/design/home/instance_menu.dart';
+import 'package:wsl2distromanager/design/home/list_state.dart';
 import 'package:wsl2distromanager/design/instances_controller.dart';
 import 'package:wsl2distromanager/design/shell/destinations.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
@@ -62,13 +64,11 @@ class InstanceColumnState extends State<InstanceColumn> {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
     _listFocus.addListener(_rebuild);
-    actionGuard.addListener(_rebuild);
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
-    actionGuard.removeListener(_rebuild);
     _find.dispose();
     _findFocus.dispose();
     _listFocus.dispose();
@@ -435,8 +435,14 @@ class InstanceColumnState extends State<InstanceColumn> {
   Widget _list(BuildContext context, EdgeInsetsGeometry edges) {
     final tokens = DesignTokens.from(context);
     final names = _controller.visible;
-    if (_controller.names == null && _controller.error == null) {
-      return const Center(child: ProgressRing());
+    if ((_controller.names ?? const []).isEmpty) {
+      // On a narrow window the list is the page.
+      if (widget.mode == ColumnMode.full) {
+        return DesignPage(children: [ListState(controller: _controller)]);
+      }
+      if (_controller.names == null || _controller.error != null) {
+        return const SizedBox.expand();
+      }
     }
     if (names.isEmpty) {
       return Align(
@@ -445,7 +451,7 @@ class InstanceColumnState extends State<InstanceColumn> {
           padding: const EdgeInsets.fromLTRB(12, 24, 12, 0),
           child: Text(
             _controller.query.trim().isEmpty
-                ? ''
+                ? 'listedhere-text'.i18n()
                 : 'filternomatch-text'.i18n([_controller.query.trim()]),
             key: const ValueKey('test-instance-filter-empty'),
             textAlign: TextAlign.center,
@@ -479,6 +485,7 @@ class InstanceColumnState extends State<InstanceColumn> {
                           FocusHighlightMode.traditional,
                   full: widget.mode == ColumnMode.full,
                   spoken: _spoken(name),
+                  failed: _failedWords(name),
                   onOpen: () => _open(name),
                 ),
               ),
@@ -503,6 +510,14 @@ class InstanceColumnState extends State<InstanceColumn> {
         child: child,
       );
 
+  /// "Did not start", for as long as its page shows why.
+  String? _failedWords(String name) {
+    final failure = _controller.failureOf(name);
+    if (failure == null) return null;
+    return (failure.action == 'stop' ? 'didnotstop-text' : 'didnotstart-text')
+        .i18n();
+  }
+
   bool _isHere(String name) => _onHome && name == _controller.selected;
 
   String _spoken(String name) => [
@@ -510,6 +525,7 @@ class InstanceColumnState extends State<InstanceColumn> {
         (_controller.isRunning(name) ? 'running-text' : 'stopped-text').i18n(),
         if (name == _controller.defaultName) 'defaultinstance-text'.i18n(),
         _controller.api.instanceMetaLabel(name),
+        _failedWords(name) ?? '',
       ].where((part) => part.isNotEmpty).join(', ');
 }
 
@@ -527,6 +543,7 @@ class InstanceRow extends StatefulWidget {
     this.selected = false,
     this.focused = false,
     this.full = false,
+    this.failed,
   });
 
   final String name;
@@ -541,6 +558,9 @@ class InstanceRow extends StatefulWidget {
   /// On a narrow window: a card of its own, with its buttons.
   final bool full;
 
+  /// What just did not work, in two words.
+  final String? failed;
+
   @override
   State<InstanceRow> createState() => _InstanceRowState();
 }
@@ -549,6 +569,14 @@ class _InstanceRowState extends State<InstanceRow> {
   /// The second click of a double click starts it or opens a terminal. Told
   /// apart by time: a double-tap recogniser would hold back every click.
   DateTime? _lastDown;
+
+  final FlyoutController _menu = FlyoutController();
+
+  @override
+  void dispose() {
+    _menu.dispose();
+    super.dispose();
+  }
 
   void _onPointerDown(PointerDownEvent event) {
     final now = DateTime.now();
@@ -579,7 +607,13 @@ class _InstanceRowState extends State<InstanceRow> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: typography.bodyStrong),
-        if (widget.full && running)
+        if (widget.failed != null)
+          Text(widget.failed!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: quiet?.copyWith(
+                  color: tokens.bad, fontWeight: FontWeight.w600))
+        else if (widget.full && running)
           Text.rich(
             TextSpan(children: [
               TextSpan(
@@ -600,65 +634,72 @@ class _InstanceRowState extends State<InstanceRow> {
 
     // The buttons sit beside the surface that opens the page, not inside it,
     // so a click on one never counts for the other.
-    return FocusBorder(
-      focused: widget.focused,
-      style: FocusThemeData(borderRadius: corners),
-      child: Container(
-        decoration: BoxDecoration(
-          color: widget.full
-              ? tokens.card
-              : widget.selected
-                  ? tokens.selected
-                  : null,
-          borderRadius: corners,
-          border: widget.full || widget.selected
-              ? Border.all(color: tokens.line)
-              : Border.all(color: Colors.transparent),
-        ),
-        child: Row(children: [
-          Expanded(
-            child: Listener(
-              onPointerDown: _onPointerDown,
-              child: Pressable(
-                label: widget.spoken,
-                selected: widget.selected,
-                focusable: false,
-                radius: DesignTokens.rowRadius,
-                hoverColor: widget.selected ? null : tokens.softHover,
-                onPressed: widget.onOpen,
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
-                  child: Row(children: [
-                    TintTile.named(distroLabel(widget.name),
-                        tint: Tint.forName(widget.name)),
-                    const SizedBox(width: 13),
-                    Expanded(child: name),
-                    if (!widget.full && running) ...[
-                      const SizedBox(width: 8),
-                      Flexible(
-                          flex: 0, child: RunningLabel('running-text'.i18n())),
-                    ],
-                  ]),
+    return FlyoutTarget(
+      controller: _menu,
+      child: FocusBorder(
+        focused: widget.focused,
+        style: FocusThemeData(borderRadius: corners),
+        child: Container(
+          decoration: BoxDecoration(
+            color: widget.full
+                ? tokens.card
+                : widget.selected
+                    ? tokens.selected
+                    : null,
+            borderRadius: corners,
+            border: widget.full || widget.selected
+                ? Border.all(color: tokens.line)
+                : Border.all(color: Colors.transparent),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: Listener(
+                onPointerDown: (event) => event.buttons == kSecondaryButton
+                    ? showInstanceMenu(_menu, widget.actions,
+                        isDefault: widget.isDefault, position: event.position)
+                    : _onPointerDown(event),
+                child: Pressable(
+                  label: widget.spoken,
+                  selected: widget.selected,
+                  focusable: false,
+                  radius: DesignTokens.rowRadius,
+                  hoverColor: widget.selected ? null : tokens.softHover,
+                  onPressed: widget.onOpen,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 11, vertical: 10),
+                    child: Row(children: [
+                      TintTile.named(distroLabel(widget.name),
+                          tint: Tint.forName(widget.name)),
+                      const SizedBox(width: 13),
+                      Expanded(child: name),
+                      if (!widget.full && running) ...[
+                        const SizedBox(width: 8),
+                        Flexible(
+                            flex: 0,
+                            child: RunningLabel('running-text'.i18n())),
+                      ],
+                    ]),
+                  ),
                 ),
               ),
             ),
-          ),
-          if (widget.full || !running) ...[
-            _mainButton(),
-            const SizedBox(width: 8),
-          ],
-          if (widget.full && running) ...[
-            _stopButton(),
-            const SizedBox(width: 8),
-          ],
-          if (widget.full)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 12),
-              child: Icon(FluentIcons.chevron_right_20_regular,
-                  size: 18, color: tokens.textQuiet),
-            ),
-        ]),
+            if (widget.full || !running) ...[
+              _mainButton(),
+              const SizedBox(width: 8),
+            ],
+            if (widget.full && running) ...[
+              _stopButton(),
+              const SizedBox(width: 8),
+            ],
+            if (widget.full)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12),
+                child: Icon(FluentIcons.chevron_right_20_regular,
+                    size: 18, color: tokens.textQuiet),
+              ),
+          ]),
+        ),
       ),
     );
   }
@@ -667,7 +708,9 @@ class _InstanceRowState extends State<InstanceRow> {
     final actions = widget.actions;
     return _button(
       key: ValueKey('test-start-${widget.name}'),
-      busy: actions.busyAction == 'start' || actions.busyAction == 'console',
+      busy: actions.busyAction == 'start' ||
+          actions.busyAction == 'console' ||
+          actions.isDiskBusy,
       icon: actions.running
           ? FluentIcons.window_console_20_regular
           : FluentIcons.play_20_regular,

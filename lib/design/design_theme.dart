@@ -46,7 +46,7 @@ FluentThemeData buildNextTheme({
     side: highContrast ? BorderSide(color: tokens.line) : BorderSide.none,
   ));
   const padding = WidgetStatePropertyAll<EdgeInsetsGeometry>(
-      EdgeInsets.symmetric(horizontal: 18, vertical: 11));
+      EdgeInsets.symmetric(horizontal: 18, vertical: 12));
   final text = WidgetStatePropertyAll<TextStyle?>(buttonText);
 
   Color? softFill(Set<WidgetState> states) {

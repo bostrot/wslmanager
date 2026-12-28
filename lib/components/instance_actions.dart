@@ -15,11 +15,24 @@ import 'package:wsl2distromanager/components/ai_diagnosis.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/dialogs/backup_dialog.dart';
 import 'package:wsl2distromanager/dialogs/dialogs.dart';
 import 'package:wsl2distromanager/dialogs/file_transfer_dialog.dart';
 import 'package:wsl2distromanager/dialogs/guest_access_dialog.dart';
 import 'package:wsl2distromanager/dialogs/snippet_env_dialog.dart';
 import 'package:wsl2distromanager/nav/keyboard_shortcuts.dart';
+
+/// Why the last action on an instance did not work.
+class InstanceFailure {
+  const InstanceFailure(this.action, this.message, this.reason);
+
+  /// `start`, `stop` or `console`, as in [ActionGuard].
+  final String action;
+
+  /// "Ubuntu could not be started."
+  final String message;
+  final WslFailure reason;
+}
 
 /// What can be done with one instance: the logic behind the buttons and the
 /// keys, once, for both designs. A design only decides where a button sits.
@@ -32,6 +45,7 @@ class InstanceActions {
     required this.running,
     required this.hostContext,
     this.onChanged,
+    this.onFailure,
   });
 
   final String item;
@@ -45,6 +59,10 @@ class InstanceActions {
 
   /// An action changed what the list shows, so it should ask again.
   final VoidCallback? onChanged;
+
+  /// Hears why an action failed, and null when a new one begins. Without it
+  /// the failure goes to the status bar.
+  final ValueChanged<InstanceFailure?>? onFailure;
 
   /// Which action is in flight, or null; see [ActionGuard].
   String? get busyAction => actionGuard.actionOn(item, running: running);
@@ -111,8 +129,23 @@ class InstanceActions {
   /// the list has to show before the action counts as done; an instance that
   /// is there already only has the double click to ignore.
   ActionHold? _begin(String action, {bool? until}) {
-    return actionGuard.begin(item, action,
+    final hold = actionGuard.begin(item, action,
         until: until == running ? null : until, running: running);
+    if (hold != null) onFailure?.call(null);
+    return hold;
+  }
+
+  void _failed(String action, String message, Object error,
+      {String hint = ''}) {
+    final reason = WslFailure.from(error);
+    final listener = onFailure;
+    if (listener != null) {
+      Notify.message('');
+      listener(InstanceFailure(action, message, reason));
+      return;
+    }
+    Notify.message('$message ${reason.shortReason} $hint'.trim(),
+        severity: InfoBarSeverity.error);
   }
 
   /// Ends a start, stop or console boot: the list re-reads which instances
@@ -146,9 +179,8 @@ class InstanceActions {
         await vmApi.openTerminal(item);
       }
     } catch (error) {
-      Notify.message(
-          '${'startfailed-text'.i18n([distroLabel(item)])} $error',
-          severity: InfoBarSeverity.error);
+      _failed(
+          'console', 'startfailed-text'.i18n([distroLabel(item)]), error);
     } finally {
       hold.done();
     }
@@ -163,9 +195,8 @@ class InstanceActions {
       await (api as AppleVmApi).openConsole(item);
     } catch (error) {
       hold.failed();
-      Notify.message(
-          '${'startfailed-text'.i18n([distroLabel(item)])} $error',
-          severity: InfoBarSeverity.error);
+      _failed(
+          'console', 'startfailed-text'.i18n([distroLabel(item)]), error);
     } finally {
       _finish(hold);
     }
@@ -204,10 +235,8 @@ class InstanceActions {
       // failed 110`), which a second try a minute later or Stop WSL clears.
       final hint =
           failure.messageKey == null ? 'stopunresponsive-text'.i18n() : '';
-      Notify.message(
-          '${'stopfailed-text'.i18n([distroLabel(item)])} ${failure.shortReason} $hint'
-              .trim(),
-          severity: InfoBarSeverity.error);
+      _failed('stop', 'stopfailed-text'.i18n([distroLabel(item)]), failure,
+          hint: hint);
       diagnoseWithAi(failure.details);
     } finally {
       _finish(hold);
@@ -254,9 +283,7 @@ class InstanceActions {
       hold.failed();
       recordFailedAction();
       final failure = WslFailure.from(e);
-      Notify.message(
-          '${'startfailed-text'.i18n([distroLabel(item)])} ${failure.shortReason}'.trim(),
-          severity: InfoBarSeverity.error);
+      _failed('start', 'startfailed-text'.i18n([distroLabel(item)]), failure);
       diagnoseWithAi(failure.details);
     } finally {
       _finish(hold);
@@ -295,6 +322,12 @@ class InstanceActions {
 
   void makeDefault() => once(
       'default', () => makeDefaultInstance(api, item, onDone: onChanged));
+
+  /// Its disk to another folder or drive.
+  void move() => moveInstance(item);
+
+  void backUp(BuildContext context) =>
+      once('backup', () => showBackupDialog(context, only: item));
 
   void saveAsTemplate() => once(
       'template',

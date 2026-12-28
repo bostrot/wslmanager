@@ -1538,5 +1538,21 @@
   "toolsplaybooksinfo-text": "Dieselbe Einrichtung immer wieder",
   "design-text": "Design",
   "designnew-text": "Neu",
-  "designclassic-text": "Klassisch"
+  "designclassic-text": "Klassisch",
+  "overview-text": "Übersicht",
+  "openfolder-text": "Ordner öffnen",
+  "copyfiles-text": "Dateien kopieren",
+  "disk-text": "Speicherplatz",
+  "diskinuse-text": "%s belegt",
+  "diskcanfree-text": "%s können frei werden",
+  "freeup-text": "Freigeben",
+  "memorynow-text": "Arbeitsspeicher jetzt",
+  "processorload-text": "Prozessor %s",
+  "address-text": "Adresse",
+  "copyaddress-text": "Adresse kopieren",
+  "note-text": "Notiz",
+  "moreactions-text": "Weitere Aktionen",
+  "listedhere-text": "Hier stehen später deine Distributionen.",
+  "didnotstart-text": "Nicht gestartet",
+  "didnotstop-text": "Nicht gestoppt"
 }

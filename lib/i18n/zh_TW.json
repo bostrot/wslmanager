@@ -1538,5 +1538,21 @@
   "toolsplaybooksinfo-text": "一再重複相同的設定",
   "design-text": "設計",
   "designnew-text": "新版",
-  "designclassic-text": "經典"
+  "designclassic-text": "經典",
+  "overview-text": "概觀",
+  "openfolder-text": "開啟資料夾",
+  "copyfiles-text": "複製檔案",
+  "disk-text": "磁碟",
+  "diskinuse-text": "已使用 %s",
+  "diskcanfree-text": "可釋放 %s",
+  "freeup-text": "釋放",
+  "memorynow-text": "目前記憶體",
+  "processorload-text": "處理器 %s",
+  "address-text": "位址",
+  "copyaddress-text": "複製位址",
+  "note-text": "備註",
+  "moreactions-text": "更多動作",
+  "listedhere-text": "你的發行版會顯示在這裡。",
+  "didnotstart-text": "未能啟動",
+  "didnotstop-text": "未能停止"
 }

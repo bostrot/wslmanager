@@ -37,18 +37,24 @@ String? Function()? backupFolderPicker;
 
 /// Show the backup dialog. [restore] opens it on the restore side, for a
 /// caller that already knows which of the two the user asked for.
-Future<void> showBackupDialog(BuildContext context, {bool restore = false}) {
+/// [only] ticks that one instance instead of all of them.
+Future<void> showBackupDialog(BuildContext context,
+    {bool restore = false, String? only}) {
   return showDialog(
     context: context,
-    builder: (context) => BackupDialog(restore: restore),
+    builder: (context) => BackupDialog(restore: restore, only: only),
   );
 }
 
 class BackupDialog extends StatefulWidget {
-  const BackupDialog({super.key, this.restore = false, this.service});
+  const BackupDialog(
+      {super.key, this.restore = false, this.only, this.service});
 
   /// Open on the restore side rather than the backup side.
   final bool restore;
+
+  /// The one instance to tick; null ticks them all.
+  final String? only;
 
   /// Injected in tests; the dialog builds its own.
   final BackupService? service;
@@ -128,7 +134,7 @@ class _BackupDialogState extends State<BackupDialog> {
         // them", and un-ticking two is less work than ticking six.
         _selected
           ..clear()
-          ..addAll(names);
+          ..addAll(names.contains(widget.only) ? [widget.only!] : names);
       });
     } catch (_) {
       // An unreachable backend leaves the backup side empty, which its own

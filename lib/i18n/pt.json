@@ -1539,5 +1539,21 @@
   "toolsplaybooksinfo-text": "A mesma configuração, sempre que precisar",
   "design-text": "Design",
   "designnew-text": "Novo",
-  "designclassic-text": "Clássico"
+  "designclassic-text": "Clássico",
+  "overview-text": "Visão geral",
+  "openfolder-text": "Abrir pasta",
+  "copyfiles-text": "Copiar arquivos",
+  "disk-text": "Disco",
+  "diskinuse-text": "%s em uso",
+  "diskcanfree-text": "%s podem ser liberados",
+  "freeup-text": "Liberar",
+  "memorynow-text": "Memória agora",
+  "processorload-text": "Processador %s",
+  "address-text": "Endereço",
+  "copyaddress-text": "Copiar endereço",
+  "note-text": "Nota",
+  "moreactions-text": "Mais ações",
+  "listedhere-text": "Suas distribuições aparecerão aqui.",
+  "didnotstart-text": "Não iniciou",
+  "didnotstop-text": "Não parou"
 }

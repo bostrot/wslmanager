@@ -1537,5 +1537,21 @@
   "toolsplaybooksinfo-text": "Ugyanaz a beállítás újra és újra",
   "design-text": "Megjelenés",
   "designnew-text": "Új",
-  "designclassic-text": "Klasszikus"
+  "designclassic-text": "Klasszikus",
+  "overview-text": "Áttekintés",
+  "openfolder-text": "Mappa megnyitása",
+  "copyfiles-text": "Fájlok másolása",
+  "disk-text": "Lemez",
+  "diskinuse-text": "%s használatban",
+  "diskcanfree-text": "%s felszabadítható",
+  "freeup-text": "Felszabadítás",
+  "memorynow-text": "Memória most",
+  "processorload-text": "Processzor: %s",
+  "address-text": "Cím",
+  "copyaddress-text": "Cím másolása",
+  "note-text": "Jegyzet",
+  "moreactions-text": "További műveletek",
+  "listedhere-text": "Itt jelennek meg a disztribúciók.",
+  "didnotstart-text": "Nem indult el",
+  "didnotstop-text": "Nem állt le"
 }

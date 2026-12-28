@@ -1537,5 +1537,21 @@
   "toolsplaybooksinfo-text": "The same set-up again and again",
   "design-text": "Design",
   "designnew-text": "New",
-  "designclassic-text": "Classic"
+  "designclassic-text": "Classic",
+  "overview-text": "Overview",
+  "openfolder-text": "Open folder",
+  "copyfiles-text": "Copy files",
+  "disk-text": "Disk",
+  "diskinuse-text": "%s in use",
+  "diskcanfree-text": "%s can be freed",
+  "freeup-text": "Free up",
+  "memorynow-text": "Memory now",
+  "processorload-text": "Processor %s",
+  "address-text": "Address",
+  "copyaddress-text": "Copy address",
+  "note-text": "Note",
+  "moreactions-text": "More actions",
+  "listedhere-text": "Your distributions will be listed here.",
+  "didnotstart-text": "Did not start",
+  "didnotstop-text": "Did not stop"
 }

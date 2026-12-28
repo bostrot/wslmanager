@@ -4,6 +4,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:wsl2distromanager/api/vm/instance_changes.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
+import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/instance_actions.dart';
 import 'package:wsl2distromanager/components/instance_feed.dart';
@@ -13,6 +14,7 @@ import 'package:wsl2distromanager/components/instance_feed.dart';
 class InstancesController extends ChangeNotifier {
   InstancesController() {
     _show(GlobalVariable.initialSnapshot);
+    actionGuard.addListener(_guardChanged);
     _changes = InstanceChanges.stream.listen((_) => refreshAfterAction());
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
       // Nobody can see the list while the window is hidden.
@@ -92,7 +94,26 @@ class InstancesController extends ChangeNotifier {
         running: isRunning(name),
         hostContext: hostContext,
         onChanged: refreshAfterAction,
+        onFailure: (failure) => _failed(name, failure),
       );
+
+  /// Why the last start or stop of a distribution did not work, shown at the
+  /// distribution itself until it is tried again or closed.
+  final Map<String, InstanceFailure> _failures = {};
+  InstanceFailure? failureOf(String name) => _failures[name];
+  void forgetFailure(String name) => _failed(name, null);
+
+  void _failed(String name, InstanceFailure? failure) {
+    if (_disposed) return;
+    if (failure == null) {
+      if (_failures.remove(name) == null) return;
+    } else {
+      _failures[name] = failure;
+      // The reason is on its page.
+      if (_selected != name) _selected = name;
+    }
+    notifyListeners();
+  }
 
   /// Asks now, and once more shortly after: a started distribution is named
   /// as running a moment later than Start returns.
@@ -136,11 +157,29 @@ class InstancesController extends ChangeNotifier {
     } finally {
       _loading = false;
     }
-    notifyListeners();
+    _guardChanged();
     if (_again) {
       _again = false;
       unawaited(refresh());
     }
+  }
+
+  /// Buttons of a distribution at work are off, and come back by themselves.
+  Timer? _guardTimer;
+
+  void _guardChanged() {
+    if (_disposed) return;
+    _guardTimer?.cancel();
+    Duration? next;
+    for (final name in _names ?? const <String>[]) {
+      final left = actionGuard.timeLeft(name, running: isRunning(name));
+      if (left != null && (next == null || left < next)) next = left;
+    }
+    if (next != null) {
+      _guardTimer =
+          Timer(next + const Duration(milliseconds: 1), _guardChanged);
+    }
+    notifyListeners();
   }
 
   void _changed() {
@@ -169,6 +208,8 @@ class InstancesController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _poll.cancel();
+    _guardTimer?.cancel();
+    actionGuard.removeListener(_guardChanged);
     _followUp?.cancel();
     _changes.cancel();
     super.dispose();

@@ -140,17 +140,26 @@ class SymbolButton extends StatelessWidget {
 
 /// Symbol and words, for the `child` of a fluent_ui button.
 class ButtonLabel extends StatelessWidget {
-  const ButtonLabel(this.text, {super.key, this.icon});
+  const ButtonLabel(this.text, {super.key, this.icon, this.busy = false});
 
   final String text;
   final IconData? icon;
+
+  /// At work: the symbol turns into a ring, the words stay where they are.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 20 * growWithText(context)),
+            if (busy)
+              SizedBox.square(
+                dimension: 20 * growWithText(context),
+                child: const ProgressRing(strokeWidth: 2.5),
+              )
+            else
+              Icon(icon, size: 20 * growWithText(context)),
             const SizedBox(width: 9),
           ],
           Flexible(child: Text(text)),
@@ -225,10 +234,11 @@ class RunningLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final good = DesignTokens.from(context).good;
+    final dot = 9 * growWithText(context);
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
-        width: 9,
-        height: 9,
+        width: dot,
+        height: dot,
         decoration: BoxDecoration(color: good, shape: BoxShape.circle),
       ),
       const SizedBox(width: 7),

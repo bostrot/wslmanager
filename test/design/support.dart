@@ -3,15 +3,18 @@ import 'dart:io';
 
 import 'package:fluent_ui/fluent_ui.dart' hide Page;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:system_theme/system_theme.dart';
 import 'package:wsl2distromanager/api/experimental_features.dart';
 import 'package:wsl2distromanager/api/pricing.dart';
 import 'package:wsl2distromanager/api/shell.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
+import 'package:wsl2distromanager/api/wsl_capabilities.dart';
 import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -47,7 +50,13 @@ class PretendWsl extends WSLApi {
 
   /// Thrown by [list] when set.
   Object? failure;
+
+  /// Thrown by [start] when set.
+  Object? startFailure;
   final List<String> calls = [];
+
+  /// Commands inside a distribution, which would start a stopped one.
+  final List<String> reads = [];
 
   @override
   Future<Instances> list(bool showDocker) async {
@@ -65,6 +74,8 @@ class PretendWsl extends WSLApi {
       String startUser = '',
       String startCmd = ''}) async {
     calls.add('start $distribution');
+    final failure = startFailure;
+    if (failure != null) throw failure;
     if (!on.contains(distribution)) on = [...on, distribution];
   }
 
@@ -73,6 +84,47 @@ class PretendWsl extends WSLApi {
     calls.add('stop $distribution');
     on = on.where((name) => name != distribution).toList();
     return '';
+  }
+
+  static const _gb = 1024 * 1024 * 1024;
+
+  double _sizeOf(String name) =>
+      double.parse((pretendSizes[name] ?? '1 GB').split(' ').first);
+
+  @override
+  int vhdxSizeBytes(String distro) => (_sizeOf(distro) * _gb).round();
+
+  @override
+  Future<WslDiskUsage?> diskUsage(String distribution) async {
+    reads.add('disk $distribution');
+    return WslDiskUsage(
+      totalBytes: 1024 * _gb,
+      usedBytes: (_sizeOf(distribution) * 0.67 * _gb).round(),
+      availableBytes: 900 * _gb,
+    );
+  }
+
+  int _probes = 0;
+
+  @override
+  Future<VmCommandOutput> runInInstance(String instance, String command,
+      {String user = 'root',
+      String cwd = '',
+      Duration timeout = const Duration(minutes: 5)}) async {
+    reads.add('probe $instance');
+    _probes++;
+    return VmCommandOutput(
+        0,
+        '''
+CPUS 8
+TICK 100
+PAGE 4096
+UP ${1000 + _probes * 5}.0
+MemTotal: 16252928 kB
+MemAvailable: 12000000 kB
+P ${_probes * 160} 0 602931
+''',
+        '');
   }
 
   @override
@@ -111,6 +163,7 @@ Future<void> loadDesignFonts() async {
   }
   await text.load();
   appFontFamily = 'Selawik';
+  SystemTheme.fallbackColor = const Color(0xFF0B5FBA);
   final manifest =
       json.decode(await rootBundle.loadString('FontManifest.json')) as List;
   for (final family in manifest) {
@@ -217,6 +270,10 @@ List<String> takeProblems(WidgetTester tester) {
 Future<void> expectPicture(WidgetTester tester, String name) async {
   if (!Platform.isMacOS) return;
   final previous = goldenFileComparator;
+  // Tests draw shadows as hard black edges unless told otherwise.
+  debugDisableShadows = false;
+  tester.binding.rootElement!.visitChildren(_repaint);
+  await tester.pump();
   goldenFileComparator = _Forgiving(
       Uri.file('${Directory.current.path}/test/design/pictures_test.dart'));
   try {
@@ -224,7 +281,13 @@ Future<void> expectPicture(WidgetTester tester, String name) async {
         find.byType(WSLManager), matchesGoldenFile('pictures/$name.png'));
   } finally {
     goldenFileComparator = previous;
+    debugDisableShadows = true;
   }
+}
+
+void _repaint(Element element) {
+  element.renderObject?.markNeedsPaint();
+  element.visitChildren(_repaint);
 }
 
 class _Forgiving extends LocalFileComparator {

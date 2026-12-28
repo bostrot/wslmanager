@@ -1537,5 +1537,21 @@
   "toolsplaybooksinfo-text": "同じセットアップを何度でも",
   "design-text": "デザイン",
   "designnew-text": "新しい",
-  "designclassic-text": "クラシック"
+  "designclassic-text": "クラシック",
+  "overview-text": "概要",
+  "openfolder-text": "フォルダーを開く",
+  "copyfiles-text": "ファイルをコピー",
+  "disk-text": "ディスク",
+  "diskinuse-text": "%s 使用中",
+  "diskcanfree-text": "%s 解放できます",
+  "freeup-text": "解放",
+  "memorynow-text": "現在のメモリ",
+  "processorload-text": "プロセッサ %s",
+  "address-text": "アドレス",
+  "copyaddress-text": "アドレスをコピー",
+  "note-text": "メモ",
+  "moreactions-text": "その他の操作",
+  "listedhere-text": "ディストリビューションはここに表示されます。",
+  "didnotstart-text": "起動できませんでした",
+  "didnotstop-text": "停止できませんでした"
 }

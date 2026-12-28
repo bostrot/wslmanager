@@ -3,9 +3,30 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/components/device_report.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/instance_actions.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
+import 'package:wsl2distromanager/design/components/cards.dart';
+import 'package:wsl2distromanager/design/components/page.dart';
+import 'package:wsl2distromanager/design/home/failure_card.dart';
+import 'package:wsl2distromanager/design/home/instance_menu.dart';
+import 'package:wsl2distromanager/design/home/list_state.dart';
+import 'package:wsl2distromanager/design/home/overview.dart';
 import 'package:wsl2distromanager/design/instances_controller.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
+
+/// One part of a distribution's page. A new tab is one more entry in [_tabs]
+/// and a widget in `home/tabs/`.
+class _Tab {
+  const _Tab(this.id, this.label, this.build);
+
+  final String id;
+  final String label;
+  final Widget Function(InstanceActions actions) build;
+}
+
+final _tabs = <_Tab>[
+  _Tab('overview', 'overview-text', (actions) => OverviewTab(actions: actions)),
+];
 
 /// The page of the chosen distribution.
 class NextHomePage extends StatefulWidget {
@@ -16,6 +37,9 @@ class NextHomePage extends StatefulWidget {
 }
 
 class _NextHomePageState extends State<NextHomePage> {
+  /// Kept from one distribution to the next, to compare them.
+  int _tab = 0;
+
   @override
   void initState() {
     super.initState();
@@ -26,40 +50,74 @@ class _NextHomePageState extends State<NextHomePage> {
   Widget build(BuildContext context) {
     final controller = InstancesScope.of(context);
     final name = controller.selected;
-    if (name == null) return const SizedBox.expand();
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(
-          horizontal: DesignTokens.pagePadding, vertical: 28),
-      child: InstanceHeader(
-        name: name,
-        controller: controller,
-        hostContext: () => mounted ? context : null,
-      ),
+    if (name == null || controller.error != null) {
+      return DesignPage(children: [ListState(controller: controller)]);
+    }
+    final actions =
+        controller.actionsFor(name, () => mounted ? this.context : null);
+    final failure = controller.failureOf(name);
+    return DesignPage(
+      key: ValueKey('page-$name'),
+      children: [
+        InstanceHeader(
+            actions: actions, isDefault: name == controller.defaultName),
+        const SizedBox(height: 20),
+        if (_tabs.length > 1) ...[
+          DesignTabs(
+            labels: [for (final tab in _tabs) tab.label.i18n()],
+            selected: _tab,
+            onSelected: (index) => setState(() => _tab = index),
+          ),
+          const SizedBox(height: 18),
+        ],
+        if (failure != null) ...[
+          FailureCard(
+            key: ValueKey(failure),
+            title: failure.message,
+            failure: failure.reason,
+            onClose: () => controller.forgetFailure(name),
+          ),
+          const SizedBox(height: 14),
+        ],
+        _tabs[_tab].build(actions),
+      ],
     );
   }
 }
 
 /// Who this page is about, and the button for what one mostly wants.
-class InstanceHeader extends StatelessWidget {
-  const InstanceHeader({
-    super.key,
-    required this.name,
-    required this.controller,
-    required this.hostContext,
-  });
+class InstanceHeader extends StatefulWidget {
+  const InstanceHeader(
+      {super.key, required this.actions, required this.isDefault});
 
-  final String name;
-  final InstancesController controller;
-  final BuildContext? Function() hostContext;
+  final InstanceActions actions;
+  final bool isDefault;
+
+  @override
+  State<InstanceHeader> createState() => _InstanceHeaderState();
+}
+
+class _InstanceHeaderState extends State<InstanceHeader> {
+  final FlyoutController _menu = FlyoutController();
+
+  @override
+  void dispose() {
+    _menu.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTokens.from(context);
     final typography = FluentTheme.of(context).typography;
-    final actions = controller.actionsFor(name, hostContext);
+    final actions = widget.actions;
+    final name = actions.item;
     final running = actions.running;
+    final quiet = typography.body?.copyWith(color: tokens.textQuiet);
     final title = Row(mainAxisSize: MainAxisSize.min, children: [
-      TintTile.named(distroLabel(name), tint: Tint.forName(name), size: 72),
+      TintTile.named(distroLabel(name),
+          tint: Tint.forName(name),
+          size: 72 * growWithText(context, most: 1.25)),
       const SizedBox(width: 20),
       Flexible(
         child: Column(
@@ -73,21 +131,26 @@ class InstanceHeader extends StatelessWidget {
                   style: typography.title),
             ),
             const SizedBox(height: 4),
-            if (running)
-              RunningLabel('running-text'.i18n(), fontSize: 15)
-            else
-              Text('stopped-text'.i18n(),
-                  style: typography.body?.copyWith(color: tokens.textQuiet)),
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+              if (running)
+                RunningLabel('running-text'.i18n(), fontSize: 15)
+              else
+                Text('stopped-text'.i18n(), style: quiet),
+              if (widget.isDefault)
+                Text('  ·  ${'defaultinstance-text'.i18n()}', style: quiet),
+            ]),
           ],
         ),
       ),
     ]);
+    final busy = actions.busyAction;
     final buttons = Wrap(spacing: 10, runSpacing: 10, children: [
       FilledButton(
         key: const ValueKey('test-home-start'),
         onPressed: actions.isBusy ? null : actions.openOrStart,
         child: ButtonLabel(
           running ? 'terminal-text'.i18n() : 'start-text'.i18n(),
+          busy: busy == 'start' || busy == 'console',
           icon: running
               ? FluentIcons.window_console_20_regular
               : FluentIcons.play_20_filled,
@@ -98,12 +161,21 @@ class InstanceHeader extends StatelessWidget {
           key: const ValueKey('test-home-stop'),
           onPressed: actions.isStopBusy ? null : actions.stopInstance,
           child: ButtonLabel('stop-text'.i18n(),
-              icon: FluentIcons.stop_20_regular),
+              busy: busy == 'stop', icon: FluentIcons.stop_20_regular),
         ),
+      FlyoutTarget(
+        controller: _menu,
+        child: SymbolButton(
+          key: const ValueKey('test-home-more'),
+          icon: FluentIcons.more_horizontal_20_regular,
+          label: 'moreactions-text'.i18n(),
+          onPressed: () =>
+              showInstanceMenu(_menu, actions, isDefault: widget.isDefault),
+        ),
+      ),
     ]);
     return LayoutBuilder(builder: (context, box) {
-      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-      if (box.maxWidth / scale < 560) {
+      if (!hasRoom(context, box.maxWidth)) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [title, const SizedBox(height: 18), buttons],

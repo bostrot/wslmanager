@@ -1,4 +1,4 @@
-import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/nav/router.dart';
@@ -37,6 +37,9 @@ _Step _sees(String key) => (tester) async =>
 
 _Step _reads(String text) => (tester) async =>
     expect(find.textContaining(text), findsWidgets, reason: text);
+
+_Step _icon(IconData icon) =>
+    (tester) async => expect(find.byIcon(icon), findsWidgets);
 
 _Step _at(String path) => (tester) async => expect(router.state.uri.path, path);
 
@@ -79,14 +82,55 @@ final _functions = [
       classic: [_go('/settings')],
       next: [_go('/tools'), _sees('test-experimental-containers')]),
   _Function('note',
-      classic: [_open('Debian'), _sees('test-listitem-editnote-Debian')]),
-  _Function('address', classic: [_sees('test-listitem-ip-Ubuntu-24.04')]),
+      classic: [_open('Debian'), _sees('test-listitem-editnote-Debian')],
+      next: [_open('Debian'), _sees('test-note')]),
+  _Function('address',
+      classic: [_sees('test-listitem-ip-Ubuntu-24.04')],
+      next: [_sees('test-copy-address')]),
   _Function('copy files',
-      classic: [_open('Debian'), _sees('test-listitem-transfer-Debian')]),
+      classic: [_open('Debian'), _sees('test-listitem-transfer-Debian')],
+      next: [_open('Debian'), _sees('test-tile-files')]),
   _Function('shared folders',
-      classic: [_open('Debian'), _sees('test-listitem-mounts-Debian')]),
+      classic: [_open('Debian'), _sees('test-listitem-mounts-Debian')],
+      next: [_press('test-home-more'), _sees('test-menu-mounts')]),
   _Function('make default',
-      classic: [_open('Debian'), _sees('test-listitem-setdefault-Debian')]),
+      classic: [_open('Debian'), _sees('test-listitem-setdefault-Debian')],
+      next: [_press('test-home-more'), _sees('test-menu-default')]),
+  _Function('open the folder',
+      classic: [_open('Debian'), _icon(FluentIcons.open_folder_horizontal)],
+      next: [_sees('test-tile-folder')]),
+  _Function('VS Code',
+      classic: [_open('Debian'), _icon(FluentIcons.file_code)],
+      next: [_sees('test-tile-vscode')]),
+  _Function('run a snippet',
+      classic: [_open('Debian'), _reads('nippet')],
+      next: [_sees('test-tile-snippet')]),
+  _Function('memory and processor',
+      classic: [_open('Debian'), _sees('test-listitem-resources-Debian')],
+      next: [_sees('test-memory')]),
+  _Function('disk use',
+      classic: [_open('Debian'), _icon(FluentIcons.pie_single)],
+      next: [_open('Debian'), _sees('test-disk')]),
+  _Function('free up disk space',
+      classic: [_open('Debian'), _icon(FluentIcons.broom)],
+      next: [_sees('test-free-up')]),
+  _Function('duplicate',
+      classic: [_open('Debian'), _icon(FluentIcons.copy)],
+      next: [_press('test-home-more'), _sees('test-menu-duplicate')]),
+  _Function('rename',
+      classic: [_open('Debian'), _icon(FluentIcons.edit)],
+      next: [_press('test-home-more'), _sees('test-menu-rename')]),
+  _Function('save as template',
+      classic: [_open('Debian'), _icon(FluentIcons.archive)],
+      next: [_press('test-home-more'), _sees('test-menu-template')]),
+  _Function('delete',
+      classic: [_open('Debian'), _icon(FluentIcons.delete)],
+      next: [_press('test-home-more'), _sees('test-menu-delete')]),
+  _Function('move to another drive',
+      classic: [_open('Debian'), _icon(FluentIcons.settings)],
+      next: [_press('test-home-more'), _sees('test-menu-move')]),
+  _Function('settings of a distribution',
+      classic: [_open('Debian'), _icon(FluentIcons.settings)]),
 ];
 
 void main() {

@@ -79,7 +79,9 @@ class DesignRow extends StatelessWidget {
       builder: (context, box) => Container(
         constraints: const BoxConstraints(minHeight: 58),
         alignment: AlignmentDirectional.centerStart,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+        // The surface of one that opens something ends 4 before the card.
+        padding: EdgeInsets.symmetric(
+            horizontal: onPressed == null ? 18 : 14, vertical: 9),
         child: _line(context, box, tokens, typography),
       ),
     );
@@ -152,6 +154,13 @@ class ActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTokens.from(context);
     final fill = tokens.tint(tint);
+    final grow = growWithText(context);
+    final symbol = Icon(icon, size: 24 * grow, color: tokens.onTint);
+    final words = Text(label,
+        style: FluentTheme.of(context)
+            .typography
+            .bodyStrong
+            ?.copyWith(color: tokens.onTint));
     return Pressable(
       onPressed: onPressed,
       radius: DesignTokens.cardRadius,
@@ -162,19 +171,18 @@ class ActionTile extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 88),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Icon(icon, size: 24, color: tokens.onTint),
-              const SizedBox(height: 10),
-              Text(label,
-                  style: FluentTheme.of(context)
-                      .typography
-                      .bodyStrong
-                      ?.copyWith(color: tokens.onTint)),
-            ],
-          ),
+          // Large words need the whole width; the symbol goes beside them.
+          child: grow > 1.3
+              ? Row(children: [
+                  symbol,
+                  const SizedBox(width: 14),
+                  Expanded(child: words),
+                ])
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [symbol, const SizedBox(height: 10), words],
+                ),
         ),
       ),
     );

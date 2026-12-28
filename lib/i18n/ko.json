@@ -1537,5 +1537,21 @@
   "toolsplaybooksinfo-text": "같은 설정을 몇 번이고",
   "design-text": "디자인",
   "designnew-text": "새로운 디자인",
-  "designclassic-text": "클래식"
+  "designclassic-text": "클래식",
+  "overview-text": "개요",
+  "openfolder-text": "폴더 열기",
+  "copyfiles-text": "파일 복사",
+  "disk-text": "디스크",
+  "diskinuse-text": "%s 사용 중",
+  "diskcanfree-text": "%s 확보 가능",
+  "freeup-text": "확보",
+  "memorynow-text": "현재 메모리",
+  "processorload-text": "프로세서 %s",
+  "address-text": "주소",
+  "copyaddress-text": "주소 복사",
+  "note-text": "메모",
+  "moreactions-text": "추가 작업",
+  "listedhere-text": "배포판이 여기에 표시됩니다.",
+  "didnotstart-text": "시작되지 않음",
+  "didnotstop-text": "중지되지 않음"
 }

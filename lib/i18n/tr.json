@@ -1537,5 +1537,21 @@
   "toolsplaybooksinfo-text": "Aynı kurulum, tekrar tekrar",
   "design-text": "Tasarım",
   "designnew-text": "Yeni",
-  "designclassic-text": "Klasik"
+  "designclassic-text": "Klasik",
+  "overview-text": "Genel bakış",
+  "openfolder-text": "Klasörü aç",
+  "copyfiles-text": "Dosya kopyala",
+  "disk-text": "Disk",
+  "diskinuse-text": "%s kullanımda",
+  "diskcanfree-text": "%s boşaltılabilir",
+  "freeup-text": "Boşalt",
+  "memorynow-text": "Şu anki bellek",
+  "processorload-text": "İşlemci %s",
+  "address-text": "Adres",
+  "copyaddress-text": "Adresi kopyala",
+  "note-text": "Not",
+  "moreactions-text": "Diğer işlemler",
+  "listedhere-text": "Dağıtımların burada listelenecek.",
+  "didnotstart-text": "Başlatılamadı",
+  "didnotstop-text": "Durdurulamadı"
 }
