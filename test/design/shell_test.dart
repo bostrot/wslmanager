@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/nav/keyboard_shortcuts.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
@@ -191,7 +190,7 @@ void main() {
   testWidgets('no distribution is no crash', (tester) async {
     await pumpDesign(tester, backend: PretendWsl(all: [], on: []));
     expect(takeProblems(tester), isEmpty);
-    expect(find.byType(SymbolButton), findsWidgets);
+    expect(find.byKey(const ValueKey('test-first-add')), findsOneWidget);
     await closeDesign(tester);
   });
 }

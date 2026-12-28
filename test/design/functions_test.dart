@@ -71,6 +71,44 @@ final _functions = [
   _Function('add a distribution',
       classic: [_go('/addinstance'), _at('/addinstance')],
       next: [_press('test-add-instance'), _at('/addinstance')]),
+  _Function('add from the list', classic: [
+    _go('/addinstance'),
+    _sees('test-create-name-input'),
+  ], next: [
+    _go('/addinstance'),
+    _press('test-add-from-all'),
+    _sees('test-add-find'),
+    _sees('test-add-turnkey'),
+    _sees('test-add-user'),
+  ]),
+  _Function('add from a file', classic: [
+    _go('/addinstance'),
+    _sees('test-create-sourcetype'),
+  ], next: [
+    _go('/addinstance'),
+    _press('test-add-from-file'),
+    _sees('test-add-file'),
+  ]),
+  _Function('add from a Docker image', classic: [
+    _go('/addinstance'),
+    _sees('test-create-sourcetype'),
+  ], next: [
+    _go('/addinstance'),
+    _press('test-add-from-docker'),
+    _sees('test-add-docker'),
+    _sees('test-add-docker-here'),
+  ]),
+  _Function('add from a template',
+      classic: [_go('/templates'), _reads('Templates')],
+      next: [_go('/addinstance'), _sees('test-add-from-template')]),
+  _Function('choose where a new one is saved', classic: [
+    _go('/addinstance'),
+    _reads('saved')
+  ], next: [
+    _go('/addinstance'),
+    _press('test-add-more'),
+    _sees('test-add-place'),
+  ]),
   _Function('templates',
       classic: [_go('/templates'), _reads('Templates')],
       next: [_go('/tools'), _reads('Templates')]),

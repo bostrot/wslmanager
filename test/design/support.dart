@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:system_theme/system_theme.dart';
 import 'package:wsl2distromanager/api/background/autostart.dart';
 import 'package:wsl2distromanager/api/background/keep_alive.dart';
+import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
+import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/execution/broker.dart';
 import 'package:wsl2distromanager/api/hosts_file_service.dart';
 import 'package:wsl2distromanager/api/mcp/cloudflare_tunnel_service.dart';
@@ -29,7 +32,9 @@ import 'package:wsl2distromanager/api/wsl_capabilities.dart';
 import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
+import 'package:wsl2distromanager/design/add/add_draft.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/design/home/tabs/conf_session.dart';
 import 'package:wsl2distromanager/main.dart';
@@ -37,6 +42,7 @@ import 'package:wsl2distromanager/nav/root_screen.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 import 'package:wsl2distromanager/theme.dart';
 
+import '../fake_vmctl_shell.dart';
 import '../mocks.dart';
 
 /// Invented distributions, and what each weighs.
@@ -90,6 +96,47 @@ class PretendWsl extends WSLApi {
   /// Thrown by [start] when set.
   Object? startFailure;
   final List<String> calls = [];
+
+  /// What [create] was asked for, and what it says when [finishAdding] ends
+  /// it. [adding] is how it tells the app how far it is.
+  final List<Map<String, Object?>> added = [];
+  void Function(CreateProgress)? adding;
+  CancelSignal? addingCancel;
+  Completer<ProcessResult>? _adding;
+
+  @override
+  Future<ProcessResult> create(String distribution, String filename,
+      String installPath, Function(String) status,
+      {bool image = false,
+      bool isVhd = false,
+      void Function(CreateProgress)? onProgress,
+      CancelSignal? cancelSignal}) {
+    added.add({
+      'name': distribution,
+      'from': filename,
+      'to': installPath,
+      'image': image,
+      'vhd': isVhd,
+    });
+    adding = onProgress;
+    addingCancel = cancelSignal;
+    final result = _adding = Completer<ProcessResult>();
+    cancelSignal?.onCancel(() {
+      if (!result.isCompleted) {
+        result.completeError(const CancelledException());
+      }
+    });
+    return result.future;
+  }
+
+  void finishAdding({int exitCode = 0, String error = ''}) {
+    if (exitCode == 0) {
+      final name = added.last['name'] as String;
+      all = [...all, name];
+      mock.distros.add(name);
+    }
+    _adding!.complete(ProcessResult(0, exitCode, '', error));
+  }
 
   /// Commands inside a distribution, which would start a stopped one.
   final List<String> reads = [];
@@ -341,6 +388,7 @@ Future<PretendWsl> pumpDesign(
   bool pro = false,
   bool experimental = false,
   PretendWsl? backend,
+  FakeVmctlShell? mac,
   Map<String, Object> extra = const {},
 }) async {
   debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -363,8 +411,17 @@ Future<PretendWsl> pumpDesign(
   });
   prefs = await SharedPreferences.getInstance();
   final api = backend ?? PretendWsl();
-  vmBackendBuilder = () => api;
-  ProcessShell.testShell = api.shell;
+  // The virtual machines of a Mac instead, with nothing behind them.
+  if (mac != null) mac.responses['list'] ??= '{"vms":[]}';
+  final onMac = mac == null
+      ? null
+      : AppleVmApi(
+          shell: mac,
+          helperPathOverride: '/fake/vmctl',
+          storeDirOverride: '${data.path}/vms',
+          earlyExitProbeDelay: Duration.zero);
+  vmBackendBuilder = () => onMac ?? api;
+  ProcessShell.testShell = mac ?? api.shell;
   SettingsHost.current = pretendHost(api, data);
   debugHostMemoryGb = 32;
   debugHostProcessors = 12;
@@ -376,6 +433,9 @@ Future<PretendWsl> pumpDesign(
   PricingService.saleOverride = () async => null;
   UnsavedChangesGuard.reset();
   actionGuard.reset();
+  longJobs.reset();
+  AddDraft.current = AddDraft();
+  VmDraft.current = VmDraft();
   ConfSession.reset();
   KeepAliveService.instance = KeepAliveService(
       broker: ExecutionBroker(shell: api.shell),
@@ -386,6 +446,7 @@ Future<PretendWsl> pumpDesign(
   await tester.pumpWidget(const WSLManager());
   await settle(tester);
   addTearDown(() {
+    longJobs.reset();
     data.deleteSync(recursive: true);
     vmBackendBuilder = defaultVmBackendBuilder;
     ProcessShell.testShell = null;
