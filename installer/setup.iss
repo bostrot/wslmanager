@@ -64,12 +64,13 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\wsl2distromanager.exe"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
 ; The app updates itself by starting this setup silently and quitting, so
 ; nothing is left running that could be restarted. runasoriginaluser: setup is
-; elevated, the app must not be.
-Filename: "{app}\wsl2distromanager.exe"; Flags: nowait runasoriginaluser skipifnotsilent; Check: StartedByAppUpdate
+; elevated, the app must not be. See CanStartApp.
+Filename: "{app}\wsl2distromanager.exe"; Flags: nowait runasoriginaluser skipifnotsilent; Check: CanStartApp
 
 [Code]
 var
   FilesInstalled: Boolean;
+  UsualDir: String;
 
 function HasParam(const Name: String): Boolean;
 var
@@ -92,8 +93,35 @@ begin
     (Pos('\wsl-manager-update\', Lowercase(ExpandConstant('{srcexe}'))) > 0);
 end;
 
+function HasParamStarting(const Prefix: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(Copy(ParamStr(I), 1, Length(Prefix)), Prefix) = 0 then
+      Result := True;
+end;
+
+{ Whether to start the app after an update: only as the person who started
+  setup, and only where the app was, or goes by default. A setup that already
+  had administrator rights when it was started cannot tell who that is, and
+  runasoriginaluser would pass its rights on. /SPAWNWND is what a setup that
+  had to ask for them hands itself; Inno Setup 6 and 7 both use it. }
+function CanStartApp: Boolean;
+begin
+  Result := StartedByAppUpdate and HasParamStarting('/SPAWNWND=') and
+    (CompareText(RemoveBackslashUnlessRoot(ExpandConstant('{app}')),
+      RemoveBackslashUnlessRoot(UsualDir)) = 0);
+end;
+
 function InitializeSetup: Boolean;
 begin
+  { Read now: once installed, it is the folder of this run. }
+  if not RegQueryStringValue(HKA,
+    'Software\Microsoft\Windows\CurrentVersion\Uninstall\{E4CB01D9-BD26-4D65-A2A7-7EAFD519B2A5}_is1',
+    'Inno Setup: App Path', UsualDir) then
+    UsualDir := ExpandConstant('{autopf}\WSL2 Distro Manager');
   Dependency_AddVC2015To2022;
   Result := True;
 end;
@@ -114,6 +142,8 @@ begin
   if FilesInstalled or not StartedByAppUpdate then
     Exit;
   try
+    if not CanStartApp then
+      Exit;
     AppExe := ExpandConstant('{app}\wsl2distromanager.exe');
     if FileExists(AppExe) then
       ExecAsOriginalUser(AppExe, '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);

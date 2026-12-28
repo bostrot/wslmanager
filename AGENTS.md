@@ -205,6 +205,7 @@ Trim over-explanatory comments
   starts the app again (`StartedByAppUpdate` in `installer/setup.iss`), told
   from a WinGet install by `/RESTARTAPPLICATIONS` plus the
   `wsl-manager-update` folder; released copies rely on both, so keep them.
+  It does so only where it can as the person who started it (`CanStartApp`).
   `scripts/test_installer_relaunch.sh` runs it under Wine. An update that did
   not arrive is reported at the next start (`takeFailedUpdate`).
 - `AiService` is a singleton for AI chat, powered **entirely by the user's own OpenAI-compatible key (BYOK)** — there is no app-operated AI backend and no query quota. `sendMessage()` throws `'pro-required'` without Pro and `'byok-required'` without a stored key; `hasByokConfigured` is a pure "is the key present" check (deliberately NOT Pro-coupled, so Settings can manage the key regardless of entitlement — the Pro gate lives in `sendMessage`/the UI, not in configuration state). There is no enable/disable toggle for BYOK anymore: with no backend, the key isn't an alternative route, it's the only one.

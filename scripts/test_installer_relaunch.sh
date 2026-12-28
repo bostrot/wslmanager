@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Runs installer/setup.iss for real, under Wine in Docker, and counts how often
 # it starts the app: once after an update the app asked for, never after a
-# silent install by WinGet or by hand. Needs Docker and Go; about a minute.
+# silent install by WinGet or by hand, by a setup that had administrator rights
+# from the start, or from another folder. Needs Docker and Go; about a minute.
 #
-# Not covered: Wine has no administrator prompt, so that the app comes back
-# without administrator rights is only visible on Windows. The VC++ runtime
-# check is stubbed and the setup is built for 32-bit Wine.
+# Not covered: Wine has no administrator prompt, so the parameter a setup hands
+# itself after one is replaced by /ASKED=, and that the app comes back without
+# administrator rights is only visible on Windows. The VC++ runtime check is
+# stubbed and the setup is built for 32-bit Wine.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -32,7 +34,8 @@ GO
 
 cp LICENSE "$LAB/src/"
 sed -e 's/"x64compatible"/"x86compatible"/' -e '/^ArchitecturesInstallIn64BitMode=/d' \
-  installer/setup.iss > "$LAB/src/installer/setup.iss"
+  -e "s|'/SPAWNWND='|'/ASKED='|" installer/setup.iss > "$LAB/src/installer/setup.iss"
+grep -q "'/ASKED='" "$LAB/src/installer/setup.iss"
 cat > "$LAB/src/installer/CodeDependencies.iss" <<'ISS'
 [Code]
 procedure Dependency_AddVC2015To2022;
@@ -57,6 +60,7 @@ c=~/.wine/drive_c
 cp /lab/setup.exe $c/first.exe
 timeout 40 wine 'C:\first.exe' /VERYSILENT /SUPPRESSMSGBOXES >/dev/null 2>&1
 rm -f $c/launched.txt
+mkdir -p $c/other; cp "$c/Program Files/WSL2 Distro Manager/wsl2distromanager.exe" $c/other/
 mkdir -p "$c/$dir"; cp /lab/setup.exe "$c/$dir/setup.exe"
 timeout 50 wine "C:\\${dir//\//\\}\\setup.exe" "$@" >/dev/null 2>&1; code=$?
 sleep 2
@@ -84,12 +88,18 @@ status=0
 finish() { for pid in "${pids[@]}"; do wait "$pid" || status=1; done; pids=(); }
 
 # What every released updater passes, and where it runs the setup from.
-app=(/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS /NORESTART)
+elevated=(/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS /NORESTART)
+app=("${elevated[@]}" '/ASKED=1')
 folder=Temp/wsl-manager-update/2.9.0
 run 'app update' 1 "$folder" "${app[@]}"
 run 'app update, awkward folder' 1 "Temp/Jörg O'Neil \$(x);/WSL-Manager-Update/2.9.0" "${app[@]}"
 run 'app update that fails' 1 "$folder" "${app[@]}" /SUPPRESSMSGBOXES /FAILTEST
 run 'same flags, started by hand' 0 Downloads "${app[@]}"
+finish
+run 'already administrator' 0 "$folder" "${elevated[@]}"
+run 'already administrator, fails' 0 "$folder" "${elevated[@]}" /SUPPRESSMSGBOXES /FAILTEST
+run 'other folder' 0 "$folder" "${app[@]}" '/DIR=C:\other'
+run 'other folder, fails' 0 "$folder" "${app[@]}" /SUPPRESSMSGBOXES /FAILTEST '/DIR=C:\other'
 finish
 run 'WinGet' 0 Temp/WinGet /SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 run 'WinGet with progress' 0 Temp/WinGet /SP- /SILENT /SUPPRESSMSGBOXES /NORESTART
