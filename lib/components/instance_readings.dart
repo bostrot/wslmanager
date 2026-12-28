@@ -5,6 +5,7 @@ import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm_stats.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_capabilities.dart';
+import 'package:wsl2distromanager/components/instance_disk.dart';
 
 /// Disk and memory of one running instance.
 ///
@@ -43,12 +44,7 @@ class InstanceReadings extends ChangeNotifier with WidgetsBindingObserver {
 
   /// What compacting the disk would give back, or null when it is not known
   /// or not worth the wait.
-  int? get freeable {
-    final disk = this.disk;
-    if (disk == null || allocated <= 0) return null;
-    final bytes = allocated - disk.usedBytes;
-    return bytes >= 512 * 1024 * 1024 ? bytes : null;
-  }
+  int? get freeable => freeableBytes(allocated, disk);
 
   /// Somebody is looking: read again, and go on for a minute.
   void look() {

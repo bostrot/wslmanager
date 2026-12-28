@@ -4,17 +4,20 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:wsl2distromanager/api/default_user_service.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/debounced_text_box.dart';
 import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/instance_sync.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/sync.dart';
 import 'package:wsl2distromanager/components/transfer_status.dart';
+import 'package:wsl2distromanager/components/wsl_conf_settings.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
+
+export 'package:wsl2distromanager/components/wsl_conf_settings.dart';
 
 String extractPorts(String portRaw) {
   List<String> portsRaw = portRaw.split('\n');
@@ -36,12 +39,6 @@ String extractPorts(String portRaw) {
 
 // Global vars
 String cmds = '';
-
-/// How the `wsl.conf` editor reaches WSL.
-///
-/// The dialog is built from top-level functions with no injection point, so
-/// this is the seam the widget tests replace to keep `wsl.exe` out of them.
-WSLApi Function() wslApiBuilder = () => WSLApi();
 
 /// Rename Dialog
 /// @param context: context
@@ -276,18 +273,7 @@ Column settingsColumn(
                   ? FluentIcons.stop
                   : FluentIcons.upload,
               tooltip: 'startstopservinghint-text'.i18n(),
-              onPressed: () => actionGuard.once('$item/serve', () async {
-                plausible.event(name: "network_uploaded");
-                Sync sync = Sync.instance(item);
-                if (Sync.servingDistro != item) {
-                  await sync.startServer();
-                  Notify.message('startedserving-text'.i18n([item]));
-                } else {
-                  sync.stopServer();
-                  Notify.message('stoppedserving-text'.i18n([item]));
-                }
-                setState(() {});
-              }),
+              onPressed: () => toggleServing(item, () => setState(() {})),
             ),
           if (Sync().hasPath(item))
             distroActionButton(
@@ -296,23 +282,7 @@ Column settingsColumn(
               icon: FluentIcons.download,
               tooltip: 'downloadoverridehint-text'.i18n(),
               destructive: true,
-              onPressed: () {
-                plausible.event(name: "network_downloaded");
-                dialog(
-                    item: item,
-                    title: 'syncfromserver-text'.i18n([distroLabel(item)]),
-                    body: 'syncwarning-text'.i18n([item]),
-                    submitText: 'yesoverride-text'.i18n(),
-                    submitInput: false,
-                    submitStyle: ButtonStyle(
-                      backgroundColor: WidgetStateProperty.all(Colors.red),
-                      foregroundColor: WidgetStateProperty.all(Colors.white),
-                    ),
-                    onSubmit: (inputText) {
-                      Sync sync = Sync.instance(item);
-                      sync.download();
-                    });
-              },
+              onPressed: () => downloadOverFromNetwork(item),
             ),
           distroActionButton(
             context,
@@ -392,122 +362,6 @@ void moveInstance(String item) => actionGuard.once('$item/move', () async {
                     }
                   }));
             });
-
-/// One documented `/etc/wsl.conf` key, with everything the dialog needs to
-/// render it.
-///
-/// The dialog used to derive its labels from the Dart identifier —
-/// `"MountFsTab"`, `"AppendWindowsPath"` — with no description and no
-/// `.i18n()` call anywhere, which made it the largest i18n gap the WSL
-/// documentation audit found (doc/audit/wsl-docs/wslconf-keys.md CC-4).
-class WslConfSetting {
-  final String section;
-  final String key;
-
-  /// i18n key of the label, and of the sentence under it.
-  final String labelKey;
-  final String infoKey;
-
-  final bool isToggle;
-
-  /// What WSL does when the key is absent, where the documentation states it.
-  ///
-  /// Null means the default is not a fixed value — `[boot] systemd` is
-  /// whatever the distro image ships — so an unset key renders off and says
-  /// so rather than claiming a default it does not have.
-  final bool? defaultOn;
-
-  final String? placeholder;
-
-  const WslConfSetting.toggle(
-    this.section,
-    this.key,
-    this.labelKey,
-    this.infoKey, {
-    this.defaultOn,
-  })  : isToggle = true,
-        placeholder = null;
-
-  const WslConfSetting.text(
-    this.section,
-    this.key,
-    this.labelKey,
-    this.infoKey, {
-    this.placeholder,
-  })  : isToggle = false,
-        defaultOn = null;
-
-  /// Suffix of this key's `SharedPreferences` entry, under `<distro>-`.
-  ///
-  /// The spelling here is the documented one, and [WslConfFile] normalises the
-  /// file's spelling to match on read, so a hand-written `mountfstab = true`
-  /// reaches the widget that renders it (audit V-7).
-  String get prefKey => '$section-$key';
-}
-
-/// Every documented `wsl.conf` key, in the order the dialog renders them.
-///
-/// `[gpu] enabled`, `[time] useWindowsTimezone` and `[boot] protectBinfmt`
-/// were missing entirely; `[user] default` was written once at distro creation
-/// and never shown again (audit CC-6).
-const List<WslConfSetting> wslConfSettings = <WslConfSetting>[
-  WslConfSetting.toggle(
-      'boot', 'systemd', 'bootsystemd-text', 'bootsystemdinfo-text'),
-  WslConfSetting.text(
-      'boot', 'command', 'bootcommand-text', 'bootcommandinfo-text',
-      placeholder: 'service docker start'),
-  WslConfSetting.toggle(
-      'boot', 'protectBinfmt', 'protectbinfmt-text', 'protectbinfmtinfo-text',
-      defaultOn: true),
-  WslConfSetting.toggle('automount', 'enabled', 'automountenabled-text',
-      'automountenabledinfo-text',
-      defaultOn: true),
-  WslConfSetting.toggle('automount', 'mountFsTab', 'automountmountfstab-text',
-      'automountmountfstabinfo-text',
-      defaultOn: true),
-  WslConfSetting.text(
-      'automount', 'root', 'automountroot-text', 'automountrootinfo-text',
-      placeholder: '/mnt/'),
-  WslConfSetting.text('automount', 'options', 'automountoptions-text',
-      'automountoptionsinfo-text',
-      placeholder: 'metadata,uid=1000,gid=1000,umask=22'),
-  WslConfSetting.toggle('network', 'generateHosts', 'networkgeneratehosts-text',
-      'networkgeneratehostsinfo-text',
-      defaultOn: true),
-  WslConfSetting.toggle('network', 'generateResolvConf',
-      'networkgenerateresolvconf-text', 'networkgenerateresolvconfinfo-text',
-      defaultOn: true),
-  WslConfSetting.text('network', 'hostname', 'networkhostname-text',
-      'networkhostnameinfo-text'),
-  WslConfSetting.toggle(
-      'interop', 'enabled', 'interopenabled-text', 'interopenabledinfo-text',
-      defaultOn: true),
-  WslConfSetting.toggle('interop', 'appendWindowsPath',
-      'interopappendwindowspath-text', 'interopappendwindowspathinfo-text',
-      defaultOn: true),
-  WslConfSetting.toggle(
-      'gpu', 'enabled', 'gpuenabled-text', 'gpuenabledinfo-text',
-      defaultOn: true),
-  WslConfSetting.toggle('time', 'useWindowsTimezone', 'usewindowstimezone-text',
-      'usewindowstimezoneinfo-text',
-      defaultOn: true),
-  // Rendered next to the "Start user" box instead of in an Expander — see
-  // [userDefaultSetting].
-  WslConfSetting.text(
-      'user', 'default', 'wsldefaultuser-text', 'defaultuserinfo-text',
-      placeholder: 'root'),
-];
-
-/// `[user] default`, the one documented way to change the default user of an
-/// imported distro (`basic-commands.md:152`).
-///
-/// It is deliberately not inside the `wsl.conf` Expanders: the dialog already
-/// shows a **Start user** box that only sets `--user` on terminals this app
-/// launches, and a user hunting for this setting finds that one first and
-/// stops looking (audit coverage-sweep S-1). The two sit together, each
-/// saying what it does.
-final WslConfSetting userDefaultSetting =
-    wslConfSettings.firstWhere((s) => s.section == 'user');
 
 /// i18n key of each section's Expander header.
 const Map<String, String> wslConfSectionLabels = <String, String>{
@@ -637,44 +491,22 @@ class WslConfDraft {
     for (final entry in _pending.entries) {
       final setting = wslConfSettings.firstWhere((s) => s.prefKey == entry.key);
       final value = entry.value;
-      final bool ok;
-      // `[user] default` is the one key with a second, immediate route — and
-      // the one whose wrong value stops the distro from starting — so it goes
-      // through the service that knows both, rather than straight to the file
-      // like every other key here. See lib/api/default_user_service.dart.
-      final bool isDefaultUser =
-          setting.section == 'user' && setting.key == 'default';
       if (value == null) {
         // An emptied box means "unset", which has to delete the line: writing
         // `hostname =` back would pin the distro to an empty value instead of
         // letting WSL fall back to the Windows computer name.
         await prefs.remove('$item-${setting.prefKey}');
-        if (isDefaultUser) {
-          final cleared =
-              await DefaultUserService(wslApiBuilder()).clearDefaultUser(item);
-          ok = cleared.ok;
-        } else {
-          ok = await wslApiBuilder()
-              .removeSetting(item, setting.section, setting.key);
-        }
+      } else if (setting.isToggle) {
+        await prefs.setBool('$item-${setting.prefKey}', value == 'true');
       } else {
-        if (setting.isToggle) {
-          await prefs.setBool('$item-${setting.prefKey}', value == 'true');
-        } else {
-          await prefs.setString('$item-${setting.prefKey}', value);
-        }
-        if (isDefaultUser) {
-          final applied = await DefaultUserService(wslApiBuilder())
-              .setDefaultUser(item, value);
-          ok = applied.ok;
-          // A name the distro has no account for was written verbatim before
-          // and left it unable to start; the pref mirror must not keep
-          // claiming a value the file does not have.
-          if (!ok) await prefs.remove('$item-${setting.prefKey}');
-        } else {
-          ok = await wslApiBuilder()
-              .setSetting(item, setting.section, setting.key, value);
-        }
+        await prefs.setString('$item-${setting.prefKey}', value);
+      }
+      final ok = (await writeWslConfSetting(item, setting, value)).ok;
+      // A name the distro has no account for was written verbatim before
+      // and left it unable to start; the pref mirror must not keep
+      // claiming a value the file does not have.
+      if (!ok && value != null && setting == userDefaultSetting) {
+        await prefs.remove('$item-${setting.prefKey}');
       }
       if (!ok) failed.add(setting);
     }
