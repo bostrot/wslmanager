@@ -1690,5 +1690,6 @@
   "addwelcome-text": "Üdvözöl a WSL Manager",
   "addwelcomeinfo-text": "Köszönjük, hogy ezt választottad. Az ötleteket és kérdéseket mindig szívesen fogadjuk.",
   "addvmwhich-text": "Melyik rendszer?",
-  "addvmmore-text": "Lemez, processzorok, memória, szolgáltatások"
+  "addvmmore-text": "Lemez, processzorok, memória, szolgáltatások",
+  "jobpackage-text": "Csomagolás"
 }

@@ -7,7 +7,7 @@ import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 
 /// What a long job is about.
-enum JobKind { add, copy, template, backup, restore, cleanup }
+enum JobKind { add, copy, template, package, backup, restore, cleanup }
 
 /// One part of a long job, in the order it is worked through.
 enum JobStep {

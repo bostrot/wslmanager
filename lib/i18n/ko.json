@@ -1690,5 +1690,6 @@
   "addwelcome-text": "WSL Manager에 오신 것을 환영합니다",
   "addwelcomeinfo-text": "선택해 주셔서 감사합니다. 의견과 질문은 언제나 환영합니다.",
   "addvmwhich-text": "어떤 시스템을 추가할까요?",
-  "addvmmore-text": "디스크, 프로세서, 메모리, 서비스"
+  "addvmmore-text": "디스크, 프로세서, 메모리, 서비스",
+  "jobpackage-text": "패키지 만드는 중"
 }

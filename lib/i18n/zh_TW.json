@@ -1691,5 +1691,6 @@
   "addwelcome-text": "歡迎使用 WSL Manager",
   "addwelcomeinfo-text": "感謝你的選擇。隨時歡迎提出想法和問題。",
   "addvmwhich-text": "要選哪個系統？",
-  "addvmmore-text": "磁碟、處理器、記憶體、服務"
+  "addvmmore-text": "磁碟、處理器、記憶體、服務",
+  "jobpackage-text": "正在封裝"
 }

@@ -1690,5 +1690,6 @@
   "addwelcome-text": "Welcome to WSL Manager",
   "addwelcomeinfo-text": "Thank you for choosing it. Ideas and questions are always welcome.",
   "addvmwhich-text": "Which system?",
-  "addvmmore-text": "Disk, processors, memory, services"
+  "addvmmore-text": "Disk, processors, memory, services",
+  "jobpackage-text": "Packing"
 }

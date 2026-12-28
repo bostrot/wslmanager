@@ -1691,5 +1691,6 @@
   "addwelcome-text": "欢迎使用 WSL Manager",
   "addwelcomeinfo-text": "感谢你的选择。随时欢迎提出想法和问题。",
   "addvmwhich-text": "选择哪个系统？",
-  "addvmmore-text": "磁盘、处理器、内存、服务"
+  "addvmmore-text": "磁盘、处理器、内存、服务",
+  "jobpackage-text": "正在打包"
 }

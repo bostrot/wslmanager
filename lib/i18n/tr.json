@@ -1690,5 +1690,6 @@
   "addwelcome-text": "WSL Manager'a hoş geldiniz",
   "addwelcomeinfo-text": "Seçtiğiniz için teşekkürler. Fikir ve sorularınızı her zaman bekliyoruz.",
   "addvmwhich-text": "Hangi sistem?",
-  "addvmmore-text": "Disk, işlemciler, bellek, hizmetler"
+  "addvmmore-text": "Disk, işlemciler, bellek, hizmetler",
+  "jobpackage-text": "Paketleniyor"
 }

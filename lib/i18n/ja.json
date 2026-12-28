@@ -1690,5 +1690,6 @@
   "addwelcome-text": "WSL Manager へようこそ",
   "addwelcomeinfo-text": "お選びいただきありがとうございます。ご意見やご質問をいつでもお寄せください。",
   "addvmwhich-text": "どのシステムにしますか？",
-  "addvmmore-text": "ディスク、プロセッサ、メモリ、サービス"
+  "addvmmore-text": "ディスク、プロセッサ、メモリ、サービス",
+  "jobpackage-text": "パッケージを作成中"
 }
