@@ -23,6 +23,7 @@ import 'package:wsl2distromanager/components/ai_chat_dock.dart';
 import 'package:wsl2distromanager/components/ai_chat_panel.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/quit_question.dart';
 import 'package:wsl2distromanager/components/status_announcer.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
@@ -450,12 +451,27 @@ class RootPageState extends State<RootPage> with WindowListener {
     await _quit();
   }
 
+  bool _quitting = false;
+
   Future<void> _quit() async {
+    // One more press on the X while the question is open.
+    if (_quitting) return;
+    _quitting = true;
+    try {
+      await _askAndQuit();
+    } finally {
+      _quitting = false;
+    }
+  }
+
+  Future<void> _askAndQuit() async {
     // `setPreventClose(true)` in main() is what gives a dirty screen the
     // chance to answer here rather than losing the edits to the X (ST-01).
     // From the tray the window may be hidden, and the question needs it.
     if (!await appWindow.isVisible()) await TrayService.instance.showWindow();
     if (!await UnsavedChangesGuard.confirmLeave()) return;
+    // An install that Classic was told to go on with ends with the app too.
+    if (!mounted || !await confirmQuit(context)) return;
     await _saveWindowBounds();
     await KeepAliveService.instance.shutdown();
     SystemNavigator.pop();
@@ -520,7 +536,8 @@ class ShellTitleBar extends TitleBar {
             // Not on macOS: the native title bar already has its own window
             // controls there, and WindowCaption queries the window plugin at
             // build time, which asserts when nothing initialised it (tests).
-            ShellAppBarActions(windowButtons: windowButtons ?? !(kIsWeb || isMac)),
+            ShellAppBarActions(
+                windowButtons: windowButtons ?? !(kIsWeb || isMac)),
           ],
         ),
       ),
