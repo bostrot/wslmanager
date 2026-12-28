@@ -6,6 +6,9 @@ import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/tools/tool_session.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
 
+/// Tests put their own here.
+KubeService Function() kubeServiceBuilder = KubeService.new;
+
 /// What one load of the screen produced. Held as state rather than driven by
 /// a FutureBuilder: the cluster and namespace pickers have to stay on screen
 /// and keep their values while the next load runs, and a FutureBuilder has
@@ -50,7 +53,8 @@ class KubeView {
 /// The clusters of the user's kubeconfig, one namespace at a time, and what
 /// can be done with what runs there.
 class KubeSession extends ToolSession {
-  KubeSession({KubeService? service}) : _service = service ?? KubeService() {
+  KubeSession({KubeService? service})
+      : _service = service ?? kubeServiceBuilder() {
     reload();
   }
 
@@ -67,6 +71,7 @@ class KubeSession extends ToolSession {
 
   String? _selectedContext;
   String? _selectedNamespace;
+
   /// Contexts and namespaces come out of files and cheap API calls, but not
   /// on every picker change: the kubeconfig only changes when the user edits
   /// it, and Refresh is what re-reads it.
@@ -248,8 +253,7 @@ class KubeSession extends ToolSession {
     if (view == null) return;
     await _act(
       workload,
-      () =>
-          _service.restart(contextName: view.contextName, workload: workload),
+      () => _service.restart(contextName: view.contextName, workload: workload),
       'restartedworkload-text'.i18n([workload.name]),
     );
   }
@@ -307,15 +311,15 @@ class KubeSession extends ToolSession {
           pod: pod.name,
         ));
     if (text == null || !host.mounted) return;
-    await _showText(host, 'podlogs-text'.i18n([pod.name]), text,
-        'nopodlogs-text'.i18n());
+    await _showText(
+        host, 'podlogs-text'.i18n([pod.name]), text, 'nopodlogs-text'.i18n());
   }
 
   Future<void> describe(BuildContext host, KubeWorkload workload) async {
     final view = this.view;
     if (view == null) return;
-    final text = await _text(() => _service.describe(
-        contextName: view.contextName, workload: workload));
+    final text = await _text(() =>
+        _service.describe(contextName: view.contextName, workload: workload));
     if (text == null || !host.mounted) return;
     await _showText(host, 'describetitle-text'.i18n([workload.name]), text,
         'nodetails-text'.i18n());
@@ -409,8 +413,7 @@ class KubeSession extends ToolSession {
     final age = formatKubeAge(workload.created);
     return [
       workload.kind.label,
-      if (view?.namespace == kubeAllNamespaces &&
-          workload.namespace.isNotEmpty)
+      if (view?.namespace == kubeAllNamespaces && workload.namespace.isNotEmpty)
         workload.namespace,
       if (workload.images.isNotEmpty) workload.images.first,
       if (age.isNotEmpty) age,

@@ -9,6 +9,9 @@ import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/tools/tool_session.dart';
 
+/// Tests put their own here.
+MountService Function() mountServiceBuilder = MountService.new;
+
 enum MountMode { disk, file, unmount }
 
 /// How something is mounted; the same questions for a disk and for a file.
@@ -31,7 +34,7 @@ class MountOptions {
 /// Giving Linux a disk of this PC or a disk file, and taking it away again.
 class MountSession extends ToolSession {
   MountSession({MountService? service})
-      : _service = service ?? MountService() {
+      : _service = service ?? mountServiceBuilder() {
     unawaited(loadDisks());
     unawaited(loadMounted());
   }
@@ -204,8 +207,8 @@ class MountSession extends ToolSession {
   Future<bool> _explain(BuildContext context, WslFailure failure) async {
     // By name WSL cannot unmount what was mounted without one.
     if (mode == MountMode.unmount && mounted.contains(unmountPath.text)) {
-      final pick = await _offer(
-          context, 'unmountfailed-text', 'unmountfailed-msg', 'selectfile-text');
+      final pick = await _offer(context, 'unmountfailed-text',
+          'unmountfailed-msg', 'selectfile-text');
       if (!pick) return false;
       final path = await pickFilePath(extensions: ['vhdx', 'vhd']);
       if (path == null || !context.mounted) return false;

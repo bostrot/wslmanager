@@ -16,15 +16,17 @@ import 'package:wsl2distromanager/dialogs/base_dialog.dart';
 /// "paste your API token" is useless to somebody who has never made one.
 const String hetznerTokenHelpUrl = 'https://console.hetzner.cloud/projects';
 
+/// Tests put their own here; null asks the provider of the stored token.
+CloudProvider? Function() cloudProviderOverride = () => null;
+
 /// The user-facing name of a deploy stage. Public so the tests and the
 /// screen agree on one mapping rather than two.
 String cloudStageLabel(DeployStage stage) =>
     'cloudstage-${stage.name.toLowerCase()}-text'.i18n();
 
 /// "4.99 EUR per month", or empty when the provider did not say.
-String cloudPriceLabel(String price, String currency) => price.isEmpty
-    ? ''
-    : 'cloudpermonth-text'.i18n(['$price $currency'.trim()]);
+String cloudPriceLabel(String price, String currency) =>
+    price.isEmpty ? '' : 'cloudpermonth-text'.i18n(['$price $currency'.trim()]);
 
 /// The user's servers at a provider, the way of an instance onto a new one,
 /// and back.
@@ -36,9 +38,10 @@ class CloudSession extends ToolSession {
   })  : _service = service,
         _backend = backend {
     progress.addListener(change);
-    if (provider != null) {
-      _provider = provider;
-      _providerId = provider.id;
+    final given = provider ?? cloudProviderOverride();
+    if (given != null) {
+      _provider = given;
+      _providerId = given.id;
       _servers = _load();
       return;
     }
@@ -401,7 +404,9 @@ class DeployDraft extends ToolSession {
   /// What the chosen server costs, or empty when the provider did not say.
   String get price {
     final type = _type;
-    return type == null ? '' : cloudPriceLabel(type.monthlyPrice, type.currency);
+    return type == null
+        ? ''
+        : cloudPriceLabel(type.monthlyPrice, type.currency);
   }
 
   /// A server name that is legal everywhere and unlikely to collide: the

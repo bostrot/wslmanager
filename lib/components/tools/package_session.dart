@@ -103,7 +103,9 @@ String freePackagePath(String folder, String name) {
   final stem = p.basenameWithoutExtension(name);
   final extension = p.extension(name);
   var path = p.join(folder, name);
-  for (var i = 2; FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound; i++) {
+  for (var i = 2;
+      FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound;
+      i++) {
     path = p.join(folder, '$stem ($i)$extension');
   }
   return path;

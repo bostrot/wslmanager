@@ -31,10 +31,7 @@ String playbookRunWhen(PlaybookRun run) =>
     '${(run.check ? 'playbookrunchecked-text' : 'playbookrunapplied-text').i18n()} ${formatRunTime(run.at)}';
 
 String playbookRunCounts(PlaybookRun run) => playbookCounts(
-    ok: run.ok,
-    changed: run.changed,
-    failed: run.failed,
-    skipped: run.skipped);
+    ok: run.ok, changed: run.changed, failed: run.failed, skipped: run.skipped);
 
 /// One playbook on its way to an instance, step by step.
 ///
