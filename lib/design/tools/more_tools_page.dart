@@ -3,12 +3,13 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/experimental_features.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
+import 'package:wsl2distromanager/components/settings/open_settings.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
 import 'package:wsl2distromanager/design/components/design_toggle.dart';
 import 'package:wsl2distromanager/design/components/page.dart';
+import 'package:wsl2distromanager/design/settings/settings_host.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
-import 'package:wsl2distromanager/dialogs/mount_dialog.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
 /// Everything one needs now and then, and the switches of what is still
@@ -38,29 +39,44 @@ class MoreToolsPage extends StatelessWidget {
     final tokens = DesignTokens.from(context);
     final typography = FluentTheme.of(context).typography;
     final backend = vmBackend();
+    final host = SettingsHost.current;
     final tools = [
       _Tool(
-        icon: FluentIcons.archive_20_regular,
+        key: const ValueKey('test-tool-templates'),
+        icon: FluentIcons.box_20_regular,
         tint: Tint.violet,
-        title: 'templates-text'.i18n(),
+        title: (backend.features.packaging
+                ? 'toolstemplatestitle-text'
+                : 'templates-text')
+            .i18n(),
         about: 'toolstemplatesinfo-text'.i18n(),
         onPressed: () => navigateGuarded('templates', path: '/templates'),
       ),
-      if (backend.features.packaging)
-        _Tool(
-          icon: FluentIcons.box_20_regular,
-          tint: Tint.green,
-          title: 'custompackage-text'.i18n(),
-          about: 'toolspackagesinfo-text'.i18n(),
-          onPressed: () => navigateGuarded('package', path: '/package'),
-        ),
       if (backend.features.mountDisk)
         _Tool(
+          key: const ValueKey('test-tool-disk'),
           icon: FluentIcons.hard_drive_20_regular,
           tint: Tint.yellow,
-          title: 'mountdisk-text'.i18n(),
+          title: 'toolsattach-text'.i18n(),
           about: 'toolsdiskinfo-text'.i18n(),
-          onPressed: showMountDialog,
+          onPressed: () => navigateGuarded('disk', path: '/disk'),
+        ),
+      _Tool(
+        key: const ValueKey('test-tool-backup'),
+        icon: FluentIcons.archive_20_regular,
+        tint: Tint.green,
+        title: 'toolsbackup-text'.i18n(),
+        about: 'toolsbackupinfo-text'.i18n(),
+        onPressed: () => openSettings('storage', 'backup'),
+      ),
+      if (host.drivesWsl)
+        _Tool(
+          key: const ValueKey('test-tool-sync'),
+          icon: FluentIcons.arrow_sync_20_regular,
+          tint: Tint.blue,
+          title: 'toolssync-text'.i18n(),
+          about: 'toolssyncinfo-text'.i18n(),
+          onPressed: () => openSettings('storage', 'sync-ip'),
         ),
     ];
     return DesignPage(
@@ -114,6 +130,7 @@ class MoreToolsPage extends StatelessWidget {
 
 class _Tool extends StatelessWidget {
   const _Tool({
+    super.key,
     required this.icon,
     required this.tint,
     required this.title,

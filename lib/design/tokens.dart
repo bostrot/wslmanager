@@ -47,6 +47,7 @@ class DesignTokens {
     required this.track,
     required this.line,
     required this.good,
+    required this.warn,
     required this.bad,
     required this.proFill,
     required this.onPro,
@@ -77,6 +78,9 @@ class DesignTokens {
   final Color track;
   final Color line;
   final Color good;
+
+  /// Not right, and not broken either.
+  final Color warn;
   final Color bad;
   final Color proFill;
   final Color onPro;
@@ -118,6 +122,7 @@ class DesignTokens {
       track: dark ? const Color(0xFF424953) : const Color(0xFFDDE3EA),
       line: dark ? const Color(0xFF3B4149) : const Color(0xFFDFE3E8),
       good: dark ? const Color(0xFF6BD79B) : const Color(0xFF14703F),
+      warn: dark ? const Color(0xFFF2C05C) : const Color(0xFF8A5300),
       bad: dark ? const Color(0xFFFF9C94) : const Color(0xFFB3261E),
       proFill: dark ? const Color(0xFF5A4710) : const Color(0xFFFFE7A8),
       onPro: dark ? const Color(0xFFFFE7A8) : const Color(0xFF4F3A00),
@@ -145,6 +150,7 @@ class DesignTokens {
       track: back,
       line: front,
       good: front,
+      warn: front,
       bad: front,
       proFill: back,
       onPro: front,

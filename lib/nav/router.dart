@@ -13,7 +13,15 @@ import 'package:wsl2distromanager/design/pro/next_pro_page.dart';
 import 'package:wsl2distromanager/design/settings/next_settings_page.dart';
 import 'package:wsl2distromanager/design/snippets/next_snippet_editor_page.dart';
 import 'package:wsl2distromanager/design/snippets/next_snippets_page.dart';
+import 'package:wsl2distromanager/components/tools/documents.dart';
 import 'package:wsl2distromanager/design/tools/more_tools_page.dart';
+import 'package:wsl2distromanager/design/tools/next_cloud_page.dart';
+import 'package:wsl2distromanager/design/tools/next_disk_page.dart';
+import 'package:wsl2distromanager/design/tools/next_document_editor_page.dart';
+import 'package:wsl2distromanager/design/tools/next_documents_page.dart';
+import 'package:wsl2distromanager/design/tools/next_kubernetes_page.dart';
+import 'package:wsl2distromanager/design/tools/next_playbook_apply_page.dart';
+import 'package:wsl2distromanager/design/tools/next_templates_page.dart';
 import 'package:wsl2distromanager/nav/root_screen.dart';
 import 'package:wsl2distromanager/screens/ai_workspace_screen.dart';
 import 'package:wsl2distromanager/screens/actions_screen.dart';
@@ -121,6 +129,18 @@ final router = GoRouter(
           builder: (context, state) => const MoreToolsPage(),
         ),
 
+        /// The disks Linux has: a page of the new design. Classic opens a
+        /// dialog from its pane.
+        GoRoute(
+          path: '/disk',
+          name: 'disk',
+          redirect: (context, state) =>
+              DesignChoice.isNext && vmBackend().features.mountDisk
+                  ? null
+                  : '/',
+          builder: (context, state) => const NextDiskPage(),
+        ),
+
         /// Settings
         GoRoute(
           path: '/settings',
@@ -174,7 +194,10 @@ final router = GoRouter(
           name: 'playbooks',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.playbooks),
-          builder: (context, state) => const PlaybooksPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const PlaybooksPage(),
+            next: () => const NextDocumentsPage(PlaybookKind()),
+          ),
         ),
 
         /// Playbook editor — a step into one playbook, so a push.
@@ -183,8 +206,17 @@ final router = GoRouter(
           name: 'playbook-editor',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.playbooks),
-          builder: (context, state) =>
-              PlaybookEditorPage(existing: state.extra as Playbook?),
+          builder: (context, state) {
+            final existing = state.extra as Playbook?;
+            return perDesign(
+              classic: () => PlaybookEditorPage(existing: existing),
+              next: () => NextDocumentEditorPage(
+                const PlaybookKind(),
+                existing:
+                    existing == null ? null : PlaybookKind.documentOf(existing),
+              ),
+            );
+          },
         ),
 
         /// Applying a playbook to an instance — pushed from the list. The
@@ -196,8 +228,13 @@ final router = GoRouter(
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.playbooks) ??
               (state.extra is Playbook ? null : '/playbooks'),
-          builder: (context, state) =>
-              PlaybookApplyPage(playbook: state.extra as Playbook),
+          builder: (context, state) {
+            final playbook = state.extra as Playbook;
+            return perDesign(
+              classic: () => PlaybookApplyPage(playbook: playbook),
+              next: () => NextPlaybookApplyPage(playbook: playbook),
+            );
+          },
         ),
 
         /// Containers (Docker / Podman on the host)
@@ -215,7 +252,10 @@ final router = GoRouter(
           name: 'kubernetes',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.kubernetes),
-          builder: (context, state) => const KubernetesPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const KubernetesPage(),
+            next: () => const NextKubernetesPage(),
+          ),
         ),
 
         /// Cloud servers at a provider (deploy an instance, pull it back)
@@ -224,7 +264,10 @@ final router = GoRouter(
           name: 'cloud',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.cloud),
-          builder: (context, state) => const CloudPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const CloudPage(),
+            next: () => const NextCloudPage(),
+          ),
         ),
 
         /// Cloud-init configurations (bostrot/ai-tasks#76)
@@ -233,7 +276,10 @@ final router = GoRouter(
           name: 'cloudinit',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.cloudInit),
-          builder: (context, state) => const CloudInitPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const CloudInitPage(),
+            next: () => const NextDocumentsPage(CloudInitKind()),
+          ),
         ),
 
         /// Cloud-init editor — a step into one configuration, so a push.
@@ -242,15 +288,28 @@ final router = GoRouter(
           name: 'cloudinit-editor',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.cloudInit),
-          builder: (context, state) =>
-              CloudInitEditorPage(existing: state.extra as CloudInitConfig?),
+          builder: (context, state) {
+            final existing = state.extra as CloudInitConfig?;
+            return perDesign(
+              classic: () => CloudInitEditorPage(existing: existing),
+              next: () => NextDocumentEditorPage(
+                const CloudInitKind(),
+                existing: existing == null
+                    ? null
+                    : CloudInitKind.documentOf(existing),
+              ),
+            );
+          },
         ),
 
         /// Templates
         GoRoute(
           path: '/templates',
           name: 'templates',
-          builder: (context, state) => const TemplatePage(),
+          builder: (context, state) => perDesign(
+            classic: () => const TemplatePage(),
+            next: () => const NextTemplatesPage(),
+          ),
         ),
 
         /// License / Pro
@@ -283,9 +342,8 @@ final router = GoRouter(
             classic: () => vmBackend() is AppleVmApi
                 ? const CreateVmPage()
                 : const CreatePage(),
-            next: () => vmBackend() is AppleVmApi
-                ? const AddVmPage()
-                : const AddPage(),
+            next: () =>
+                vmBackend() is AppleVmApi ? const AddVmPage() : const AddPage(),
           ),
         ),
 
@@ -293,7 +351,10 @@ final router = GoRouter(
         GoRoute(
           path: '/package',
           name: 'package',
-          builder: (context, state) => const PackagePage(),
+          builder: (context, state) => perDesign(
+            classic: () => const PackagePage(),
+            next: () => const NextTemplatesPage(packages: true),
+          ),
         ),
       ],
     ),

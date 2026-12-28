@@ -142,7 +142,9 @@ class ChoiceList<T> extends StatefulWidget {
 
   final List<Choice<T>> choices;
   final T selected;
-  final ValueChanged<T> onSelected;
+
+  /// Null while there is nothing to choose.
+  final ValueChanged<T>? onSelected;
   final String findLabel;
   final IconData? icon;
 
@@ -166,7 +168,7 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
       selected: widget.selected,
       findLabel: widget.findLabel,
     );
-    if (chosen != null && mounted) widget.onSelected(chosen.value);
+    if (chosen != null && mounted) widget.onSelected?.call(chosen.value);
   }
 
   @override
@@ -179,7 +181,7 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
               .label,
           icon: widget.icon,
           opens: true,
-          onPressed: _open,
+          onPressed: widget.onSelected == null ? null : _open,
         ),
       );
 }

@@ -55,7 +55,8 @@ List<Destination> nextDestinations() {
   final features = backend.features;
   final isPro = GlobalVariable.testProEnabled || LicenseManager().isPro;
   List<Destination> test(
-          ExperimentalFeature feature, String path, IconData icon) =>
+          ExperimentalFeature feature, String path, IconData icon,
+          {List<String> within = const []}) =>
       ExperimentalFeatures.isVisible(feature, backend: backend)
           ? [
               Destination(
@@ -63,6 +64,7 @@ List<Destination> nextDestinations() {
                 route: path.substring(1),
                 label: feature.labelKey.i18n(),
                 icon: icon,
+                within: within,
               )
             ]
           : const [];
@@ -88,9 +90,11 @@ List<Destination> nextDestinations() {
         FluentIcons.organization_20_regular),
     ...test(ExperimentalFeature.cloud, '/cloud', FluentIcons.cloud_20_regular),
     ...test(ExperimentalFeature.cloudInit, '/cloudinit',
-        FluentIcons.document_20_regular),
+        FluentIcons.document_20_regular,
+        within: const ['/cloudinit/edit']),
     ...test(ExperimentalFeature.playbooks, '/playbooks',
-        FluentIcons.clipboard_task_list_ltr_20_regular),
+        FluentIcons.clipboard_task_list_ltr_20_regular,
+        within: const ['/playbooks/edit', '/playbooks/apply']),
     if (features.aiWorkspace && AiService.featuresEnabled)
       Destination(
         path: '/ai-workspace',
@@ -104,6 +108,7 @@ List<Destination> nextDestinations() {
       route: 'tools',
       label: 'moretools-text'.i18n(),
       icon: FluentIcons.apps_20_regular,
+      within: const ['/templates', '/package', '/disk'],
     ),
     Destination(
       path: '/settings',
