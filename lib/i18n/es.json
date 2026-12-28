@@ -664,6 +664,7 @@
   "wslerror-wslmissing-text": "WSL no está instalado o faltan sus componentes de Windows. Instala WSL y reinicia el equipo.",
   "errordetails-text": "Detalles técnicos",
   "mountfailedtitle-text": "No se pudo montar el disco",
+  "mounttoolong-text": "Las opciones de montaje son demasiado largas para Windows. Acórtalas e inténtalo de nuevo.",
   "listfailed-text": "No se pudo leer la lista de instancias de WSL.",
   "listfailedhint-text": "Comprueba que WSL está instalado y que no hay otra operación en curso, e inténtalo de nuevo.",
   "listfailedremote-text": "No se pudo contactar con el host remoto de WSL %s.",

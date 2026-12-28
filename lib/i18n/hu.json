@@ -664,6 +664,7 @@
   "wslerror-wslmissing-text": "A WSL nincs telepítve, vagy hiányoznak a Windows-összetevői. Telepítsd a WSL-t, és indítsd újra a gépet.",
   "errordetails-text": "Technikai részletek",
   "mountfailedtitle-text": "A lemezt nem sikerült csatolni",
+  "mounttoolong-text": "A csatolási beállítások túl hosszúak a Windows számára. Rövidítsd le őket, és próbáld újra.",
   "listfailed-text": "A WSL-példányok listáját nem sikerült beolvasni.",
   "listfailedhint-text": "Ellenőrizd, hogy a WSL telepítve van-e, és nem fut-e másik művelet, majd próbáld újra.",
   "listfailedremote-text": "A távoli WSL-gép (%s) nem érhető el.",

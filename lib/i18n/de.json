@@ -665,6 +665,7 @@
   "wslerror-wslmissing-text": "WSL ist nicht installiert oder die zugehörigen Windows-Komponenten fehlen. Installiere WSL und starte den Rechner neu.",
   "errordetails-text": "Technische Details",
   "mountfailedtitle-text": "Der Datenträger konnte nicht eingebunden werden",
+  "mounttoolong-text": "Die Mount-Optionen sind zu lang für Windows. Kürze sie und versuche es noch einmal.",
   "listfailed-text": "Die Liste der WSL-Instanzen konnte nicht gelesen werden.",
   "listfailedhint-text": "Prüfe, ob WSL installiert ist und gerade kein anderer Vorgang läuft, und versuche es erneut.",
   "listfailedremote-text": "Der entfernte WSL-Host %s war nicht erreichbar.",

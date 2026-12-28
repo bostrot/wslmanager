@@ -664,6 +664,7 @@
   "wslerror-wslmissing-text": "WSL이 설치되지 않았거나 Windows 구성 요소가 없습니다. WSL을 설치하고 컴퓨터를 다시 시작하세요.",
   "errordetails-text": "기술 세부 정보",
   "mountfailedtitle-text": "디스크를 마운트할 수 없습니다",
+  "mounttoolong-text": "마운트 옵션이 Windows에서 처리하기에 너무 깁니다. 줄인 후 다시 시도하세요.",
   "listfailed-text": "WSL 인스턴스 목록을 읽을 수 없습니다.",
   "listfailedhint-text": "WSL이 설치되어 있고 다른 작업이 실행 중이 아닌지 확인한 뒤 다시 시도하세요.",
   "listfailedremote-text": "원격 WSL 호스트 %s에 연결할 수 없습니다.",

@@ -665,6 +665,7 @@
   "wslerror-wslmissing-text": "尚未安裝 WSL，或缺少對應的 Windows 元件。請安裝 WSL 並重新啟動電腦。",
   "errordetails-text": "技術細節",
   "mountfailedtitle-text": "無法掛載磁碟",
+  "mounttoolong-text": "掛載選項對 Windows 而言太長。請縮短後再試一次。",
   "listfailed-text": "無法讀取 WSL 執行個體清單。",
   "listfailedhint-text": "請確認已安裝 WSL 且沒有其他操作正在執行，然後重試。",
   "listfailedremote-text": "無法連線到遠端 WSL 主機 %s。",

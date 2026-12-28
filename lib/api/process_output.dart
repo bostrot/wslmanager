@@ -59,9 +59,26 @@ bool looksLikeUtf16Le(List<int> bytes) {
       even++;
     }
   }
+  final utf8 = _isValidUtf8(bytes);
+  if (!utf8 && _allEastAsian(bytes)) return true;
   if (odd == 0 || odd <= even) return false;
-  if (!_isValidUtf8(bytes)) return true;
-  return odd * 2 >= bytes.length ~/ 2;
+  return !utf8 || odd * 2 >= bytes.length ~/ 2;
+}
+
+/// True when [bytes] as UTF-16LE are Chinese or Japanese and nothing else:
+/// ideographs, kana, their punctuation and general punctuation. Such a
+/// message has no spaces, so it can do without a single NUL.
+///
+/// A few bytes say too little, so those are left alone.
+bool _allEastAsian(List<int> bytes) {
+  if (bytes.length < 6 || bytes.length.isOdd) return false;
+  for (var i = 1; i < bytes.length; i += 2) {
+    final high = bytes[i];
+    final known = high == 0x20 || high == 0x30 || high == 0xFF ||
+        (high >= 0x4E && high <= 0x9F);
+    if (!known) return false;
+  }
+  return true;
 }
 
 bool _isValidUtf8(List<int> bytes) {
@@ -77,8 +94,9 @@ bool _isValidUtf8(List<int> bytes) {
 /// unpaired surrogate means the guess was wrong and the caller should fall
 /// back rather than show the result.
 ///
-/// A trailing odd byte is dropped: it is half a code unit, which is what a
-/// read that stopped mid-character leaves behind.
+/// A trailing odd byte is dropped, and so is the first half of a surrogate
+/// pair at the very end: that is what a read that stopped mid-character leaves
+/// behind.
 String? _decodeUtf16Le(List<int> bytes) {
   var start = 0;
   if (bytes[0] == 0xFF && bytes[1] == 0xFE) start = 2;
@@ -86,6 +104,10 @@ String? _decodeUtf16Le(List<int> bytes) {
   final units = <int>[];
   for (var i = start; i + 1 < bytes.length; i += 2) {
     units.add((bytes[i] & 0xFF) | ((bytes[i + 1] & 0xFF) << 8));
+  }
+
+  if (units.isNotEmpty && units.last >= 0xD800 && units.last <= 0xDBFF) {
+    units.removeLast();
   }
 
   for (var i = 0; i < units.length; i++) {

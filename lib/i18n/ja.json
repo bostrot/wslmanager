@@ -664,6 +664,7 @@
   "wslerror-wslmissing-text": "WSL がインストールされていないか、Windows のコンポーネントが不足しています。WSL をインストールして PC を再起動してください。",
   "errordetails-text": "技術的な詳細",
   "mountfailedtitle-text": "ディスクをマウントできませんでした",
+  "mounttoolong-text": "マウントオプションが Windows には長すぎます。短くしてからもう一度お試しください。",
   "listfailed-text": "WSL インスタンスの一覧を読み取れませんでした。",
   "listfailedhint-text": "WSL がインストールされているか、他の処理が実行中でないかを確認して、もう一度お試しください。",
   "listfailedremote-text": "リモートの WSL ホスト %s に接続できませんでした。",

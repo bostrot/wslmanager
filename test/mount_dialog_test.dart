@@ -4,6 +4,8 @@
 /// handed, which is what the assertions match on.
 // ignore_for_file: dangling_library_doc_comments
 
+import 'dart:async';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,7 +18,10 @@ import 'package:wsl2distromanager/dialogs/mount_dialog.dart';
 const _path = r'D:\Prüfung\daten.vhdx';
 
 class _Service extends MountService {
-  _Service({this.onMount, this.onUnmount});
+  _Service({this.onMount, this.onUnmount, this.answer});
+
+  /// WSL answers a mount once this completes.
+  final Future<void>? answer;
 
   final WslFailure? onMount;
   WslFailure? onUnmount;
@@ -40,6 +45,7 @@ class _Service extends MountService {
       String? options,
       String? name,
       bool bare = false}) async {
+    await answer;
     if (onMount != null) throw onMount!;
   }
 
@@ -107,7 +113,7 @@ void main() {
   testWidgets('an attached VHD can be detached at once', (tester) async {
     final service = _Service(onMount: attached);
     await submit(tester, service, 'vhdimage-text', _path);
-    expect(find.text('mountfailed-msg'), findsOneWidget);
+    expect(find.textContaining('mountfailed-msg'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('test-mount-detach')));
     await tester.pumpAndSettle();
@@ -121,6 +127,38 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('test-mount-detach')));
     await tester.pumpAndSettle();
     expect(service.unmounted, [r'\\.\PHYSICALDRIVE1']);
+  });
+
+  testWidgets('Detach means the disk of the attempt, whatever is clicked',
+      (tester) async {
+    final answer = Completer<void>();
+    final service = _Service(onMount: attached, answer: answer.future);
+    await tester.binding.setSurfaceSize(const Size(900, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(FluentApp(
+        home: ScaffoldPage(content: MountDialog(service: service))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('vhdimage-text'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextBox).first, r'D:\other.vhdx');
+    await tester.tap(find.text('physicaldisk-text'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('test-mount-submit')));
+    await tester.pump();
+
+    await tester.tap(find.text('vhdimage-text'));
+    await tester.pump();
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('PHYSICALDRIVE1\n'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('test-mount-detach')));
+    await tester.pumpAndSettle();
+    expect(service.unmounted, [r'\\.\PHYSICALDRIVE1']);
+
+    // And the tabs work again.
+    await tester.tap(find.text('unmount-text').first);
+    await tester.pumpAndSettle();
+    expect(find.text('unmountdisk-text'), findsWidgets);
   });
 
   testWidgets('a failed detach is told too', (tester) async {

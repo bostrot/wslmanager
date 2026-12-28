@@ -665,6 +665,7 @@
   "wslerror-wslmissing-text": "尚未安装 WSL，或缺少相应的 Windows 组件。请安装 WSL 并重启电脑。",
   "errordetails-text": "技术细节",
   "mountfailedtitle-text": "无法挂载磁盘",
+  "mounttoolong-text": "挂载选项对 Windows 来说太长。请缩短后重试。",
   "listfailed-text": "无法读取 WSL 实例列表。",
   "listfailedhint-text": "请确认已安装 WSL 且没有其他操作正在运行，然后重试。",
   "listfailedremote-text": "无法连接远程 WSL 主机 %s。",

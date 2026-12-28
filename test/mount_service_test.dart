@@ -18,7 +18,7 @@ List<int> utf16(String text, {bool mark = false}) => [
       ],
     ];
 
-const _disk = r'D:\Prüfung ; $(calc) & "x"\daten.vhdx';
+const _disk = r'D:\Prüfung ; $(date) & "x"\daten.vhdx';
 
 /// WSL's own sentences (MessageDiskMountFailed, MessageDetachFailed), of 3.0.5
 /// and of 3.1, which names the Linux error by number.
@@ -68,14 +68,14 @@ const _busy = {
 const _notMounted = 'Das System kann die angegebene Datei nicht finden. \n'
     'Fehlercode: Wsl/Service/DetachDisk/ERROR_FILE_NOT_FOUND\n';
 
-/// Text of every kind that ends a word, a string or a command somewhere.
+/// Text with every character that means something to some shell.
 const _awkward = [
   r'plain',
   r'two words',
   r'a"b',
   r"it's",
   r'a;b & c | d > e',
-  r'$(calc) `calc` $x',
+  r'$(date) `date` $x',
   r'%PATH% ^',
   r'Prüfung ディスク',
   r'ends in \',
@@ -228,7 +228,7 @@ void main() {
       return (asking, decodePowerShellScript(inner.group(1)!));
     }
 
-    test('nothing typed is part of a command', () async {
+    test('every value arrives as it was typed', () async {
       final shell = _Wsl((_) => (0, <int>[]));
       final service = MountService(onWindows: true, shell: shell);
       for (final text in _awkward.skip(1)) {
@@ -251,6 +251,31 @@ void main() {
       expect(shell.throughCmd, isFalse);
     });
 
+    test('both programs come from the Windows system folder', () async {
+      final shell = _Wsl((_) => (0, <int>[]));
+      await MountService(onWindows: true, shell: shell)
+          .mountDisk(r'\\.\PHYSICALDRIVE1');
+      final (asking, elevated) = scripts(shell.calls.last);
+      const system = r"$si.FileName = [Environment]::SystemDirectory + '\'";
+      expect(asking,
+          contains("$system + 'WindowsPowerShell\\v1.0\\powershell.exe';"));
+      expect(elevated,
+          contains('$system + ${powerShellStringExpression('wsl.exe')};'));
+      expect(elevated, isNot(contains('New-Object')));
+    });
+
+    test('options that are too long are said to be', () async {
+      final shell = _Wsl((_) => (0, <int>[]));
+      final service = MountService(onWindows: true, shell: shell);
+      await service.mountDisk(r'\\.\PHYSICALDRIVE1', options: 'x' * 1000);
+      expect(shell.calls, hasLength(1));
+
+      final failure = await failureOf(() => service
+          .mountDisk(r'\\.\PHYSICALDRIVE1', options: 'x' * 2000));
+      expect(failure.details, 'mounttoolong-text');
+      expect(shell.calls, hasLength(1));
+    });
+
     test('a declined prompt is said as such', () async {
       final service =
           MountService(onWindows: true, shell: _Wsl((_) => (1223, <int>[])));
@@ -270,7 +295,9 @@ void main() {
         '-NonInteractive',
         '-EncodedCommand',
         encodePowerShellScript(MountService.adminScript(
-            'cmd', ['/c', 'echo out& echo err 1>&2& exit 7'], output.path)),
+            'cmd.exe',
+            ['/c', 'echo out& echo err 1>&2& exit 7', '&rem', 'x' * 1000],
+            output.path)),
       ]);
       expect(result.exitCode, 7, reason: '${result.stdout}${result.stderr}');
       final text = await output.readAsString();

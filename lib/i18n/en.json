@@ -664,6 +664,7 @@
   "wslerror-wslmissing-text": "WSL is not installed, or its Windows components are missing. Install WSL and restart the computer.",
   "errordetails-text": "Technical details",
   "mountfailedtitle-text": "The disk could not be mounted",
+  "mounttoolong-text": "The mount options are too long for Windows. Shorten them and try again.",
   "listfailed-text": "The list of WSL instances could not be read.",
   "listfailedhint-text": "Check that WSL is installed and that no other operation is running, then try again.",
   "listfailedremote-text": "The remote WSL host %s could not be reached.",

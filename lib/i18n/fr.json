@@ -664,6 +664,7 @@
   "wslerror-wslmissing-text": "WSL n’est pas installé, ou ses composants Windows sont manquants. Installez WSL et redémarrez l’ordinateur.",
   "errordetails-text": "Détails techniques",
   "mountfailedtitle-text": "Le disque n’a pas pu être monté",
+  "mounttoolong-text": "Les options de montage sont trop longues pour Windows. Raccourcissez-les et réessayez.",
   "listfailed-text": "La liste des instances WSL n’a pas pu être lue.",
   "listfailedhint-text": "Vérifiez que WSL est installé et qu’aucune autre opération n’est en cours, puis réessayez.",
   "listfailedremote-text": "L’hôte WSL distant %s n’a pas pu être joint.",

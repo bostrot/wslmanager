@@ -29,6 +29,9 @@ class MountDialog extends StatefulWidget {
 class _MountDialogState extends State<MountDialog> {
   late final MountService _mountService = widget.service ?? MountService();
   bool _loading = false;
+
+  /// A mount or unmount is under way: the tabs stay as they are until it ends.
+  bool _running = false;
   int _selectedTab = 0; // 0: Physical, 1: VHD, 2: Unmount
 
   // Physical Disk
@@ -124,11 +127,11 @@ class _MountDialogState extends State<MountDialog> {
     return Expanded(
       child: _selectedTab == index
           ? FilledButton(
-              onPressed: () => _selectTab(index),
+              onPressed: _running ? null : () => _selectTab(index),
               child: label,
             )
           : Button(
-              onPressed: () => _selectTab(index),
+              onPressed: _running ? null : () => _selectTab(index),
               child: label,
             ),
     );
@@ -157,11 +160,19 @@ class _MountDialogState extends State<MountDialog> {
     setState(() {
       _fieldError = null;
       _loading = true;
+      _running = true;
     });
+    // What a failure is about, however the dialog looks by then.
+    final tab = _selectedTab;
+    final disk = switch (tab) {
+      0 => _selectedDisk!.deviceId,
+      1 => _vhdPathController.text,
+      _ => _unmountPathController.text,
+    };
     try {
-      if (_selectedTab == 0) {
+      if (tab == 0) {
         await _mountService.mountDisk(
-          _selectedDisk!.deviceId,
+          disk,
           partition: _partitionController.text,
           type: _typeController.text,
           options: _optionsController.text,
@@ -169,9 +180,9 @@ class _MountDialogState extends State<MountDialog> {
           bare: _bare,
         );
         if (mounted) Notify.message('diskmounted-text'.i18n());
-      } else if (_selectedTab == 1) {
+      } else if (tab == 1) {
         await _mountService.mountVhd(
-          _vhdPathController.text,
+          disk,
           partition: _vhdPartitionController.text,
           type: _vhdTypeController.text,
           options: _vhdOptionsController.text,
@@ -180,7 +191,7 @@ class _MountDialogState extends State<MountDialog> {
         );
         if (mounted) Notify.message('vhdmounted-text'.i18n());
       } else {
-        await _mountService.unmount(_unmountPathController.text);
+        await _mountService.unmount(disk);
         if (mounted) Notify.message('diskunmounted-text'.i18n());
       }
       if (mounted) Navigator.pop(context);
@@ -189,25 +200,29 @@ class _MountDialogState extends State<MountDialog> {
       await _loadMountedDisks();
       if (!mounted) return;
       setState(() => _loading = false);
-      await _showFailure(WslFailure.from(e));
+      await _showFailure(WslFailure.from(e), disk, unmounting: tab == 2);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _running = false;
+        });
+      }
     }
   }
 
-  Future<void> _showFailure(WslFailure failure) async {
-    if (_selectedTab == 2 || !MountService.isAttachedOnly(failure)) {
-      return _showError(failure, unmounting: _selectedTab == 2);
+  /// [disk] is the one just asked for: WSL names it too, but in a sentence
+  /// that puts it between different characters in every language.
+  Future<void> _showFailure(WslFailure failure, String disk,
+      {required bool unmounting}) async {
+    if (unmounting || !MountService.isAttachedOnly(failure)) {
+      return _showError(failure, unmounting: unmounting);
     }
-    // The disk is the one just asked for: WSL names it too, but in a sentence
-    // that puts it between different characters in every language.
-    final disk =
-        _selectedTab == 0 ? _selectedDisk!.deviceId : _vhdPathController.text;
     final detach = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => ContentDialog(
         title: Text('mountfailed-text'.i18n()),
-        content: Text('mountfailed-msg'.i18n()),
+        content: Text('$disk\n\n${'mountfailed-msg'.i18n()}'),
         actions: [
           FilledButton(
             key: const ValueKey('test-mount-detach'),

@@ -243,7 +243,7 @@ class MountService {
       return;
     }
 
-    await _runAsAdmin('wsl', args);
+    await _runAsAdmin('wsl.exe', args);
   }
 
   String _getSafeName(String path) {
@@ -386,9 +386,8 @@ class MountService {
   /// Runs [exe] with [args] as administrator and throws a [WslFailure] with
   /// its output when it fails.
   ///
-  /// The name, the options and the rest are typed by the user, so they travel
-  /// as data ([adminScript]) and never as part of a command another program
-  /// takes apart.
+  /// The name, the options and the rest travel as values ([adminScript]), so
+  /// they arrive as they were typed.
   Future<void> _runAsAdmin(String exe, List<String> args) async {
     if (!_onWindows) {
       throw Exception('Admin mount operations are only available on Windows hosts.');
@@ -403,6 +402,12 @@ class MountService {
         '-EncodedCommand',
         encodePowerShellScript(adminScript(exe, args, output.path)),
       ];
+
+      // Windows would refuse to start it with "file name too long".
+      if (windowsCommandLine(['powershell', ...command]).length >
+          _maxCommandLine) {
+        throw WslFailure.fromText('mounttoolong-text'.i18n());
+      }
 
       final _ShellResult result;
       if (_broker != null) {
@@ -435,32 +440,38 @@ class MountService {
     }
   }
 
+  /// What CreateProcess takes is 32767 characters, with the program's path.
+  static const int _maxCommandLine = 32000;
+
   /// Windows' ERROR_CANCELLED: the administrator prompt was answered No.
   static const int elevationDeclinedExitCode = 1223;
 
-  /// The PowerShell that runs [exe] as administrator, with everything it
-  /// prints in the file [outputPath], and exits with its exit code.
+  /// The PowerShell that runs [exe] of the Windows system folder as
+  /// administrator, with everything it prints in the file [outputPath], and
+  /// exits with its exit code.
   ///
   /// One PowerShell starts a second, elevated one, because only the latter can
   /// catch the output. Its script is passed along rather than put in a file,
-  /// which another program could change before the prompt is answered.
+  /// and both programs are named by their full path. The elevated script uses
+  /// no cmdlets, so it loads no modules.
   @visibleForTesting
   static String adminScript(String exe, List<String> args, String outputPath) {
     String text(String value) => powerShellStringExpression(value);
-    final elevated = '\$si = New-Object Diagnostics.ProcessStartInfo; '
-        '\$si.FileName = ${text(exe)}; '
+    const system = r"$si.FileName = [Environment]::SystemDirectory + '\'";
+    final elevated = '\$si = [Diagnostics.ProcessStartInfo]::new(); '
+        '$system + ${text(exe)}; '
         '\$si.Arguments = ${text(windowsCommandLine(args))}; '
         r'$si.UseShellExecute = $false; $si.CreateNoWindow = $true; '
         r'$si.RedirectStandardOutput = $true; $si.RedirectStandardError = $true; '
         r'$p = [Diagnostics.Process]::Start($si); '
         // wsl.exe writes its failures to stdout, and next to nothing to stderr.
-        r'$e = $p.StandardError.BaseStream.CopyToAsync(($err = New-Object IO.MemoryStream)); '
+        r'$e = $p.StandardError.BaseStream.CopyToAsync(($err = [IO.MemoryStream]::new())); '
         '\$f = [IO.File]::Create(${text(outputPath)}); '
         r'$p.StandardOutput.BaseStream.CopyTo($f); $e.Wait(); $err.WriteTo($f); '
         r'$f.Close(); $p.WaitForExit(); exit $p.ExitCode';
     return '${remotePowerShellPreamble}try {\n'
-        r'$si = New-Object Diagnostics.ProcessStartInfo; '
-        r"$si.FileName = 'powershell.exe'; "
+        r'$si = [Diagnostics.ProcessStartInfo]::new(); '
+        "$system + 'WindowsPowerShell\\v1.0\\powershell.exe'; "
         "\$si.Arguments = '-NoProfile -NonInteractive -EncodedCommand "
         "${encodePowerShellScript(elevated)}'; "
         r"$si.Verb = 'runas'; $si.UseShellExecute = $true; "

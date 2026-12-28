@@ -664,6 +664,7 @@
   "wslerror-wslmissing-text": "WSL kurulu değil veya Windows bileşenleri eksik. WSL'i kurup bilgisayarı yeniden başlatın.",
   "errordetails-text": "Teknik ayrıntılar",
   "mountfailedtitle-text": "Disk bağlanamadı",
+  "mounttoolong-text": "Bağlama seçenekleri Windows için çok uzun. Kısaltıp yeniden deneyin.",
   "listfailed-text": "WSL dağıtımlarının listesi okunamadı.",
   "listfailedhint-text": "WSL'in kurulu olduğunu ve başka bir işlemin çalışmadığını kontrol edip yeniden deneyin.",
   "listfailedremote-text": "Uzak WSL sunucusuna (%s) ulaşılamadı.",
