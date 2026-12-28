@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/mount_service.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/error_view.dart';
@@ -180,6 +181,7 @@ class _MountDialogState extends State<MountDialog> {
         );
         if (mounted) Notify.message('vhdmounted-text'.i18n());
       } else {
+        _mountService.host.requireChosen();
         await _mountService.unmount(_unmountPathController.text);
         if (mounted) Notify.message('diskunmounted-text'.i18n());
       }
@@ -191,6 +193,7 @@ class _MountDialogState extends State<MountDialog> {
 
         // Handle unmount by name failure for auto-generated mounts
         if (_selectedTab == 2 &&
+            failure is! WslHostChanged &&
             _mountedDisks.contains(_unmountPathController.text)) {
           // Check if it's likely the specific error (or just assume it is if it failed by name)
           // The error from WSL is usually "The system cannot find the file specified" or "invalid name"

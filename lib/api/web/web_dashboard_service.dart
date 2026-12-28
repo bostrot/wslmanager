@@ -137,6 +137,8 @@ class WebDashboardService {
         interfaceLister = interfaceLister ?? _defaultInterfaceLister,
         ai = ai ?? AiService();
 
+  static const String hostHeader = 'x-dashboard-host';
+
   bool get isRunning => _server != null;
 
   bool get enabled => prefs.getBool('WebDashboardEnabled') ?? false;
@@ -307,6 +309,18 @@ class WebDashboardService {
 
     if (segments.first != 'api') return _notFound();
     final rest = segments.sublist(1);
+
+    // The page says which PC the list it shows is from.
+    final shown = request.headers[hostHeader];
+    if (request.method == 'POST' &&
+        rest.firstOrNull != 'chat' &&
+        shown != null &&
+        shown != WslHost.current.target) {
+      return _json({
+        'ok': false,
+        'error': WslHostChanged(WslHost.of(shown), WslHost.current).message,
+      }, status: 409);
+    }
 
     if (rest.length == 1 && rest.first == 'state') {
       if (request.method != 'GET') return _methodNotAllowed();

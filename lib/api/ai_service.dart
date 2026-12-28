@@ -12,6 +12,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:wsl2distromanager/api/mcp/tool_host_gate.dart';
 import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/ai_run_recorder.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
@@ -235,8 +236,10 @@ class AiService {
                 _toolsHost != WslHost.current))) {
       _toolsHost = WslHost.current;
       _tools = [
-        ...buildWslMcpTools(
-            vmBackend(), _terminalManager ??= WslTerminalManager()),
+        ...const ToolHostGate('AiChatListedHost').wrap(
+            _toolsHost!,
+            buildWslMcpTools(
+                vmBackend(), _terminalManager ??= WslTerminalManager())),
         ...buildTodoTools(TodoStore.instance),
       ];
       _toolsGeneration = generation;

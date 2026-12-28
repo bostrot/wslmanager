@@ -1,3 +1,4 @@
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
 import 'package:wsl2distromanager/api/recipes/recipe_catalog.dart';
 import 'package:wsl2distromanager/api/recipes/service_recipe.dart';
@@ -66,26 +67,28 @@ class RecipeService {
   }
 
   /// Prefs key holding a recipe queued at create time, applied on first run.
-  static String pendingKey(String instance) => 'PendingRecipe_$instance';
+  static String pendingKey(String instance, [WslHost? host]) =>
+      (host ?? WslHost.current).key('PendingRecipe_$instance');
 
   /// Whether [instance] has a recipe waiting to install.
-  static bool hasPending(String instance) =>
-      (prefs.getString(pendingKey(instance)) ?? '').isNotEmpty;
+  static bool hasPending(String instance, [WslHost? host]) =>
+      (prefs.getString(pendingKey(instance, host)) ?? '').isNotEmpty;
 
   /// Apply the recipe queued for [instance] at create time, if any, and
   /// clear the queue only on success — a not-yet-reachable VM is retried on
   /// the next call. Returns null when nothing was queued.
   Future<RecipeResult?> applyPending(String instance) async {
-    final id = prefs.getString(pendingKey(instance)) ?? '';
+    final key = pendingKey(instance, _backend.host);
+    final id = prefs.getString(key) ?? '';
     if (id.isEmpty) return null;
     final recipe = RecipeCatalog.byId(id);
     if (recipe == null) {
-      await prefs.remove(pendingKey(instance));
+      await prefs.remove(key);
       return null;
     }
     final result = await apply(instance, recipe);
     if (result.ok) {
-      await prefs.remove(pendingKey(instance));
+      await prefs.remove(key);
     }
     return result;
   }

@@ -5,12 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shelf/shelf.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
+import 'package:wsl2distromanager/api/mcp/mcp_server.dart';
+import 'package:wsl2distromanager/api/mcp/tool_host_gate.dart';
 import 'package:wsl2distromanager/api/mcp/wsl_mcp_service.dart';
+import 'package:wsl2distromanager/api/recipes/recipe_service.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/web/web_dashboard_service.dart';
 import 'package:wsl2distromanager/api/wsl_host.dart';
+import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/notify.dart';
 
 import 'fake_provisioning_backend.dart';
 import 'mocks.dart';
@@ -140,5 +145,90 @@ void main() {
     expect(await list(), contains('here'));
     chooseOther();
     expect(await list(), contains('there'));
+  });
+
+  test('a click in the list of another PC is refused with a message', () async {
+    final messages = <String>[];
+    Notify();
+    Notify.message = (msg,
+        {duration,
+        severity = InfoBarSeverity.info,
+        loading = false,
+        useWidget = false,
+        leadingIcon = true,
+        dynamic widget}) {
+      messages.add('${severity.name}: $msg');
+    };
+    final guard = ActionGuard();
+    var ran = 0;
+    chooseOther();
+    await guard.run('box', 'clean', () async => ran++,
+        listedOn: WslHost.thisPc);
+    await guard.once('box/copy', () => ran++, listedOn: WslHost.thisPc);
+    expect(guard.begin('box', 'stop', listedOn: WslHost.thisPc), isNull);
+    expect(ran, 0);
+    expect(messages, List.filled(3, 'error: wslhostchanged-text'));
+
+    await guard.run('box', 'clean', () async => ran++,
+        listedOn: WslHost.current);
+    expect(ran, 1);
+  });
+
+  test('an action holds the name on its own PC only', () {
+    final guard = ActionGuard();
+    final hold = guard.begin('box', 'clean');
+    chooseOther();
+    expect(guard.actionOn('box'), isNull);
+    WslHost.choose(enabled: false);
+    expect(guard.actionOn('box'), 'clean');
+    hold!.done();
+  });
+
+  test('the dashboard refuses a button of the list of another PC', () async {
+    late Handler handler;
+    await WebDashboardService(serverFactory: (h, address, port) async {
+      handler = h;
+      return MockHttpServer();
+    }).start();
+    Future<int> stop(String listedOn) async => (await handler(Request(
+            'POST',
+            Uri.parse('http://127.0.0.1:59134/api/instances/here/stop'),
+            headers: {
+              'x-dashboard-token': WebDashboardService().token,
+              WebDashboardService.hostHeader: listedOn,
+            })))
+        .statusCode;
+    expect(await stop(''), 200);
+    chooseOther();
+    expect(await stop(''), 409);
+    expect(await stop(_other), 200);
+  });
+
+  test('an MCP client has to list again after a switch', () async {
+    final asked = <String>[];
+    Future<String> stop(WslHost host) => const ToolHostGate('Test')
+        .wrap(host, [
+          McpTool(
+              name: 'stop',
+              description: '',
+              inputSchema: const {
+                'properties': {'distro': {}}
+              },
+              handler: (_) async {
+                asked.add(host.target);
+                return '';
+              }),
+        ])
+        .single
+        .handler({'distro': 'box'});
+    await stop(WslHost.thisPc);
+    await expectLater(stop(WslHost.of(_other)), throwsStateError);
+    expect(asked, ['']);
+  });
+
+  test('a recipe waits for the instance on its own PC', () async {
+    await prefs.setString(RecipeService.pendingKey('box'), 'recipe');
+    expect(RecipeService.hasPending('box', WslHost.thisPc), isTrue);
+    expect(RecipeService.hasPending('box', WslHost.of(_other)), isFalse);
   });
 }

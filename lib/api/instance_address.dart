@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/hosts_file_service.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
@@ -34,6 +35,7 @@ class InstanceAddressService {
   final Map<String, DateTime> _lastTry = {};
   final Set<String> _probing = {};
   Set<String> _running = {};
+  WslHost _host = WslHost.current;
 
   /// The address of [instance] while it runs, null when unknown or stopped.
   InstanceAddress? addressOf(String instance) =>
@@ -44,6 +46,11 @@ class InstanceAddressService {
   /// them answered with something new.
   void track(VmBackend backend, List<String> running,
       {void Function()? onChange, DateTime? now}) {
+    if (backend.host != _host) {
+      reset();
+      _probing.clear();
+      _host = backend.host;
+    }
     final current = running.toSet();
     final started = current.difference(_running);
     for (final gone in _running.difference(current)) {
@@ -62,6 +69,7 @@ class InstanceAddressService {
       _lastTry[name] = at;
       _probing.add(name);
       unawaited(_probe(backend, name).then((changed) {
+        if (backend.host != _host) return;
         _probing.remove(name);
         if (changed) onChange?.call();
       }));
@@ -70,11 +78,11 @@ class InstanceAddressService {
 
   Future<bool> _probe(VmBackend backend, String name) async {
     try {
-      final mode = await _readMode();
+      final mode = await backend.host.run(_readMode);
       final out = await backend.runInInstance(name, probeCommand,
           timeout: const Duration(seconds: 20));
       // Stopped while the probe ran: what came back is already stale.
-      if (!_running.contains(name)) return false;
+      if (backend.host != _host || !_running.contains(name)) return false;
       final ip = out.ok ? HostsFileService.ipv4From(out.stdout) : null;
       final mirrored = mode == 'mirrored';
       if (ip == null && !mirrored) return false;

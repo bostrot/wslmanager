@@ -5,6 +5,7 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/remote_target.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/notify.dart';
 
 /// Which PC's WSL a command is for: this one, or the one in Settings.
 ///
@@ -18,6 +19,9 @@ class WslHost {
   const WslHost._(this.target);
 
   static const WslHost thisPc = WslHost._('');
+
+  /// The PC a stored or sent [target] stands for.
+  factory WslHost.of(String target) => WslHost._(target);
 
   /// The ssh target (`user@host`), or empty for this PC.
   final String target;
@@ -78,9 +82,28 @@ class WslHost {
     if (this != now) throw WslHostChanged(this, now);
   }
 
+  /// [requireChosen] for a button: says so and returns false.
+  bool checkChosen() {
+    try {
+      requireChosen();
+      return true;
+    } on WslHostChanged catch (e) {
+      Notify.message(e.message, severity: InfoBarSeverity.error);
+      return false;
+    }
+  }
+
   /// [name] of a preference about something on this PC. This PC's own keep
   /// the plain name they always had.
   String key(String name) => isRemote ? '$target/$name' : name;
+
+  /// The PC whose [key] of [name] the preference [stored] is, or null.
+  static WslHost? ofKey(String stored, String name) {
+    if (stored == name) return thisPc;
+    return stored.endsWith('/$name')
+        ? WslHost._(stored.substring(0, stored.length - name.length - 1))
+        : null;
+  }
 
   String get label => isRemote ? target : 'thispc-text'.i18n();
 

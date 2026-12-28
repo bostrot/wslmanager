@@ -72,6 +72,8 @@ class MountService {
         _broker = broker,
         host = host ?? WslHost.current;
 
+  String get _mountKey => host.key('mount_vhd_');
+
   bool get _useRemoteWsl => host.isRemote;
 
   String get _remoteTarget => host.target;
@@ -297,7 +299,7 @@ class MountService {
     if (result.exitCode != 0) {
       throw WslFailure.fromStreams(result.stdout, result.stderr);
     }
-    await prefs.setString('mount_vhd_$safeName', windowsPath);
+    await prefs.setString('$_mountKey$safeName', windowsPath);
   }
 
   Future<void> unmount(String disk) async {
@@ -316,15 +318,15 @@ class MountService {
     // If successful, clean up prefs just in case
     try {
       String name = _getSafeName(windowsPath);
-      await prefs.remove('mount_vhd_$name');
+      await prefs.remove('$_mountKey$name');
     } catch (_) {}
   }
 
   Future<List<String>> getMountedDisks() async {
-    // Get all prefs that start with 'mount_vhd_'
+    // This PC's own; another one has other disks.
     List<String> mounted = [];
     for (String key in prefs.getKeys()) {
-      if (key.startsWith('mount_vhd_')) {
+      if (key.startsWith(_mountKey)) {
         String? path = prefs.getString(key);
         if (path != null && path.isNotEmpty) {
           mounted.add(path);
