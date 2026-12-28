@@ -2,15 +2,20 @@ import 'dart:io';
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wsl2distromanager/api/pricing.dart';
+import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/wsl_conf_settings.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/main.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
+import 'pretend_tools.dart';
 import 'support.dart';
 
 /// One thing the app can do, and how to get to it in each design.
 class _Function {
-  const _Function(this.name, {required this.classic, this.next});
+  const _Function(this.name,
+      {required this.classic, this.next, this.pro = true, this.sale = false});
 
   final String name;
   final List<_Step> classic;
@@ -18,6 +23,12 @@ class _Function {
   /// Null while the new design cannot do it yet. The new design is not ready
   /// for people before every one of these is filled in.
   final List<_Step>? next;
+
+  /// For somebody who has Pro.
+  final bool pro;
+
+  /// While Pro costs less.
+  final bool sale;
 }
 
 typedef _Step = Future<void> Function(WidgetTester tester);
@@ -317,6 +328,92 @@ final _functions = [
     _press('test-advanced'),
     _sees('test-setting-startcommand')
   ]),
+  _Function('add a snippet',
+      classic: [_go('/quickactions'), _reads('Add')],
+      next: [_go('/quickactions'), _sees('test-snippet-add')]),
+  _Function('share a snippet', classic: [
+    _go('/snippet'),
+    _sees('test-snippet-share')
+  ], next: [
+    _go('/snippet'),
+    _press('test-advanced'),
+    _sees('test-snippet-share')
+  ]),
+  _Function('edit and delete a snippet', classic: [
+    _go('/quickactions'),
+    _icon(FluentIcons.edit),
+    _icon(FluentIcons.delete),
+  ], next: [
+    _go('/quickactions'),
+    _press('test-snippet-more-update-all'),
+    _sees('test-snippet-edit'),
+    _sees('test-snippet-delete'),
+  ]),
+  _Function('snippets of the community',
+      classic: [_go('/quickactions'), _reads('ommunity')],
+      next: [_press('test-nav-quickactions'), _sees('test-tab-community')]),
+  _Function('AI tools', classic: [
+    _go('/ai-workspace'),
+    _sees('test-ai-install-openClaw'),
+    _sees('test-ai-install-cancel-hermesAgent'),
+    _sees('test-ai-start-openCode'),
+    _sees('test-ai-open-dashboard-openWebUi'),
+    _sees('test-ai-stop-openWebUi'),
+    _sees('test-ai-configure-openWebUi'),
+    _sees('test-ai-uninstall-openWebUi'),
+  ], next: [
+    _go('/ai-workspace'),
+    _sees('test-ai-install-openClaw'),
+    _sees('test-ai-install-cancel-hermesAgent'),
+    _sees('test-ai-start-openCode'),
+    _sees('test-ai-open-dashboard-openWebUi'),
+    _press('test-ai-more-openWebUi'),
+    _sees('test-ai-stop-openWebUi'),
+    _sees('test-ai-configure-openWebUi'),
+    _sees('test-ai-uninstall-openWebUi'),
+  ]),
+  for (final (name, key) in const [
+    ('one model for every AI tool', 'test-workspace-shared'),
+    ('folders for the AI tools', 'test-workspace-mounts'),
+    ('add a sandbox', 'test-sandbox-add'),
+    ('chat in a sandbox', 'test-sandbox-chat-wslm-sandbox-trial'),
+  ])
+    _Function(name,
+        classic: [_go('/ai-workspace'), _sees(key)],
+        next: [_go('/ai-workspace'), _sees(key)]),
+  _Function('delete a sandbox', classic: [
+    _go('/ai-workspace'),
+    _icon(FluentIcons.delete)
+  ], next: [
+    _go('/ai-workspace'),
+    _press('test-sandbox-more-wslm-sandbox-trial'),
+    _sees('test-sandbox-delete')
+  ]),
+  _Function('tasks and talks of the chat', classic: [
+    _press('test-ai-chat-toggle'),
+    _sees('test-chat-tasks-toggle'),
+    _sees('test-chat-sessions'),
+    _sees('test-chat-new'),
+  ], next: [
+    _press('test-ai-chat-toggle'),
+    _sees('test-chat-tasks-toggle'),
+    _sees('test-chat-sessions'),
+    _sees('test-chat-new'),
+  ]),
+  for (final (name, key) in const [
+    ('buy Pro', 'test-license-store-button'),
+    ('enter a key', 'test-license-key-field'),
+    ('bought before', 'test-license-recheck'),
+  ])
+    _Function(name,
+        pro: false,
+        classic: [_go('/license'), _sees(key)],
+        next: [_go('/license'), _sees(key)]),
+  _Function('Pro costs less',
+      pro: false,
+      sale: true,
+      classic: [_sees('test-sale-banner')],
+      next: [_sees('test-sale-banner')]),
 ];
 
 void main() {
@@ -333,11 +430,23 @@ void main() {
           continue;
         }
         await pumpDesign(tester,
-            design: design, pro: true, size: const Size(1500, 1000));
+            design: design,
+            pro: function.pro,
+            size: const Size(1500, 1000),
+            backend: pretendAiPc(),
+            tools: PretendTools.mixed(),
+            extra: {...pretendAi, ...pretendSnippets});
+        if (function.sale) {
+          PricingService.saleOverride = () async => pretendSale;
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(const WSLManager());
+          await settle(tester);
+        }
         for (final step in steps) {
           await step(tester);
         }
         expect(takeProblems(tester), isEmpty, reason: function.name);
+        GlobalVariable.aiPanel.value = false;
         router.go('/');
         await tester.pumpWidget(const SizedBox());
       }
