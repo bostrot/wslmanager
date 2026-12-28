@@ -159,24 +159,17 @@ class _DiskTabState extends State<DiskTab> {
               ? usage.usedBytes / allocated
               : usage.usedFraction,
       color: tokens.accent,
-      footer: Row(children: [
-        Expanded(
-          child: Text(
-            freeable == null
-                ? ''
-                : 'diskcanfree-text'.i18n([formatBytes(freeable)]),
-            style: typography.body,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Button(
-          key: const ValueKey('test-free-up'),
-          onPressed: actions.isDiskBusy ? null : _freeUp,
-          child: ButtonLabel('freeup-text'.i18n(),
-              busy: actions.busyAction == 'cleanup',
-              icon: FluentIcons.broom_20_regular),
-        ),
-      ]),
+      note: freeable == null
+          ? null
+          : Text('diskcanfree-text'.i18n([formatBytes(freeable)]),
+              style: typography.body),
+      action: Button(
+        key: const ValueKey('test-free-up'),
+        onPressed: actions.isDiskBusy ? null : _freeUp,
+        child: ButtonLabel('freeup-text'.i18n(),
+            busy: actions.busyAction == 'cleanup',
+            icon: FluentIcons.broom_20_regular),
+      ),
     );
   }
 

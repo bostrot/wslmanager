@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/page.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
@@ -25,7 +26,8 @@ class AskCard extends StatelessWidget {
     final tokens = DesignTokens.from(context);
     final typography = FluentTheme.of(context).typography;
     final words = Row(children: [
-      Icon(icon, size: 22, color: bad ? tokens.bad : tokens.text),
+      Icon(icon,
+          size: 22 * growInRow(context), color: bad ? tokens.bad : tokens.text),
       const SizedBox(width: 16),
       Expanded(
         child: Column(

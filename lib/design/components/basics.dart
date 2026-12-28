@@ -84,6 +84,10 @@ class Pressable extends StatelessWidget {
 double growWithText(BuildContext context, {double most = 1.5}) =>
     (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1, most).toDouble();
 
+/// The same for symbols, arrows and switches in a row, where the words need
+/// the room more.
+double growInRow(BuildContext context) => growWithText(context, most: 1.4);
+
 /// A square button with a symbol only; [label] is its tooltip and its name.
 class SymbolButton extends StatelessWidget {
   const SymbolButton({

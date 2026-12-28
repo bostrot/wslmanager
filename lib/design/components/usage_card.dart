@@ -12,7 +12,8 @@ class UsageCard extends StatelessWidget {
     required this.value,
     required this.color,
     this.aside = '',
-    this.footer,
+    this.note,
+    this.action,
     this.onPressed,
   });
 
@@ -23,9 +24,14 @@ class UsageCard extends StatelessWidget {
   /// From 0 to 1; null while it is not known, and then there is no bar.
   final double? value;
   final Color color;
-  final Widget? footer;
 
-  /// Opens more about it. A button of its own in [footer] stays one.
+  /// One line below the bar.
+  final Widget? note;
+
+  /// A button after [note]; beside the number while there is no bar.
+  final Widget? action;
+
+  /// Opens more about it. [action] stays a button of its own.
   final VoidCallback? onPressed;
 
   @override
@@ -59,19 +65,38 @@ class UsageCard extends StatelessWidget {
         ],
       ),
     );
+    final note = this.note;
+    final action = this.action;
+    final head = onPressed == null
+        ? MergeSemantics(child: top)
+        : Pressable(onPressed: onPressed, child: top);
+    if (value == null && note == null && action != null) {
+      return DesignCard(
+        padding: const EdgeInsets.all(8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: head),
+          Padding(
+            // Its middle on the middle of the number, however large the text.
+            padding: EdgeInsets.only(
+                right: 12, bottom: MediaQuery.textScalerOf(context).scale(7)),
+            child: action,
+          ),
+        ]),
+      );
+    }
     return DesignCard(
       padding: const EdgeInsets.all(8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (onPressed == null)
-            MergeSemantics(child: top)
-          else
-            Pressable(onPressed: onPressed, child: top),
-          if (footer != null)
+          head,
+          if (note != null || action != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: footer,
+              child: Row(children: [
+                Expanded(child: note ?? const SizedBox.shrink()),
+                if (action != null) ...[const SizedBox(width: 10), action],
+              ]),
             ),
         ],
       ),

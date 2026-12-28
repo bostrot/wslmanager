@@ -5,6 +5,7 @@ import 'package:wsl2distromanager/api/background/keep_alive.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/wsl_conf_settings.dart';
+import 'package:wsl2distromanager/design/components/design_switch.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/dialogs/snippet_env_dialog.dart';
 import 'package:wsl2distromanager/nav/router.dart';
@@ -36,7 +37,7 @@ void main() {
   }
 
   bool toggled(WidgetTester tester, String name) =>
-      tester.widget<ToggleSwitch>(key(name)).checked;
+      tester.widget<DesignSwitch>(key(name)).checked;
 
   List<String> confReads(PretendWsl api) => api.mock.runCommands
       .where((command) => command.startsWith('cat /etc/wsl.conf'))
@@ -425,6 +426,30 @@ void main() {
     await press(tester, 'test-advanced');
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     semantics.dispose();
+    await closeDesign(tester);
+  });
+
+  testWidgets('Free up is beside the number while there is no bar',
+      (tester) async {
+    await open(tester, 'disk', name: 'Debian');
+    final number = find.descendant(
+        of: key('test-disk-size'), matching: find.text('3.1 GB'));
+    expect(tester.getCenter(key('test-free-up')).dy,
+        closeTo(tester.getCenter(number).dy, 2));
+    await closeDesign(tester);
+  });
+
+  testWidgets('a switch grows with the text and still works', (tester) async {
+    await pumpDesign(tester, text: 2);
+    await tester.tap(find.text('W').first);
+    await settle(tester);
+    await press(tester, 'test-tab-settings');
+    final size = tester.getSize(key('test-keep-running'));
+    expect(size.width, closeTo(56, 0.1));
+    expect(size.height, closeTo(28, 0.1));
+    expect(toggled(tester, 'test-keep-running'), isFalse);
+    await press(tester, 'test-keep-running');
+    expect(toggled(tester, 'test-keep-running'), isTrue);
     await closeDesign(tester);
   });
 }

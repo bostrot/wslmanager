@@ -5,6 +5,7 @@ import 'package:wsl2distromanager/api/experimental_features.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
+import 'package:wsl2distromanager/design/components/design_switch.dart';
 import 'package:wsl2distromanager/design/components/page.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
 import 'package:wsl2distromanager/dialogs/mount_dialog.dart';
@@ -96,9 +97,9 @@ class MoreToolsPage extends StatelessWidget {
                   title: feature.labelKey.i18n(),
                   subtitle:
                       'tools${feature.name.toLowerCase()}info-text'.i18n(),
-                  trailing: ToggleSwitch(
+                  trailing: DesignSwitch(
                     key: ValueKey('test-experimental-${feature.name}'),
-                    semanticLabel: feature.labelKey.i18n(),
+                    label: feature.labelKey.i18n(),
                     checked: ExperimentalFeatures.isEnabled(feature),
                     onChanged: (on) =>
                         ExperimentalFeatures.setEnabled(feature, on),
@@ -138,7 +139,7 @@ class _Tool extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(15),
         child: Row(children: [
-          TintTile(icon: icon, tint: tint, size: 46),
+          TintTile(icon: icon, tint: tint, size: 46 * growInRow(context)),
           const SizedBox(width: 15),
           Expanded(
             child: Column(

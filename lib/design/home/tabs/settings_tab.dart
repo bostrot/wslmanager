@@ -13,6 +13,7 @@ import 'package:wsl2distromanager/components/wsl_conf_settings.dart';
 import 'package:wsl2distromanager/design/components/ask_card.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
+import 'package:wsl2distromanager/design/components/design_switch.dart';
 import 'package:wsl2distromanager/design/components/fold_card.dart';
 import 'package:wsl2distromanager/design/components/text_dialog.dart';
 import 'package:wsl2distromanager/design/home/tabs/conf_session.dart';
@@ -183,9 +184,9 @@ class _SettingsTabState extends State<SettingsTab> {
               icon: FluentIcons.pulse_20_regular,
               title: 'keepalive-text'.i18n(),
               subtitle: 'tabskeepinfo-text'.i18n(),
-              trailing: ToggleSwitch(
+              trailing: DesignSwitch(
                 key: const ValueKey('test-keep-running'),
-                semanticLabel: 'keepalive-text'.i18n(),
+                label: 'keepalive-text'.i18n(),
                 checked: _keepAlive.isPinned(_item),
                 onChanged: (on) async {
                   final changed = widget.actions.onChanged;
@@ -305,9 +306,9 @@ class _SettingsTabState extends State<SettingsTab> {
         DesignRow(
           title: 'startserving-text'.i18n(),
           subtitle: 'startstopservinghint-text'.i18n(),
-          trailing: ToggleSwitch(
+          trailing: DesignSwitch(
             key: const ValueKey('test-serve'),
-            semanticLabel: 'startserving-text'.i18n(),
+            label: 'startserving-text'.i18n(),
             checked: serving,
             onChanged: (_) => toggleServing(_item, _changed),
           ),
@@ -453,9 +454,9 @@ class _SettingsTabState extends State<SettingsTab> {
                       explained ? _explained.remove(id) : _explained.add(id)),
                 ),
               const SizedBox(width: 10),
-              ToggleSwitch(
+              DesignSwitch(
                 key: ValueKey('test-toggle-$id'),
-                semanticLabel: title,
+                label: title,
                 checked: on,
                 onChanged: (value) => _switch(setting, '$value'),
               ),

@@ -65,6 +65,8 @@ class DesignRow extends StatelessWidget {
   });
 
   final IconData? icon;
+
+  /// Instead of [icon]: a tile of 38, which grows with large text here.
   final Widget? leading;
   final String title;
   final String? subtitle;
@@ -106,48 +108,49 @@ class DesignRow extends StatelessWidget {
   }
 
   Widget _line(BuildContext context, BoxConstraints box, DesignTokens tokens,
-          Typography typography) =>
-      Row(children: [
-        if (leading != null) ...[
-          leading!,
-          const SizedBox(width: 15),
-        ] else if (icon != null) ...[
-          Icon(icon, size: 22, color: tokens.text),
-          const SizedBox(width: 16),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(title, style: typography.bodyStrong),
-              if (subtitle != null && subtitle!.isNotEmpty)
-                Text(subtitle!,
-                    style:
-                        typography.caption?.copyWith(color: tokens.textQuiet)),
-            ],
-          ),
+      Typography typography) {
+    final grow = growInRow(context);
+    return Row(children: [
+      if (leading != null) ...[
+        SizedBox.square(dimension: 38 * grow, child: FittedBox(child: leading)),
+        const SizedBox(width: 15),
+      ] else if (icon != null) ...[
+        Icon(icon, size: 22 * grow, color: tokens.text),
+        const SizedBox(width: 16),
+      ],
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title, style: typography.bodyStrong),
+            if (subtitle != null && subtitle!.isNotEmpty)
+              Text(subtitle!,
+                  style: typography.caption?.copyWith(color: tokens.textQuiet)),
+          ],
         ),
-        if (trailing != null) ...[
-          const SizedBox(width: 14),
-          // Its own width, but never more than half: the name stays.
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
-            child: trailing!,
-          ),
-        ],
-        if (onPressed != null) ...[
-          const SizedBox(width: 10),
-          Icon(
-              switch (expanded) {
-                null => FluentIcons.chevron_right_20_regular,
-                true => FluentIcons.chevron_up_20_regular,
-                false => FluentIcons.chevron_down_20_regular,
-              },
-              size: 18,
-              color: tokens.textQuiet),
-        ],
-      ]);
+      ),
+      if (trailing != null) ...[
+        const SizedBox(width: 14),
+        // Its own width, but never more than half: the name stays.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+          child: trailing!,
+        ),
+      ],
+      if (onPressed != null) ...[
+        const SizedBox(width: 10),
+        Icon(
+            switch (expanded) {
+              null => FluentIcons.chevron_right_20_regular,
+              true => FluentIcons.chevron_up_20_regular,
+              false => FluentIcons.chevron_down_20_regular,
+            },
+            size: 18 * grow,
+            color: tokens.textQuiet),
+      ],
+    ]);
+  }
 }
 
 /// A coloured tile that does one thing, with its name on it.

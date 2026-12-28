@@ -231,26 +231,18 @@ class _UsageState extends State<_Usage> {
               : size,
       value: value,
       color: tokens.accent,
-      onPressed:
-          actions.api.features.cleanup ? widget.onOpenDisk : null,
-      footer: actions.api.features.cleanup
-          ? Row(children: [
-              Expanded(
-                child: Text(
-                  freeable == null
-                      ? ''
-                      : 'diskcanfree-text'.i18n([formatBytes(freeable)]),
-                  style: typography.body,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Button(
-                key: const ValueKey('test-free-up'),
-                onPressed: actions.isDiskBusy ? null : actions.cleanup,
-                child: ButtonLabel('freeup-text'.i18n(),
-                    icon: FluentIcons.broom_20_regular),
-              ),
-            ])
+      onPressed: actions.api.features.cleanup ? widget.onOpenDisk : null,
+      note: actions.api.features.cleanup && freeable != null
+          ? Text('diskcanfree-text'.i18n([formatBytes(freeable)]),
+              style: typography.body)
+          : null,
+      action: actions.api.features.cleanup
+          ? Button(
+              key: const ValueKey('test-free-up'),
+              onPressed: actions.isDiskBusy ? null : actions.cleanup,
+              child: ButtonLabel('freeup-text'.i18n(),
+                  icon: FluentIcons.broom_20_regular),
+            )
           : null,
     );
   }
@@ -268,15 +260,12 @@ class _UsageState extends State<_Usage> {
       color: tokens.good,
       onPressed: () => showVmResourcesDialog(widget.actions.item,
           running: true, context: context),
-      footer: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Text(
-          load == null
-              ? ''
-              : 'processorload-text'
-                  .i18n([formatPercent(load / 100, roundDown: false)]),
-          style: typography.body?.copyWith(color: tokens.textQuiet),
-        ),
+      note: Text(
+        load == null
+            ? ''
+            : 'processorload-text'
+                .i18n([formatPercent(load / 100, roundDown: false)]),
+        style: typography.body?.copyWith(color: tokens.textQuiet),
       ),
     );
   }
@@ -341,8 +330,7 @@ class _AboutState extends State<_About> {
           icon: FluentIcons.hard_drive_20_regular,
           title: 'disk-text'.i18n(),
           trailing: value(size),
-          onPressed:
-              api.features.cleanup ? widget.onOpenDisk : null,
+          onPressed: api.features.cleanup ? widget.onOpenDisk : null,
         ),
       DesignRow(
         key: const ValueKey('test-note'),
