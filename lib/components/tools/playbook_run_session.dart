@@ -66,6 +66,9 @@ class PlaybookRunSession extends ToolSession {
 
   static final Map<String, PlaybookRunSession> _atWork = {};
 
+  /// The runs under way, whether or not their page is open.
+  static Iterable<PlaybookRunSession> get allAtWork => _atWork.values;
+
   final Playbook playbook;
   final VmBackend _api;
 

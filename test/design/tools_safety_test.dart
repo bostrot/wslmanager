@@ -8,6 +8,7 @@ import 'package:wsl2distromanager/api/provisioning.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/long_jobs.dart';
+import 'package:wsl2distromanager/components/quit_question.dart';
 import 'package:wsl2distromanager/components/settings/wsl_config_settings.dart';
 import 'package:wsl2distromanager/components/tools/kube_session.dart';
 import 'package:wsl2distromanager/components/tools/mount_session.dart';
@@ -210,6 +211,13 @@ void main() {
     await settle(tester, 3);
     expect(PlaybookRunSession.open(book('echo old'), api: api), same(first),
         reason: 'a run goes on when its page is opened again');
+    var quit = true;
+    unawaited(confirmQuit(context).then((answer) => quit = answer));
+    await settle(tester);
+    expect(find.textContaining('Debian: p'), findsOneWidget);
+    await tester.tap(keyed('test-quit-stay'));
+    await settle(tester);
+    expect(quit, isFalse);
 
     final edited = PlaybookRunSession.open(book('echo new'), api: api)
       ..addListener(listen);
