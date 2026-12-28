@@ -41,6 +41,7 @@ class LongJob extends ChangeNotifier {
     CancelSignal? cancelSignal,
     this.label = '',
     this.user = '',
+    this.waiting = false,
   })  : _item = item,
         _steps = List.of(steps),
         _cancelSignal = cancelSignal;
@@ -50,6 +51,9 @@ class LongJob extends ChangeNotifier {
   /// What the distribution is called on screen, where nothing has stored
   /// that yet.
   final String label;
+
+  /// It has not begun: its distribution is kept free until its turn comes.
+  final bool waiting;
 
   /// The account that is made on the way.
   final String user;
@@ -181,6 +185,10 @@ class LongJobs extends ChangeNotifier {
   /// The job on [item], or null.
   LongJob? of(String item) =>
       _jobs.where((job) => job.item == item).firstOrNull;
+
+  /// What would be cut off if the app ended now.
+  Iterable<LongJob> get unfinished =>
+      _jobs.where((job) => !job.failed && !job.isCancelled && !job.waiting);
 
   /// Whether something works on [item] now, so that its buttons wait. Classic
   /// keeps to its own guard alone.

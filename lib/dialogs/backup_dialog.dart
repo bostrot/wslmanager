@@ -217,24 +217,6 @@ class _BackupDialogState extends State<BackupDialog> {
     });
   }
 
-  /// Turn one progress report into the line under the progress bar.
-  String _statusLine(BackupStep step) {
-    final counter =
-        'backupcounter-text'.i18n(['${step.index}', '${step.total}']);
-    switch (step.stage) {
-      case BackupStage.stopping:
-        return '${'backupstopping-text'.i18n([step.instance])} ($counter)';
-      case BackupStage.exporting:
-        return '${'backupexporting-text'.i18n([step.instance])} ($counter)';
-      case BackupStage.importing:
-        return '${'backupimporting-text'.i18n([step.instance])} ($counter)';
-      case BackupStage.skipped:
-      case BackupStage.done:
-      case BackupStage.failed:
-        return counter;
-    }
-  }
-
   Future<void> _run() async {
     // A folder typed rather than browsed to has never been read. Doing it
     // here keeps "Restore" from answering a real path with "select at least
@@ -260,93 +242,23 @@ class _BackupDialogState extends State<BackupDialog> {
       _status = '';
     });
 
-    final names = _restoreMode
-        ? _restoreSelected.toList()
-        : _instances.where(_selected.contains).toList();
-    final restoring = _restoreMode;
-    final job = LongJob(
-      item: names.first,
-      label: names.first,
-      kind: restoring ? JobKind.restore : JobKind.backup,
-      steps: restoring
-          ? const [JobStep.import]
-          : const [JobStep.stop, JobStep.export],
-      cancelSignal: cancel,
+    final run = _Run(
+      service: _service,
+      restoring: _restoreMode,
+      folder: (_restoreMode ? _restoreFolder : _backupFolder).text.trim(),
+      names: _restoreMode
+          ? _restoreSelected.toList()
+          : _instances.where(_selected.contains).toList(),
+      cancel: cancel,
     );
-    longJobs.begin(job);
     // The new design shows it at the distribution; nobody has to wait here.
-    final inBackground = DesignChoice.isNext;
-    if (inBackground) Navigator.pop(context);
-
-    void onStep(BackupStep step) {
-      if (job.item != step.instance) {
-        job.moveTo(step.instance);
-      }
-      if (step.total > 1) {
-        job.count =
-            'backupcounter-text'.i18n(['${step.index}', '${step.total}']);
-      }
-      switch (step.stage) {
-        case BackupStage.stopping:
-          job.at(JobStep.stop);
-        case BackupStage.exporting:
-          job.at(JobStep.export);
-        case BackupStage.importing:
-          job.at(JobStep.import);
-        case BackupStage.skipped:
-        case BackupStage.done:
-        case BackupStage.failed:
-          break;
-      }
-      final line = _statusLine(step);
-      if (inBackground) job.tell(line, loading: true);
-      if (!mounted) return;
-      setState(() => _status = line);
+    if (DesignChoice.isNext) {
+      Navigator.pop(context);
+      return run.inBackground();
     }
-
-    BackupOutcome outcome;
-    try {
-      if (_restoreMode) {
-        outcome = await _service.restore(
-          directory: _restoreFolder.text.trim(),
-          only: names,
-          cancel: cancel,
-          onStep: onStep,
-        );
-      } else {
-        outcome = await _service.backup(
-          directory: _backupFolder.text.trim(),
-          instances: names,
-          cancel: cancel,
-          onStep: onStep,
-        );
-      }
-    } catch (e) {
-      // A run that throws as a whole — an unwritable folder, a backend that
-      // is gone — still has to land somewhere the user can read.
-      outcome = BackupOutcome()..failed[''] = friendlyErrorReason(e);
-    }
-    longJobs.end(job);
-
-    if (inBackground) {
-      for (final entry in outcome.failed.entries) {
-        final name = entry.key.isEmpty ? names.first : entry.key;
-        longJobs.fail(LongJob(item: name, label: name, kind: job.kind),
-            'backupfailedone-text'.i18n([name, entry.value]));
-      }
-      Notify.message(
-          [
-            if (outcome.cancelled) 'backupstopped-text'.i18n(),
-            (restoring ? 'backuprestored-text' : 'backupsucceeded-text')
-                .i18n(['${outcome.succeeded.length}']),
-            if (outcome.skipped.isNotEmpty)
-              'backupskipped-text'.i18n(['${outcome.skipped.length}']),
-          ].join(' '),
-          severity: outcome.failed.isEmpty
-              ? InfoBarSeverity.success
-              : InfoBarSeverity.warning);
-      return;
-    }
+    final outcome = await run.work((step) {
+      if (mounted) setState(() => _status = _statusLine(step));
+    });
     if (!mounted) return;
     setState(() {
       _running = false;
@@ -604,8 +516,7 @@ class _BackupDialogState extends State<BackupDialog> {
       // Says which of the two it is about: the title used to be the feature's
       // name while the primary button said the opposite operation elsewhere
       // in this app (audit ST-47).
-      title: Text(
-          (_restoreMode ? 'restore-text' : 'backup-text').i18n()),
+      title: Text((_restoreMode ? 'restore-text' : 'backup-text').i18n()),
       content: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -654,9 +565,8 @@ class _BackupDialogState extends State<BackupDialog> {
           // While a run is going, Cancel stops the run rather than the
           // dialog: closing the window would leave the export running with
           // nothing to report to.
-          onPressed: _running
-              ? () => _cancel?.cancel()
-              : () => Navigator.pop(context),
+          onPressed:
+              _running ? () => _cancel?.cancel() : () => Navigator.pop(context),
           child: Text(_running ? 'stop-text'.i18n() : 'cancel-text'.i18n()),
         ),
       ],
@@ -678,4 +588,154 @@ class _BackupRow {
   /// False for an archive whose name is already taken here: it cannot be
   /// restored, so it cannot be ticked.
   final bool enabled;
+}
+
+/// Turn one progress report into the line under the progress bar.
+String _statusLine(BackupStep step) {
+  final counter = 'backupcounter-text'.i18n(['${step.index}', '${step.total}']);
+  switch (step.stage) {
+    case BackupStage.stopping:
+      return '${'backupstopping-text'.i18n([step.instance])} ($counter)';
+    case BackupStage.exporting:
+      return '${'backupexporting-text'.i18n([step.instance])} ($counter)';
+    case BackupStage.importing:
+      return '${'backupimporting-text'.i18n([step.instance])} ($counter)';
+    case BackupStage.skipped:
+    case BackupStage.done:
+    case BackupStage.failed:
+      return counter;
+  }
+}
+
+/// One backup or restore of several distributions. Needs no dialog, so it can
+/// go on behind the app and be tried again from the page of one of them.
+class _Run {
+  _Run({
+    required this.service,
+    required this.restoring,
+    required this.folder,
+    required this.names,
+    required this.cancel,
+  });
+
+  final BackupService service;
+  final bool restoring;
+  final String folder;
+  final List<String> names;
+  final CancelSignal cancel;
+
+  late final LongJob _job = LongJob(
+    item: names.first,
+    label: names.first,
+    kind: restoring ? JobKind.restore : JobKind.backup,
+    steps: restoring
+        ? const [JobStep.import]
+        : const [JobStep.stop, JobStep.export],
+    cancelSignal: cancel,
+  );
+
+  /// Those whose turn has not come. Taking one out frees it at once.
+  final Map<String, LongJob> _waiting = {};
+  final Set<String> _leftOut = {};
+
+  void _wait() {
+    if (restoring || names.length < 2) return;
+    for (final name in names.reversed) {
+      final leave = CancelSignal();
+      _waiting[name] = LongJob(
+          item: name,
+          label: name,
+          kind: _job.kind,
+          waiting: true,
+          cancelSignal: leave);
+      leave.onCancel(() {
+        _leftOut.add(name);
+        _isDue(name);
+      });
+      longJobs.begin(_waiting[name]!);
+    }
+  }
+
+  void _isDue(String name) {
+    final waiting = _waiting.remove(name);
+    if (waiting != null) longJobs.end(waiting);
+  }
+
+  Future<BackupOutcome> work(void Function(BackupStep step) onStep) async {
+    // The one at work is to be found before its place in the queue.
+    _wait();
+    longJobs.begin(_job);
+    void follow(BackupStep step) {
+      if (_job.item != step.instance) _job.moveTo(step.instance);
+      if (step.total > 1) {
+        _job.count =
+            'backupcounter-text'.i18n(['${step.index}', '${step.total}']);
+      }
+      switch (step.stage) {
+        case BackupStage.stopping:
+          _job.at(JobStep.stop);
+        case BackupStage.exporting:
+          _isDue(step.instance);
+          _job.at(JobStep.export);
+        case BackupStage.importing:
+          _job.at(JobStep.import);
+        case BackupStage.skipped:
+        case BackupStage.done:
+        case BackupStage.failed:
+          _isDue(step.instance);
+      }
+      onStep(step);
+    }
+
+    try {
+      return restoring
+          ? await service.restore(
+              directory: folder, only: names, cancel: cancel, onStep: follow)
+          : await service.backup(
+              directory: folder,
+              instances: names,
+              cancel: cancel,
+              leaveOut: _leftOut.contains,
+              onStep: follow);
+    } catch (e) {
+      // A run that throws as a whole — an unwritable folder, a backend that
+      // is gone — still has to land somewhere the user can read.
+      return BackupOutcome()..failed[''] = friendlyErrorReason(e);
+    } finally {
+      names.forEach(_isDue);
+      longJobs.end(_job);
+    }
+  }
+
+  /// Says in the end how it went, and at each distribution what did not work.
+  Future<void> inBackground() async {
+    final outcome =
+        await work((step) => _job.tell(_statusLine(step), loading: true));
+    for (final entry in outcome.failed.entries) {
+      final name = entry.key.isEmpty ? names.first : entry.key;
+      final failed = LongJob(item: name, label: name, kind: _job.kind);
+      failed.retry = () {
+        longJobs.end(failed);
+        _Run(
+          service: service,
+          restoring: restoring,
+          folder: folder,
+          names: entry.key.isEmpty ? names : [name],
+          cancel: CancelSignal(),
+        ).inBackground();
+      };
+      longJobs.fail(failed, 'backupfailedone-text'.i18n([name, entry.value]));
+    }
+    Notify.message(
+        [
+          if (outcome.cancelled) 'backupstopped-text'.i18n(),
+          (restoring ? 'backuprestored-text' : 'backupsucceeded-text')
+              .i18n(['${outcome.succeeded.length}']),
+          if (outcome.skipped.isNotEmpty)
+            'backupskipped-text'.i18n(['${outcome.skipped.length}']),
+        ].join(' '),
+        severity: outcome.failed.isEmpty
+            ? InfoBarSeverity.success
+            : InfoBarSeverity.warning);
+  }
 }

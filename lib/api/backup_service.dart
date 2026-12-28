@@ -48,6 +48,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:localization/localization.dart';
 import 'package:path/path.dart' as p;
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/instance_meta.dart';
@@ -265,11 +266,17 @@ class BackupService {
   ///
   /// Every instance is shut down first: `wsl --export` of a running distro
   /// reads a disk that is still being written to, and a backup is the last
-  /// place to accept that risk. Failures are per instance — see the header.
+  /// place to accept that risk. All of them at the beginning, which is what
+  /// the user has just agreed to: one that runs when its turn comes was
+  /// started again, is in use, and is left alone.
+  /// Failures are per instance — see the header.
+  ///
+  /// [leaveOut] is asked when the turn of an instance comes.
   Future<BackupOutcome> backup({
     required String directory,
     required List<String> instances,
     CancelSignal? cancel,
+    bool Function(String instance)? leaveOut,
     void Function(BackupStep step)? onStep,
   }) async {
     final outcome = BackupOutcome();
@@ -287,6 +294,29 @@ class BackupService {
       running = List<String>.from(instances);
     }
 
+    BackupStep step(String name, BackupStage stage, {String reason = ''}) =>
+        BackupStep(
+          instance: name,
+          index: instances.indexOf(name) + 1,
+          total: instances.length,
+          stage: stage,
+          reason: reason,
+        );
+
+    final notStopped = <String, Object>{};
+    for (final name in instances) {
+      if (cancel?.isCancelled ?? false) break;
+      if (!running.contains(name)) continue;
+      onStep?.call(step(name, BackupStage.stopping));
+      try {
+        await backend.stop(name);
+      } catch (e) {
+        notStopped[name] = e;
+      }
+    }
+
+    // Until something took its time, nothing can have been started again.
+    var timePassed = false;
     final usedNames = <String>{};
     for (var i = 0; i < instances.length; i++) {
       final name = instances[i];
@@ -295,22 +325,23 @@ class BackupService {
         break;
       }
 
-      BackupStep step(BackupStage stage, {String reason = ''}) => BackupStep(
-            instance: name,
-            index: i + 1,
-            total: instances.length,
-            stage: stage,
-            reason: reason,
-          );
+      if (leaveOut?.call(name) ?? false) continue;
+      final stopError = notStopped[name];
+      if (stopError != null || timePassed && await _runs(name)) {
+        // Before the export, so an older archive of it stays.
+        final reason = stopError == null
+            ? 'backupinuse-text'.i18n()
+            : friendlyErrorReason(stopError);
+        outcome.failed[name] = reason;
+        onStep?.call(step(name, BackupStage.failed, reason: reason));
+        continue;
+      }
+      timePassed = true;
 
       final file = _archiveFileName(name, usedNames);
       final target = p.join(directory, file);
       try {
-        if (running.contains(name)) {
-          onStep?.call(step(BackupStage.stopping));
-          await backend.stop(name);
-        }
-        onStep?.call(step(BackupStage.exporting));
+        onStep?.call(step(name, BackupStage.exporting));
         await backend.export(name, target);
 
         // An export that wrote nothing is the failure mode that hurts most
@@ -328,7 +359,7 @@ class BackupService {
             bytes: size,
             meta: InstanceMeta.read(name).toJson()));
         outcome.succeeded.add(name);
-        onStep?.call(step(BackupStage.done));
+        onStep?.call(step(name, BackupStage.done));
       } catch (e) {
         // Whatever the failed export left behind goes with it. A half-written
         // archive is indistinguishable from a whole one at restore time, and
@@ -343,7 +374,7 @@ class BackupService {
         }
         final reason = friendlyErrorReason(e);
         outcome.failed[name] = reason;
-        onStep?.call(step(BackupStage.failed, reason: reason));
+        onStep?.call(step(name, BackupStage.failed, reason: reason));
       }
     }
 
@@ -351,6 +382,15 @@ class BackupService {
     // are restorable, and only the manifest knows their real names.
     _writeManifest(directory, entries);
     return outcome;
+  }
+
+  Future<bool> _runs(String name) async {
+    try {
+      return (await backend.listRunning()).contains(name);
+    } catch (_) {
+      // It was stopped at the beginning.
+      return false;
+    }
   }
 
   /// What is in [directory]: its manifest, or the archives themselves when

@@ -18,10 +18,12 @@ String jobName(LongJob job) => job.kind == JobKind.add && job.label.isNotEmpty
 /// "Adding, 42 %": what the list says about [job] below the name.
 String jobWords(LongJob job) => job.isCancelled
     ? 'jobstopping-text'.i18n()
-    : [
-        'job${job.kind.name}-text'.i18n(),
-        if (job.fraction != null) formatPercent(job.fraction!),
-      ].join(', ');
+    : job.waiting
+        ? 'jobwaiting-text'.i18n()
+        : [
+            'job${job.kind.name}-text'.i18n(),
+            if (job.fraction != null) formatPercent(job.fraction!),
+          ].join(', ');
 
 /// A ring that fills, or turns while nobody knows how far it is.
 class JobRing extends StatelessWidget {
@@ -134,10 +136,15 @@ class JobCard extends StatelessWidget {
       header: true,
       child: Text(
           [
+            if (job.waiting)
+              jobWords(job)
             // What Classic says in the status bar: "Copying Debian to work".
-            job.kind != JobKind.add && job.label.isNotEmpty && !_isName
-                ? job.label
-                : 'job${job.kind.name}-text'.i18n(),
+            else if (job.kind != JobKind.add &&
+                job.label.isNotEmpty &&
+                !_isName)
+              job.label
+            else
+              'job${job.kind.name}-text'.i18n(),
             if (job.count.isNotEmpty) job.count,
           ].join(' · '),
           style: typography.bodyStrong?.copyWith(fontSize: 17)),
@@ -153,8 +160,10 @@ class JobCard extends StatelessWidget {
               Expanded(child: title),
               if (cancel != null) ...[const SizedBox(width: 16), cancel],
             ]),
-            const SizedBox(height: 8),
-            _Progress(job: job),
+            if (!job.waiting) ...[
+              const SizedBox(height: 8),
+              _Progress(job: job),
+            ],
           ],
         ),
       ),
