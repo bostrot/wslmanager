@@ -79,3 +79,6 @@ SESSION-HANDOFF.md
 # Literal Windows-style paths created by tests on non-Windows hosts
 /C:*
 /D:*
+
+# Difference pictures of failed picture tests
+test/design/failures/

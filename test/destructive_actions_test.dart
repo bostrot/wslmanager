@@ -345,7 +345,7 @@ void main() {
           .where((f) => f.readAsStringSync().contains('deleteinstancequestion'))
           .map((f) => f.uri.pathSegments.last)
           .toList();
-      expect(users, ['list_item.dart']);
+      expect(users, ['instance_actions.dart']);
     });
 
     test('neither new string calls a template or a snippet a distro', () {

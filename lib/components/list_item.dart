@@ -3,18 +3,12 @@ import 'dart:async';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
 import 'package:wsl2distromanager/api/instance_meta.dart';
-import 'package:wsl2distromanager/api/quick_actions.dart';
-import 'package:wsl2distromanager/api/rating_prompt.dart';
-import 'package:wsl2distromanager/dialogs/snippet_env_dialog.dart';
-import 'package:wsl2distromanager/api/templates.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/vm_resize.dart';
 import 'package:wsl2distromanager/api/volume_mounts.dart';
-import 'package:wsl2distromanager/api/wsl.dart';
-import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/action_guard.dart';
-import 'package:wsl2distromanager/components/ai_diagnosis.dart';
+import 'package:wsl2distromanager/components/instance_actions.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'analytics.dart';
 import 'package:fluent_ui/fluent_ui.dart';
@@ -22,8 +16,6 @@ import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/dialogs/dialogs.dart';
-import 'package:wsl2distromanager/dialogs/file_transfer_dialog.dart';
-import 'package:wsl2distromanager/dialogs/guest_access_dialog.dart';
 import 'package:wsl2distromanager/dialogs/instance_note_dialog.dart';
 import 'package:wsl2distromanager/dialogs/vm_credentials_dialog.dart';
 import 'package:wsl2distromanager/dialogs/vm_resize_dialog.dart';
@@ -97,18 +89,25 @@ class ListItemState extends State<ListItem> {
   /// shows a spinner; the others merely disable — one press must not turn
   /// the whole strip into progress rings. Lasts until the list shows the
   /// result, see [ActionGuard].
-  String? get busyAction => actionGuard.actionOn(widget.item,
-      running: isRunning(widget.item, widget.running));
-
-  bool _blocked(String action) => actionGuard.isBlocked(widget.item, action,
-      running: isRunning(widget.item, widget.running));
+  String? get busyAction => actions.busyAction;
 
   /// The buttons that start or open the instance.
-  bool get isBusy => _blocked('start');
-  bool get isStopBusy => _blocked('stop');
+  bool get isBusy => actions.isBusy;
+  bool get isStopBusy => actions.isStopBusy;
 
   /// A copy, export, deletion or compaction is under way.
-  bool get isDiskBusy => ActionGuard.diskActions.contains(busyAction);
+  bool get isDiskBusy => actions.isDiskBusy;
+
+  /// What the buttons and the list's keys run on this row's instance.
+  InstanceActions get actions => InstanceActions(
+        widget.item,
+        api: api,
+        running: isRunning(widget.item, widget.running),
+        hostContext: () => mounted ? context : null,
+        onChanged: () {
+          if (mounted) widget.onChanged?.call();
+        },
+      );
 
   /// Fires when the current block runs out, so the buttons come back.
   Timer? _guardTimer;
@@ -188,54 +187,10 @@ class ListItemState extends State<ListItem> {
     final last = _lastNameDown;
     if (last != null && now.difference(last) <= kDoubleTapTimeout) {
       _lastNameDown = null;
-      openOrStart();
+      actions.openOrStart();
     } else {
       _lastNameDown = now;
     }
-  }
-
-  /// What the row's first button does: start a stopped instance, or open
-  /// another terminal on a running one. Enter and a double-click on the name.
-  void openOrStart() {
-    if (isBusy) return;
-    if (api.features.serialConsole && isRunning(widget.item, widget.running)) {
-      openTerminal();
-    } else {
-      startInstance();
-    }
-  }
-
-  /// Ctrl+Shift+T. On WSL starting is opening a terminal; a VM has its own
-  /// terminal path in either state (the console button's, when stopped).
-  void openTerminalShortcut() {
-    if (isBusy) return;
-    if (!api.features.serialConsole) {
-      startInstance();
-    } else if (isRunning(widget.item, widget.running)) {
-      openTerminal();
-    } else {
-      openConsole();
-    }
-  }
-
-  void stopShortcut() {
-    if (isStopBusy || !isRunning(widget.item, widget.running)) return;
-    stopInstance();
-  }
-
-  void rename() => renameInstanceDialog(widget.item,
-      hostContext: context, onDone: widget.onChanged);
-
-  void duplicate() {
-    if (isDiskBusy) return;
-    actionGuard.once('${widget.item}/copy',
-        () async => await copyDialog(widget.item, hostContext: context));
-  }
-
-  void delete() {
-    if (isDiskBusy) return;
-    deleteInstanceDialog(api, widget.item,
-        hostContext: context, onDone: widget.onChanged);
   }
 
   void syncing(var item) {
@@ -349,7 +304,7 @@ class ListItemState extends State<ListItem> {
                         // makes while running — "open terminal" — is the
                         // serial console; start (with the VM's display)
                         // is only for bringing a stopped VM up.
-                        : openOrStart,
+                        : actions.openOrStart,
                   ),
                 ),
               ),
@@ -388,9 +343,9 @@ class ListItemState extends State<ListItem> {
                           ? null
                           : () {
                               if (isRunning(widget.item, widget.running)) {
-                                showDisplay();
+                                actions.showDisplay();
                               } else {
-                                openConsole();
+                                actions.openConsole();
                               }
                             },
                     ),
@@ -425,7 +380,7 @@ class ListItemState extends State<ListItem> {
                                     !isRunning(widget.item, widget.running))
                                 ? null
                                 : () {
-                                    stopInstance();
+                                    actions.stopInstance();
                                   },
                       ),
                     ),
@@ -512,6 +467,7 @@ class ListItemState extends State<ListItem> {
                 data: const FocusThemeData(),
                 child: Bar(
                   widget: widget,
+                  actions: actions,
                   hasNote: note.trim().isNotEmpty,
                   onEditNote: editNote,
                   isCleaning: isCleaning || isDiskBusy,
@@ -583,195 +539,35 @@ class ListItemState extends State<ListItem> {
       ),
     );
   }
-
-  /// Blocks the row for [action], or null when it already is. [until] is what
-  /// the list has to show before the action counts as done; an instance that
-  /// is there already only has the double click to ignore.
-  ActionHold? _begin(String action, {bool? until}) {
-    final running = isRunning(widget.item, widget.running);
-    return actionGuard.begin(widget.item, action,
-        until: until == running ? null : until, running: running);
-  }
-
-  /// Ends a start, stop or console boot: the list re-reads which instances
-  /// run, whether or not the action worked.
-  void _finish(ActionHold hold) {
-    hold.done();
-    widget.onChanged?.call();
-  }
-
-  /// Terminal.app on the running VM: signed in as its own account over SSH
-  /// where that works, its serial console otherwise.
-  ///
-  /// A macOS guest has no serial console behind it (bostrot/ai-tasks#101), so
-  /// a refused key is the end of the road there rather than a fallback. It is
-  /// also the one failure that can be repaired from here: the same dialog a
-  /// snippet run uses installs the key, and the terminal opens after all.
-  Future<void> openTerminal() async {
-    final hold = _begin('console');
-    if (hold == null) return;
-    try {
-      final vmApi = api as AppleVmApi;
-      try {
-        await vmApi.openTerminal(widget.item);
-      } on GuestKeyRefusedException catch (refused) {
-        if (!mounted) return;
-        if (!await ensureGuestAccess(context, api, widget.item,
-            user: refused.user)) {
-          return;
-        }
-        await vmApi.openTerminal(widget.item);
-      }
-    } catch (error) {
-      Notify.message(
-          '${'startfailed-text'.i18n([distroLabel(widget.item)])} $error',
-          severity: InfoBarSeverity.error);
-    } finally {
-      hold.done();
-    }
-  }
-
-  /// Attach Terminal.app to the VM's serial console, booting it headless
-  /// first when needed — the fully windowless path.
-  Future<void> openConsole() async {
-    final hold = _begin('console', until: true);
-    if (hold == null) return;
-    try {
-      await (api as AppleVmApi).openConsole(widget.item);
-    } catch (error) {
-      hold.failed();
-      Notify.message(
-          '${'startfailed-text'.i18n([distroLabel(widget.item)])} $error',
-          severity: InfoBarSeverity.error);
-    } finally {
-      _finish(hold);
-    }
-  }
-
-  /// Front (or first-open) the running VM's display window.
-  Future<void> showDisplay() async {
-    final hold = _begin('display');
-    if (hold == null) return;
-    try {
-      await (api as AppleVmApi).showDisplay(widget.item);
-    } catch (error) {
-      Notify.message('${'vmshowdisplay-text'.i18n()}: $error',
-          severity: InfoBarSeverity.error);
-    } finally {
-      hold.done();
-    }
-  }
-
-  Future<void> stopInstance() async {
-    final hold = _begin('stop', until: false);
-    if (hold == null) return;
-    plausible.event(name: "wsl_stopped");
-    try {
-      Notify.message('stoppinginstance-text'.i18n([distroLabel(widget.item)]),
-          loading: true);
-      await api.stop(widget.item);
-      Notify.message('instancestopped-text'.i18n([distroLabel(widget.item)]),
-          severity: InfoBarSeverity.success,
-          loading: false,
-          duration: const Duration(seconds: 3));
-    } catch (e) {
-      hold.failed();
-      final failure = WslFailure.from(e);
-      // An unmapped failure here is nearly always a hung instance (`accept4
-      // failed 110`), which a second try a minute later or Stop WSL clears.
-      final hint =
-          failure.messageKey == null ? 'stopunresponsive-text'.i18n() : '';
-      Notify.message(
-          '${'stopfailed-text'.i18n([distroLabel(widget.item)])} ${failure.shortReason} $hint'
-              .trim(),
-          severity: InfoBarSeverity.error);
-      diagnoseWithAi(failure.details);
-    } finally {
-      _finish(hold);
-    }
-  }
-
-  void startInstance() async {
-    final hold = _begin('start', until: true);
-    if (hold == null) return;
-    plausible.event(name: "wsl_started");
-    String? startPath = prefs.getString('StartPath_${widget.item}') ?? '';
-    String? startName = prefs.getString('StartUser_${widget.item}') ?? '';
-    String startCmd = '';
-    if (prefs.getBool('TurnkeyFirstStart_${widget.item}') ?? false) {
-      startCmd = 'turnkey-init';
-      prefs.setBool('TurnkeyFirstStart_${widget.item}', false);
-    } else {
-      startCmd = prefs.getString('StartCmd_${widget.item}') ?? '';
-      // Replace faulty semicolons (e.g. "; ;" or ";;")
-      startCmd = startCmd.replaceAll(RegExp(r';[ ]*;'), ';');
-    }
-    try {
-      Notify.message('startinginstance-text'.i18n([distroLabel(widget.item)]),
-          loading: true);
-      // Awaited, and the toast posted afterwards. `Future.delayed(d, f(...))`
-      // evaluates `f(...)` immediately and hands its result to the timer, so
-      // the "started" toast used to appear before the process had spawned —
-      // and the catch below could never run against a fire-and-forget call.
-      await api.start(widget.item,
-          startPath: startPath, startUser: startName, startCmd: startCmd);
-      // A VM started from here shows the guest's own login prompt in its
-      // display window, so the terminal greeting has to be inside the guest
-      // by the time someone signs in. Deliberately not awaited: it waits for
-      // the guest to answer SSH, which a start button must not.
-      final backend = api;
-      if (backend is AppleVmApi) {
-        unawaited(backend.primeGuestGreeting(widget.item));
-      }
-      Notify.message('instancestarted-text'.i18n([distroLabel(widget.item)]),
-          severity: InfoBarSeverity.success,
-          duration: const Duration(seconds: 3));
-      recordSuccessfulAction();
-    } catch (e) {
-      hold.failed();
-      recordFailedAction();
-      final failure = WslFailure.from(e);
-      Notify.message(
-          '${'startfailed-text'.i18n([distroLabel(widget.item)])} ${failure.shortReason}'.trim(),
-          severity: InfoBarSeverity.error);
-      diagnoseWithAi(failure.details);
-    } finally {
-      _finish(hold);
-    }
-  }
 }
 
 class Bar extends StatelessWidget {
   const Bar(
       {super.key,
       required this.widget,
+      InstanceActions? actions,
       required this.isCleaning,
       required this.onCleaningChanged,
       this.hasNote = false,
-      this.onEditNote});
+      this.onEditNote})
+      : _actions = actions;
 
   final ListItem widget;
+  final InstanceActions? _actions;
+
+  /// The row's own, or on its own the same without a place for dialogs.
+  InstanceActions get actions =>
+      _actions ??
+      InstanceActions(widget.item,
+          api: vmBackend(),
+          running: widget.running.contains(widget.item),
+          hostContext: () => null,
+          onChanged: widget.onChanged);
+
   final bool isCleaning;
   final Function(bool) onCleaningChanged;
   final bool hasNote;
   final VoidCallback? onEditNote;
-
-  /// A second click on a button that opens something opens it once.
-  VoidCallback _once(String name, FutureOr<void> Function() body) =>
-      () => actionGuard.once('${widget.item}/$name', body);
-
-  /// Open the VM's serial console log — the only record of a boot that
-  /// went wrong while nobody had the console open.
-  Future<void> _openConsoleLog(AppleVmApi api) async {
-    try {
-      if (!await api.openConsoleLog(widget.item)) {
-        Notify.message('vmnoconsolelog-text'.i18n(),
-            severity: InfoBarSeverity.info);
-      }
-    } catch (error) {
-      Notify.message('$error', severity: InfoBarSeverity.error);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -798,15 +594,9 @@ class Bar extends StatelessWidget {
             // Quick actions are scripted in-distro commands; backends
             // without that capability get no dead dropdown or hint.
             if (!features.quickActions) return const SizedBox.shrink();
-            List<MenuFlyoutItem> actions = [];
-            List<String>? quickSettingsTitles =
-                prefs.getStringList("quickSettingsTitles");
-            List<String>? quickSettingsContents =
-                prefs.getStringList("quickSettingsContents");
-            String? user = prefs.getString('StartUser_${widget.item}');
-            if (quickSettingsContents != null && quickSettingsTitles != null) {
-              for (int i = 0; i < quickSettingsTitles.length; i++) {
-                actions.add(MenuFlyoutItem(
+            final snippets = [
+              for (final snippet in InstanceActions.snippets())
+                MenuFlyoutItem(
                   leading: const MouseRegion(
                     cursor: SystemMouseCursors.click,
                     child: Padding(
@@ -814,43 +604,19 @@ class Bar extends StatelessWidget {
                       child: Icon(FluentIcons.play),
                     ),
                   ),
-                  onPressed: _once('snippet', () async {
-                    plausible.event(name: "wsl_quickaction_run");
-                    // An Apple VM installed from an ISO has no key for the
-                    // app yet; this installs it once instead of letting the
-                    // Terminal window show "Permission denied".
-                    if (!await ensureGuestAccess(childcontext, api, widget.item,
-                        user: user)) {
-                      return;
-                    }
-                    if (!childcontext.mounted) return;
-                    // Its metadata carries the environment the snippet wants;
-                    // a local snippet without any is read from the script
-                    // itself (bostrot/ai-tasks#99).
-                    final action =
-                        QuickAction().byName(quickSettingsTitles[i]) ??
-                            QuickActionItem(
-                                name: quickSettingsTitles[i],
-                                content: quickSettingsContents[i]);
-                    final env = await askSnippetEnv(childcontext, action);
-                    if (env == null) return;
-                    api.runCommands(
-                        widget.item, quickSettingsContents[i].split('\n'),
-                        user: guestRunUser(widget.item, user), env: env);
-                  }),
+                  onPressed: () => actions.runSnippet(childcontext, snippet),
                   text: MouseRegion(
                       cursor: SystemMouseCursors.click,
-                      child: Text(quickSettingsTitles[i])),
-                ));
-              }
-            }
-            return actions.isNotEmpty
+                      child: Text(snippet.name)),
+                ),
+            ];
+            return snippets.isNotEmpty
                 ? MouseRegion(
                     cursor: SystemMouseCursors.click,
                     child: DropDownButton(
                       leading: const Icon(FluentIcons.code),
                       title: Text('runquickaction-text'.i18n()),
-                      items: actions,
+                      items: snippets,
                     ),
                   )
                 // Says what would fill the ~85% of the expanded row that sat
@@ -891,23 +657,7 @@ class Bar extends StatelessWidget {
                       icon: const Icon(FluentIcons.archive, size: 16.0),
                       onPressed: isCleaning
                           ? null
-                          : _once('template', () =>
-                          dialog(
-                              item: widget.item,
-                              title: 'savesatemplatequestion-text'
-                                  .i18n([widget.item]),
-                              body: 'saveastemplatebody-text'.i18n(),
-                              submitText: 'saveastemplate-text'.i18n(),
-                              submitInput: false,
-                              submitStyle: ButtonStyle(
-                                backgroundColor: WidgetStateProperty.all(Colors.red),
-                                foregroundColor: WidgetStateProperty.all(Colors.white),
-                              ),
-                              onSubmit: (inputText) => actionGuard.run(
-                                  widget.item,
-                                  'template',
-                                  () => Templates()
-                                      .saveTemplate(widget.item)))),
+                          : actions.saveAsTemplate,
                     ),
                   ),
                 ),
@@ -944,7 +694,7 @@ class Bar extends StatelessWidget {
                       child: IconButton(
                         key: ValueKey('test-listitem-consolelog-${widget.item}'),
                         icon: const Icon(FluentIcons.text_document, size: 16.0),
-                        onPressed: _once('consolelog', () => _openConsoleLog(api)),
+                        onPressed: actions.openConsoleLog,
                       ),
                     ),
                   ),
@@ -967,11 +717,8 @@ class Bar extends StatelessWidget {
                         // strip's near-identical glyphs were not (audit
                         // LN-06).
                         icon: const Icon(FluentIcons.export, size: 16.0),
-                        onPressed: _once('transfer', () {
-                          plausible.event(name: "wsl_transfer_files");
-                          return showFileTransferDialog(
-                              transferContext, widget.item);
-                        }),
+                        onPressed: () =>
+                            actions.transferFiles(transferContext),
                       );
                     }),
                   ),
@@ -985,10 +732,7 @@ class Bar extends StatelessWidget {
                     child: IconButton(
                       icon: const Icon(FluentIcons.open_folder_horizontal,
                           size: 16.0),
-                      onPressed: _once('explorer', () {
-                        plausible.event(name: "wsl_explorer");
-                        api.startExplorer(widget.item);
-                      }),
+                      onPressed: actions.openFolder,
                     ),
                   ),
                 ),
@@ -1005,13 +749,7 @@ class Bar extends StatelessWidget {
                       // and pulled the eye to the least important action
                       // (audit LN-05).
                       icon: const Icon(FluentIcons.file_code, size: 16.0),
-                      onPressed: _once('vscode', () {
-                        plausible.event(name: "wsl_vscode");
-                        // Get path
-                        String? path =
-                            prefs.getString('StartPath_${widget.item}') ?? '';
-                        return WSLApi().startVSCode(widget.item, path: path);
-                      }),
+                      onPressed: actions.openVsCode,
                     ),
                   ),
                 ),
@@ -1025,10 +763,7 @@ class Bar extends StatelessWidget {
                       icon: const Icon(FluentIcons.copy, size: 16.0),
                       onPressed: isCleaning
                           ? null
-                          : _once(
-                              'copy',
-                              () async => await copyDialog(widget.item,
-                                  hostContext: context)),
+                          : actions.duplicate,
                     ),
                   ),
                 ),
@@ -1042,8 +777,7 @@ class Bar extends StatelessWidget {
                       // A pencil, not the abstract =|) mark nothing reads
                       // as renaming (audit LN-06).
                       icon: const Icon(FluentIcons.edit, size: 16.0),
-                      onPressed: () => renameInstanceDialog(widget.item,
-                          hostContext: context, onDone: widget.onChanged),
+                      onPressed: actions.rename,
                     ),
                   ),
                 ),
@@ -1113,56 +847,8 @@ class Bar extends StatelessWidget {
                         icon: const Icon(FluentIcons.broom, size: 16.0),
                         onPressed: isCleaning
                             ? null
-                            : () {
-                                dialog(
-                                    item: widget.item,
-                                    title:
-                                        'cleanuptitle-text'.i18n([widget.item]),
-                                    body: 'cleanupbody-text'.i18n(),
-                                    submitText: 'continue-text'.i18n(),
-                                    submitStyle: ButtonStyle(
-                                      backgroundColor:
-                                          WidgetStateProperty.all(Colors.red),
-                                      foregroundColor:
-                                          WidgetStateProperty.all(Colors.white),
-                                    ),
-                                    submitInput: false,
-                                    cancelText: 'cancel-text'.i18n(),
-                                    onSubmit: (inputText) => actionGuard.run(
-                                        widget.item, 'cleanup', () async {
-                                      onCleaningChanged(true);
-                                      // Show initial notification
-                                      Notify.message(
-                                          'cleaningupinstance-text'
-                                              .i18n([distroLabel(widget.item)]),
-                                          loading: true);
-
-                                      try {
-                                        await WSLApi().cleanup(widget.item,
-                                            onProgress: (status) {
-                                          Notify.message(
-                                              'cleaningupprogress-text'.i18n(
-                                                  [distroLabel(widget.item), status]),
-                                              loading: true);
-                                        });
-                                        // Show success notification
-                                        Notify.message(
-                                            'cleanedupinstance-text'
-                                                .i18n([distroLabel(widget.item)]),
-                                            severity: InfoBarSeverity.success);
-                                      } catch (error) {
-                                        final failure = WslFailure.from(error);
-                                        Notify.message(
-                                            '${'cleanupfailed-text'.i18n([
-                                              distroLabel(widget.item)
-                                            ])} ${failure.shortReason}'.trim(),
-                                            severity: InfoBarSeverity.error);
-                                        diagnoseWithAi(failure.details);
-                                      } finally {
-                                        onCleaningChanged(false);
-                                      }
-                                    }));
-                              }),
+                            : () => actions.cleanup(
+                                onCleaning: onCleaningChanged)),
                   ),
                 ),
               ),
@@ -1224,10 +910,7 @@ class Bar extends StatelessWidget {
                         icon: const Icon(FluentIcons.favorite_star, size: 16.0),
                         onPressed: widget.isDefault
                             ? null
-                            : _once(
-                                'default',
-                                () => makeDefaultInstance(api, widget.item,
-                                    onDone: widget.onChanged))),
+                            : actions.makeDefault),
                   ),
                 ),
               ),
@@ -1267,9 +950,7 @@ class Bar extends StatelessWidget {
                             size: 16.0, color: destructiveColor(context)),
                         onPressed: isCleaning
                             ? null
-                            : () => deleteInstanceDialog(api, widget.item,
-                                hostContext: context,
-                                onDone: widget.onChanged)),
+                            : actions.delete),
                   ),
                 ),
               ),
@@ -1279,83 +960,4 @@ class Bar extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Rename [item]: the row's pencil and F2.
-void renameInstanceDialog(String item,
-    {BuildContext? hostContext, VoidCallback? onDone}) {
-  dialog(
-      item: item,
-      hostContext: hostContext,
-      title: '${'rename-text'.i18n()} \'${distroLabel(item)}\'',
-      body: 'renameinfo-text'.i18n(),
-      submitText: 'rename-text'.i18n(),
-      submitStyle: const ButtonStyle(),
-      onSubmit: (inputText) {
-        Notify.message(
-            'renaminginstance-text'.i18n([distroLabel(item), inputText]),
-            loading: true);
-        prefs.setString('DistroName_$item', inputText);
-        Notify.message(
-            'renamedinstance-text'.i18n([distroLabel(item), inputText]),
-            severity: InfoBarSeverity.success);
-        onDone?.call();
-      });
-}
-
-/// Delete [item] once the user confirms: the row's bin and the Delete key.
-void deleteInstanceDialog(VmBackend api, String item,
-    {BuildContext? hostContext, VoidCallback? onDone}) {
-  dialog(
-      item: item,
-      hostContext: hostContext,
-      title: 'deleteinstancequestion-text'.i18n([distroLabel(item)]),
-      body: 'deleteinstancebody-text'.i18n(),
-      submitText: 'delete-text'.i18n(),
-      submitInput: false,
-      submitStyle: ButtonStyle(
-        backgroundColor: WidgetStateProperty.all(Colors.red),
-        foregroundColor: WidgetStateProperty.all(Colors.white),
-      ),
-      onSubmit: (inputText) => actionGuard.run(item, 'delete', () async {
-        try {
-          Notify.message('deletinginstance-text'.i18n([distroLabel(item)]),
-              loading: true);
-          await api.remove(item);
-          Notify.message('deletedinstance-text'.i18n([item]),
-              severity: InfoBarSeverity.success);
-        } catch (e) {
-          final failure = WslFailure.from(e);
-          Notify.message(
-              '${'deletefailed-text'.i18n([distroLabel(item)])} ${failure.shortReason}'
-                  .trim(),
-              severity: InfoBarSeverity.error);
-          diagnoseWithAi(failure.details);
-        }
-        onDone?.call();
-      }));
-}
-
-/// Make [item] the instance a bare `wsl` opens, and say how that went.
-/// [onDone] runs either way, so the row's mark moves without waiting for
-/// the list's next poll.
-Future<void> makeDefaultInstance(VmBackend api, String item,
-    {VoidCallback? onDone}) async {
-  VmCommandOutput out;
-  try {
-    out = await api.setDefaultInstance(item);
-  } catch (e) {
-    out = VmCommandOutput(1, '', '$e');
-  }
-  onDone?.call();
-  if (out.ok) {
-    Notify.message('defaultinstanceset-text'.i18n([distroLabel(item)]),
-        severity: InfoBarSeverity.success);
-    return;
-  }
-  final failure = WslFailure.fromStreams(out.stdout, out.stderr);
-  Notify.message(
-      '${'defaultinstancefailed-text'.i18n([distroLabel(item)])} ${failure.shortReason}'
-          .trim(),
-      severity: InfoBarSeverity.error);
 }
