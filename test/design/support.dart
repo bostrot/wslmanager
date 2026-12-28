@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:system_theme/system_theme.dart';
+import 'package:wsl2distromanager/api/ai_workspace/service.dart';
 import 'package:wsl2distromanager/api/background/autostart.dart';
 import 'package:wsl2distromanager/api/background/keep_alive.dart';
 import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
@@ -550,6 +551,7 @@ Future<PretendWsl> pumpDesign(
   PretendWsl? backend,
   FakeVmctlShell? mac,
   PretendLicence? licence,
+  AiWorkspaceService? tools,
   Map<String, Object> extra = const {},
 }) async {
   debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -611,7 +613,8 @@ Future<PretendWsl> pumpDesign(
   await tester.runAsync(() => LicenseManager().init());
   rootBundle.clear();
   router.go('/');
-  await tester.pumpWidget(const WSLManager());
+  await tester.pumpWidget(
+      tools == null ? const WSLManager() : WSLManager(aiWorkspaceService: tools));
   await settle(tester);
   addTearDown(() {
     longJobs.reset();
@@ -626,6 +629,7 @@ Future<PretendWsl> pumpDesign(
     GlobalVariable.initialSnapshot = null;
     GlobalVariable.testProEnabled = false;
     GlobalVariable.aiPanel.value = false;
+    GlobalVariable.sandboxChat.value = null;
     ExperimentalFeatures.overrideAll = null;
     PricingService.saleOverride = null;
     PricingService.quoteOverride = null;

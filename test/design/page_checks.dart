@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wsl2distromanager/api/ai_workspace/service.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
 import 'support.dart';
@@ -71,6 +72,8 @@ final List<String> appLanguages = [
 void fitsEverywhere({
   required Map<String, Object> extra,
   bool pro = false,
+  PretendWsl Function()? backend,
+  AiWorkspaceService Function()? tools,
   void Function()? prepare,
   required Future<void> Function(
           WidgetTester tester, Future<void> Function(String what) look)
@@ -86,7 +89,13 @@ void fitsEverywhere({
       ]) {
         prepare?.call();
         await pumpDesign(tester,
-            size: size, text: text, language: language, pro: pro, extra: extra);
+            size: size,
+            text: text,
+            language: language,
+            pro: pro,
+            backend: backend?.call(),
+            tools: tools?.call(),
+            extra: extra);
         await visit(tester, (what) async {
           await settle(tester, 2);
           expect(takeProblems(tester), isEmpty, reason: '$what $size x$text');
@@ -103,6 +112,8 @@ void fitsEverywhere({
 void readableInHighContrast({
   required Map<String, Object> extra,
   bool pro = false,
+  PretendWsl Function()? backend,
+  AiWorkspaceService Function()? tools,
   void Function()? prepare,
   required Future<void> Function(
           WidgetTester tester, Future<void> Function(String what) look)
@@ -114,7 +125,12 @@ void readableInHighContrast({
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     for (final dark in [false, true]) {
       prepare?.call();
-      await pumpDesign(tester, dark: dark, pro: pro, extra: extra);
+      await pumpDesign(tester,
+          dark: dark,
+          pro: pro,
+          backend: backend?.call(),
+          tools: tools?.call(),
+          extra: extra);
       await visit(tester, (what) async {
         await settle(tester, 2);
         expect(takeProblems(tester), isEmpty);
