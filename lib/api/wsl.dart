@@ -535,10 +535,16 @@ class WSLApi extends VmBackend {
 
   /// Byte size of a file on the remote host, or null if it doesn't exist or
   /// the check fails.
-  Future<int?> _remoteFileSize(String path) async {
+  ///
+  /// [toDisk] has Windows write out what it still holds of the file in memory.
+  Future<int?> _remoteFileSize(String path, {bool toDisk = false}) async {
     final escapedPath = _escapePowerShellSingleQuoted(path);
+    final flush = toDisk
+        ? "try { \$f = [IO.File]::Open('$escapedPath', 'Open', 'ReadWrite', "
+            "'ReadWrite'); \$f.Flush(\$true); \$f.Close() } catch { }; "
+        : '';
     final script =
-        "if (Test-Path -LiteralPath '$escapedPath') { (Get-Item -LiteralPath '$escapedPath').Length }";
+        "${flush}if (Test-Path -LiteralPath '$escapedPath') { (Get-Item -LiteralPath '$escapedPath').Length }";
 
     final result = (_broker != null)
         ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
@@ -1383,22 +1389,27 @@ class WSLApi extends VmBackend {
   /// [writeArchive] for a [target] on the remote PC.
   Future<String> _writeRemoteArchive(
       String target, Future<String> Function(String path) write) async {
-    final path = unfinishedArchivePath(target);
-    await _deleteStagingFile(path);
+    final path = reserveArchivePath(target);
     try {
+      await _deleteStagingFile(path);
       final output = await write(path);
-      if ((await _remoteFileSize(path) ?? 0) <= 0) throw kEmptyArchive;
-      final arguments =
-          _buildRemoteArgs('cmd', ['/c', 'move', '/Y', path, target]);
-      final moved = (_broker != null)
-          ? _ShellResult.fromExecution(await _broker!
-              .run(ExecutionRequest(command: 'ssh', arguments: arguments)))
-          : _ShellResult.fromProcess(
-              await shell.run('ssh', arguments, runInShell: false));
-      if (moved.exitCode != 0) {
-        throw WslFailure.fromStreams(moved.stdout, moved.stderr);
+      if ((await _remoteFileSize(path, toDisk: true) ?? 0) <= 0) {
+        throw kEmptyArchive;
       }
-      return output;
+      final moved = await _moveRemoteFile(path, target);
+      if (moved.exitCode == 0) return output;
+
+      final failure = WslFailure.fromStreams(moved.stdout, moved.stderr);
+      // Nothing in the way: the folder itself is the trouble.
+      if (await _remoteFileSize(target) == null) throw failure;
+      var attempt = 1;
+      while (await _remoteFileSize(keptArchivePath(target, attempt: attempt)) !=
+          null) {
+        attempt++;
+      }
+      final kept = keptArchivePath(target, attempt: attempt);
+      if ((await _moveRemoteFile(path, kept)).exitCode != 0) throw failure;
+      throw ArchiveKeptFailure(kept, details: failure.details);
     } catch (_) {
       try {
         await _deleteStagingFile(path);
@@ -1406,7 +1417,18 @@ class WSLApi extends VmBackend {
         logDebug(error, stack, null);
       }
       rethrow;
+    } finally {
+      releaseArchivePath(path);
     }
+  }
+
+  Future<_ShellResult> _moveRemoteFile(String from, String to) async {
+    final arguments = _buildRemoteArgs('cmd', ['/c', 'move', '/Y', from, to]);
+    return (_broker != null)
+        ? _ShellResult.fromExecution(await _broker!
+            .run(ExecutionRequest(command: 'ssh', arguments: arguments)))
+        : _ShellResult.fromProcess(
+            await shell.run('ssh', arguments, runInShell: false));
   }
 
   Future<String> _export(String distribution, String path,

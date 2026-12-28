@@ -653,6 +653,7 @@
   "startandread-text": "Iniciar e ler as definições",
   "wslerror-generic-text": "Não foi possível concluir a operação.",
   "wslerror-pathnotfound-text": "O WSL não encontrou esse ficheiro ou pasta. Verifica o caminho e tenta novamente.",
+  "archivekept-text": "O novo arquivo está completo, mas não foi possível substituir o anterior. O novo está aqui: %s",
   "wslerror-inuse-text": "O Windows ainda está a usar esse disco, por isso o WSL não o pode assumir.",
   "wslerror-accessdenied-text": "O acesso do WSL foi negado. Este passo precisa de direitos de administrador.",
   "wslerror-distronotfound-text": "O WSL não conhece nenhuma instância com esse nome. Atualiza a lista e tenta novamente.",

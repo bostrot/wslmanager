@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wsl2distromanager/api/archive_file.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -16,7 +18,11 @@ class _RemotePc extends TestShell {
   /// Bytes the export writes, and how it ends.
   int exportBytes = 4096;
   int exportExit = 0;
-  int moveExit = 0;
+  String? locked;
+
+  /// What an export is held back by, and where each one wrote.
+  Completer<void>? hold;
+  final List<String> written = [];
 
   @override
   Future<ProcessResult> run(String executable, List<String> arguments,
@@ -34,10 +40,12 @@ class _RemotePc extends TestShell {
     if (line.contains('--export')) {
       files[paths.first] = exportBytes;
       exit = exportExit;
+      written.add(paths.first);
+      await hold?.future;
     } else if (line.contains(' del ')) {
       files.remove(paths.first);
     } else if (line.contains(' move ')) {
-      exit = moveExit;
+      exit = paths.last == locked ? 1 : 0;
       if (exit == 0) files[paths.last] = files.remove(paths.first)!;
     } else if (line.contains('Test-Path')) {
       out = '${files[paths.first] ?? ''}';
@@ -81,10 +89,29 @@ void main() {
     expect(pc.files, {target: 1});
   });
 
-  test('one that cannot take the place there keeps the older archive',
+  test('one that cannot take the place there stays under a name of its own',
       () async {
-    pc.moveExit = 1;
-    await expectLater(export(), throwsA(isA<Exception>()));
-    expect(pc.files, {target: 1});
+    pc
+      ..locked = target
+      ..files[r'D:\Backup\Work-new.tar'] = 2;
+    await expectLater(
+        export(),
+        throwsA(isA<ArchiveKeptFailure>()
+            .having((e) => e.path, 'path', r'D:\Backup\Work-new-2.tar')));
+    expect(pc.files, {
+      target: 1,
+      r'D:\Backup\Work-new.tar': 2,
+      r'D:\Backup\Work-new-2.tar': 4096,
+    });
+  });
+
+  test('two at once to one archive there write a file each', () async {
+    pc.hold = Completer();
+    final both = [export(), export()];
+    await pumpEventQueue();
+    expect(pc.written.toSet(), hasLength(2));
+    pc.hold!.complete();
+    await Future.wait(both);
+    expect(pc.files, {target: 4096});
   });
 }
