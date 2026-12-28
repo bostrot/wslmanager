@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart' hide Page;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -13,6 +14,11 @@ import 'package:wsl2distromanager/api/background/autostart.dart';
 import 'package:wsl2distromanager/api/background/keep_alive.dart';
 import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
+import 'package:wsl2distromanager/api/community_scripts.dart';
+import 'package:wsl2distromanager/api/license_manager.dart';
+import 'package:wsl2distromanager/api/quick_actions.dart';
+import 'package:wsl2distromanager/design/pro/next_pro_page.dart';
+import 'package:wsl2distromanager/components/snippets/community_catalogue.dart';
 import 'package:wsl2distromanager/api/execution/broker.dart';
 import 'package:wsl2distromanager/api/hosts_file_service.dart';
 import 'package:wsl2distromanager/api/mcp/cloudflare_tunnel_service.dart';
@@ -341,7 +347,159 @@ SettingsHost pretendHost(PretendWsl api, Directory folder) {
   );
 }
 
+/// A licence service that is not there: [checks] is what it says about a key,
+/// [devices] who uses it.
+class PretendLicence implements HttpClientAdapter {
+  PretendLicence({
+    this.checks = const {'valid': true, 'device_limit': 3, 'devices_used': 2},
+    this.devices = const ['one', 'two'],
+  });
+
+  Map<String, Object?> checks;
+  List<String> devices;
+  final List<String> asked = [];
+
+  /// Nobody answers.
+  bool offline = false;
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options,
+      Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+    asked.add(options.uri.path);
+    if (offline) throw Exception('offline');
+    final body = options.method != 'POST'
+        ? checks
+        : {
+            'ok': true,
+            'device_limit': 3,
+            'devices': [
+              for (final id in devices)
+                {
+                  'id': id * 21,
+                  'name': 'PC $id',
+                  'platform': 'windows',
+                  'last_seen_at': '2026-01-02T00:00:00Z',
+                  'current': id == devices.first,
+                }
+            ],
+          };
+    return ResponseBody.fromString(jsonEncode(body), 200, headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType]
+    });
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+/// Says that all three devices are taken.
+PretendLicence pretendNoDeviceLeft() => PretendLicence(checks: {
+      'valid': false,
+      'reason': 'device_limit',
+      'device_limit': 3,
+      'devices_used': 3,
+    }, devices: const [
+      'one',
+      'two',
+      'three'
+    ]);
+
+const pretendKey = 'WSLM-AAAAA-BBBBB-CCCCC-DDDDD';
+
+/// As stored by an install with a key.
+Map<String, Object> pretendLicensed({String? issue}) => {
+      'WebLicenseKey': pretendKey,
+      'WebLicenseValid': issue == null || issue == 'paused',
+      if (issue != null && issue != 'paused') 'WebLicenseIssue': issue,
+      'WebLicenseDeviceLimit': 3,
+      'WebLicenseDevicesUsed': 2,
+      'WebLicenseCheckedAt': DateTime.now()
+          .subtract(Duration(days: issue == 'paused' ? 30 : 0))
+          .millisecondsSinceEpoch,
+    };
+
+final pretendSale = PricingSale(
+  id: 'pretend-sale',
+  name: 'Spring sale',
+  percentOff: 25,
+  startsAt: DateTime.utc(2026),
+  endsAt: DateTime.utc(2126),
+  lastDay: DateTime(2026, 4, 30),
+  lookupKeys: const ['pro_windows', 'pro_macos'],
+);
+
+/// Prices nobody has ever asked for.
+PricingQuote pretendQuote({PricingSale? sale}) => PricingQuote(
+      currency: 'EUR',
+      prices: {
+        for (final key in ['pro_windows', 'pro_macos'])
+          key: LocalizedPrice(amount: 40, currency: 'EUR'),
+      },
+      sale: sale,
+    );
+
+/// Community snippets without the network.
+class PretendCommunity extends CommunityScripts {
+  /// Thrown by [list] when set.
+  Object? failure;
+
+  static CommunityScript _script(
+          String name, String description, List<String> distros, int days) =>
+      CommunityScript(
+        item: QuickActionItem(
+          name: name,
+          description: description,
+          version: '1.0.0',
+          author: 'someone',
+          distro: distros,
+          content: 'echo $name',
+        ),
+        updatedAt: DateTime.now().subtract(Duration(days: days)),
+      );
+
+  final List<CommunityScript> scripts = [
+    _script('apt-upgrade', 'Brings every package up to date', ['Debian'], 3),
+    _script('go-toolchain', 'The newest Go for your user', ['Alpine'], 40),
+    _script('node-lts', 'Node.js with npm, long-term support',
+        ['Debian', 'Ubuntu'], 12),
+    _script('redis', 'An in-memory store, started with the system',
+        ['Ubuntu'], 200),
+  ];
+
+  @override
+  Future<List<CommunityScript>> list({bool force = false}) async {
+    final failure = this.failure;
+    if (failure != null) throw failure;
+    return scripts;
+  }
+
+  @override
+  Future<void> loadUpdatedDates(List<CommunityScript> scripts) async {}
+
+  @override
+  Future<void> install(CommunityScript script) async =>
+      QuickAction.addToPrefs(script.item);
+}
+
+/// Three snippets of the user's own, as they are stored.
+const pretendSnippets = <String, Object>{
+  'quickSettingsTitles': ['update-all', 'start-shop', 'clean-logs'],
+  'quickSettingsContents': [
+    'apt-get update\napt-get upgrade -y',
+    'cd /srv/shop\ndocker compose up -d',
+    'journalctl --vacuum-time=7d',
+  ],
+  'quickSettingsMeta_update-all': 'name: "update-all"\n'
+      'description: "Brings every package up to date"\n'
+      'version: "1.2.0"\nauthor: "someone"\nlicense: "MIT"\n'
+      'git: ""\ndistro: [Debian, Ubuntu]\n',
+};
+
 bool _fontsLoaded = false;
+
+Future<ByteData> _fontFile(String path) => File(path)
+    .readAsBytes()
+    .then((bytes) => ByteData.view(Uint8List.fromList(bytes).buffer));
 
 /// Real letters instead of the test font's boxes: Selawik has the widths of
 /// Segoe UI and may be shipped, Segoe UI may not.
@@ -350,11 +508,13 @@ Future<void> loadDesignFonts() async {
   _fontsLoaded = true;
   final text = FontLoader('Selawik');
   for (final file in ['selawk', 'selawksb', 'selawkb']) {
-    text.addFont(File('test/design/fonts/$file.ttf')
-        .readAsBytes()
-        .then((bytes) => ByteData.view(Uint8List.fromList(bytes).buffer)));
+    text.addFont(_fontFile('test/design/fonts/$file.ttf'));
   }
   await text.load();
+  // Stands in for the letters scripts are shown in.
+  await (FontLoader('Consolas')
+        ..addFont(_fontFile('test/design/fonts/selawk.ttf')))
+      .load();
   appFontFamily = 'Selawik';
   SystemTheme.fallbackColor = const Color(0xFF0B5FBA);
   final manifest =
@@ -389,6 +549,7 @@ Future<PretendWsl> pumpDesign(
   bool experimental = false,
   PretendWsl? backend,
   FakeVmctlShell? mac,
+  PretendLicence? licence,
   Map<String, Object> extra = const {},
 }) async {
   debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -431,6 +592,12 @@ Future<PretendWsl> pumpDesign(
   GlobalVariable.testProEnabled = pro;
   ExperimentalFeatures.overrideAll = experimental;
   PricingService.saleOverride = () async => null;
+  PricingService.quoteOverride = () async => pretendQuote();
+  LicenseManager.httpOverride = Dio()
+    ..httpClientAdapter = licence ?? PretendLicence();
+  LicenseManager.storeInstallCheckOverride = () => false;
+  LicenseManager.storeAcquisitionOverride = () async => null;
+  communityScriptsBuilder = PretendCommunity.new;
   UnsavedChangesGuard.reset();
   actionGuard.reset();
   longJobs.reset();
@@ -441,6 +608,7 @@ Future<PretendWsl> pumpDesign(
       broker: ExecutionBroker(shell: api.shell),
       listRunning: api.listRunning,
       supported: api.features.wslConfig);
+  await tester.runAsync(() => LicenseManager().init());
   rootBundle.clear();
   router.go('/');
   await tester.pumpWidget(const WSLManager());
@@ -460,6 +628,13 @@ Future<PretendWsl> pumpDesign(
     GlobalVariable.aiPanel.value = false;
     ExperimentalFeatures.overrideAll = null;
     PricingService.saleOverride = null;
+    PricingService.quoteOverride = null;
+    LicenseManager.httpOverride = null;
+    LicenseManager.storeInstallCheckOverride = null;
+    LicenseManager.storeAcquisitionOverride = null;
+    NextProPage.appleOverride = null;
+    NextProPage.storeSellsProOverride = null;
+    communityScriptsBuilder = CommunityScripts.new;
     tester.view.reset();
     tester.platformDispatcher.clearTextScaleFactorTestValue();
   });
