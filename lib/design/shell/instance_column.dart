@@ -244,7 +244,8 @@ class InstanceColumnState extends State<InstanceColumn> {
           ],
           Expanded(child: _list(context, _wideEdges)),
           const SizedBox(height: 8),
-          SaleNoteCard(margin: _wideEdges.add(const EdgeInsets.only(bottom: 8))),
+          SaleNoteCard(
+              margin: _wideEdges.add(const EdgeInsets.only(bottom: 8))),
           // More places than fit scroll; the distributions keep their half.
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: box.maxHeight * 0.45),
@@ -323,7 +324,8 @@ class InstanceColumnState extends State<InstanceColumn> {
                           child: Padding(
                             padding: const EdgeInsets.all(7),
                             child: Stack(clipBehavior: Clip.none, children: [
-                              if (_jobOn(name) case final job?)
+                              if (_jobOn(name) case final job?
+                                  when !job.waiting)
                                 JobRing(job: job, size: 38 * grow)
                               else
                                 TintTile.named(_labelOf(name),
@@ -677,6 +679,13 @@ class _InstanceRowState extends State<InstanceRow> {
                 ? Border.all(color: tokens.line)
                 : Border.all(color: Colors.transparent),
           ),
+          // A card looks chosen by its edge; the keys act on this one.
+          foregroundDecoration: widget.full && widget.selected
+              ? BoxDecoration(
+                  borderRadius: corners,
+                  border: Border.all(color: tokens.accent, width: 2),
+                )
+              : null,
           child: Row(children: [
             Expanded(
               child: Listener(
@@ -698,7 +707,7 @@ class _InstanceRowState extends State<InstanceRow> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 11, vertical: 10),
                     child: Row(children: [
-                      if (job != null)
+                      if (job != null && !job.waiting)
                         SizedBox.square(
                           dimension: 38,
                           child: Center(child: JobRing(job: job)),
