@@ -21,12 +21,14 @@ class Note extends StatelessWidget {
       NoteKind.warning => (
           tokens.tint(Tint.yellow),
           tokens.onTint,
-          Icon(FluentIcons.warning_20_regular, size: 22, color: tokens.onTint)
+          Icon(FluentIcons.warning_20_regular,
+              size: 22 * growInRow(context), color: tokens.onTint)
         ),
       NoteKind.bad => (
           tokens.card,
           tokens.bad,
-          Icon(FluentIcons.error_circle_20_regular, size: 22, color: tokens.bad)
+          Icon(FluentIcons.error_circle_20_regular,
+              size: 22 * growInRow(context), color: tokens.bad)
         ),
       NoteKind.pro => (tokens.card, tokens.text, const ProTag()),
     };

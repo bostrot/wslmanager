@@ -22,7 +22,7 @@ class ChoiceChips<T> extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.trailing,
-    this.alignment = WrapAlignment.end,
+    this.alignment = WrapAlignment.start,
   });
 
   final List<Choice<T>> choices;
@@ -246,7 +246,8 @@ class _ChoiceFlyoutState<T> extends State<_ChoiceFlyout<T>> {
                             child: Text(choice.label, style: typography.body)),
                         if (choice.value == widget.selected)
                           Icon(FluentIcons.checkmark_20_regular,
-                              size: 18, color: tokens.accent),
+                              size: 18 * growInRow(context),
+                              color: tokens.accent),
                       ]),
                     ),
                   ),

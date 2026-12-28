@@ -59,6 +59,9 @@ FluentThemeData buildNextTheme({
   Color? quietText(Set<WidgetState> states) =>
       states.isDisabled ? tokens.textQuiet.withValues(alpha: 0.6) : tokens.text;
 
+  Color checked(Set<WidgetState> states) =>
+      states.isDisabled ? tokens.track : tokens.accent;
+
   final soft = ButtonStyle(
     backgroundColor: WidgetStateProperty.resolveWith(softFill),
     foregroundColor: WidgetStateProperty.resolveWith(quietText),
@@ -128,6 +131,12 @@ FluentThemeData buildNextTheme({
       actionsSpacing: 10,
       titleStyle: typography.subtitle,
       bodyStyle: typography.body,
+    ),
+    sliderTheme: SliderThemeData(
+      activeColor: WidgetStateProperty.resolveWith(checked),
+      thumbColor: WidgetStateProperty.resolveWith(checked),
+      labelBackgroundColor: tokens.popup,
+      labelForegroundColor: tokens.text,
     ),
     dividerTheme: DividerThemeData(
       decoration: BoxDecoration(color: tokens.line),

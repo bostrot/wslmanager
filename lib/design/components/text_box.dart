@@ -68,7 +68,11 @@ class DesignTextBox extends StatelessWidget {
       onChanged: onChanged,
       onSubmitted: onSubmitted,
     );
-    return label == null ? box : Semantics(label: label, child: box);
+    if (label == null) return box;
+    // The box is a node of its own; without merging it has no name. A button
+    // inside has to stay one.
+    final named = Semantics(label: label, child: box);
+    return suffix == null ? MergeSemantics(child: named) : named;
   }
 }
 
@@ -104,9 +108,10 @@ class FindBox extends StatelessWidget {
           focusNode: focusNode,
           autofocus: autofocus,
           placeholder: placeholder,
-          prefix: const Padding(
-            padding: EdgeInsetsDirectional.only(start: 13),
-            child: Icon(FluentIcons.search_20_regular, size: 18),
+          prefix: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 13),
+            child: Icon(FluentIcons.search_20_regular,
+                size: 18 * growInRow(context)),
           ),
           suffix: controller.text.isEmpty
               ? null

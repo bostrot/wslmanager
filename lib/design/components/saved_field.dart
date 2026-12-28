@@ -48,12 +48,13 @@ class _SavedFieldState extends State<SavedField> {
       TextEditingController(text: widget.value);
   TextEditingController get _text => widget.controller ?? _own;
   final FocusNode _focus = FocusNode();
-  late String _saved = _text.text;
+  late String _saved;
   Timer? _pause;
 
   @override
   void initState() {
     super.initState();
+    _saved = _text.text;
     _focus.addListener(() {
       if (!_focus.hasFocus) _save();
     });
