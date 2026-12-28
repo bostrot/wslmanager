@@ -14,6 +14,7 @@ class Pressable extends StatelessWidget {
     this.radius = DesignTokens.controlRadius,
     this.label,
     this.selected,
+    this.expanded,
     this.focusable = true,
     this.focusNode,
     this.border = false,
@@ -28,6 +29,9 @@ class Pressable extends StatelessWidget {
   /// Read out instead of what is inside.
   final String? label;
   final bool? selected;
+
+  /// Whether what it folds away is open; null when it folds nothing.
+  final bool? expanded;
 
   /// False where the keyboard gets here another way (arrow keys in a list).
   final bool focusable;
@@ -66,6 +70,7 @@ class Pressable extends StatelessWidget {
       button: true,
       enabled: onPressed != null,
       selected: selected,
+      expanded: expanded,
       label: label,
       excludeSemantics: label != null,
       onTap: label == null ? null : onPressed,

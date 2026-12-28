@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/components/device_report.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/instance_actions.dart';
@@ -11,21 +12,44 @@ import 'package:wsl2distromanager/design/home/failure_card.dart';
 import 'package:wsl2distromanager/design/home/instance_menu.dart';
 import 'package:wsl2distromanager/design/home/list_state.dart';
 import 'package:wsl2distromanager/design/home/overview.dart';
+import 'package:wsl2distromanager/design/home/tabs/disk_tab.dart';
+import 'package:wsl2distromanager/design/home/tabs/settings_tab.dart';
+import 'package:wsl2distromanager/design/home/tabs/snippets_tab.dart';
 import 'package:wsl2distromanager/design/instances_controller.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
 
 /// One part of a distribution's page. A new tab is one more entry in [_tabs]
 /// and a widget in `home/tabs/`.
 class _Tab {
-  const _Tab(this.id, this.label, this.build);
+  const _Tab(this.id, this.label, this.build, {this.offered = _always});
 
   final String id;
   final String label;
-  final Widget Function(InstanceActions actions) build;
+
+  /// The second argument opens another tab by its [id].
+  final Widget Function(InstanceActions actions, ValueChanged<String> open)
+      build;
+
+  /// Whether this host has something to show in it.
+  final bool Function(VmFeatures features) offered;
+
+  static bool _always(VmFeatures _) => true;
 }
 
 final _tabs = <_Tab>[
-  _Tab('overview', 'overview-text', (actions) => OverviewTab(actions: actions)),
+  _Tab(
+      'overview',
+      'overview-text',
+      (actions, open) =>
+          OverviewTab(actions: actions, onOpenDisk: () => open('disk'))),
+  _Tab('disk', 'disk-text', (actions, _) => DiskTab(actions: actions),
+      offered: (features) => features.cleanup),
+  _Tab('snippets', 'managequickactions-text',
+      (actions, _) => SnippetsTab(actions: actions),
+      offered: (features) => features.quickActions),
+  _Tab('settings', 'settings-text',
+      (actions, _) => SettingsTab(actions: actions),
+      offered: (features) => features.wslConfig),
 ];
 
 /// The page of the chosen distribution.
@@ -38,7 +62,7 @@ class NextHomePage extends StatefulWidget {
 
 class _NextHomePageState extends State<NextHomePage> {
   /// Kept from one distribution to the next, to compare them.
-  int _tab = 0;
+  String _tab = _tabs.first.id;
 
   @override
   void initState() {
@@ -56,17 +80,25 @@ class _NextHomePageState extends State<NextHomePage> {
     final actions =
         controller.actionsFor(name, () => mounted ? this.context : null);
     final failure = controller.failureOf(name);
+    final tabs = [
+      for (final tab in _tabs)
+        if (tab.offered(actions.api.features)) tab,
+    ];
+    final chosen = tabs.indexWhere((tab) => tab.id == _tab);
+    final index = chosen < 0 ? 0 : chosen;
+    void open(String id) => setState(() => _tab = id);
     return DesignPage(
       key: ValueKey('page-$name'),
       children: [
         InstanceHeader(
             actions: actions, isDefault: name == controller.defaultName),
         const SizedBox(height: 20),
-        if (_tabs.length > 1) ...[
+        if (tabs.length > 1) ...[
           DesignTabs(
-            labels: [for (final tab in _tabs) tab.label.i18n()],
-            selected: _tab,
-            onSelected: (index) => setState(() => _tab = index),
+            labels: [for (final tab in tabs) tab.label.i18n()],
+            ids: [for (final tab in tabs) tab.id],
+            selected: index,
+            onSelected: (index) => open(tabs[index].id),
           ),
           const SizedBox(height: 18),
         ],
@@ -79,7 +111,7 @@ class _NextHomePageState extends State<NextHomePage> {
           ),
           const SizedBox(height: 14),
         ],
-        _tabs[_tab].build(actions),
+        tabs[index].build(actions, open),
       ],
     );
   }

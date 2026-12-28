@@ -12,17 +12,19 @@ import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
 import 'package:wsl2distromanager/design/components/page.dart';
+import 'package:wsl2distromanager/design/components/usage_card.dart';
 import 'package:wsl2distromanager/design/shell/destinations.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
-import 'package:wsl2distromanager/dialogs/disk_dialog.dart';
 import 'package:wsl2distromanager/dialogs/instance_note_dialog.dart';
 import 'package:wsl2distromanager/dialogs/vm_resources_dialog.dart';
 
 /// The first tab of a distribution: what one opens it for, and how it is.
 class OverviewTab extends StatelessWidget {
-  const OverviewTab({super.key, required this.actions});
+  const OverviewTab(
+      {super.key, required this.actions, required this.onOpenDisk});
 
   final InstanceActions actions;
+  final VoidCallback onOpenDisk;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -35,10 +37,11 @@ class OverviewTab extends StatelessWidget {
               // A new one for every start, so nothing old is shown.
               key: ValueKey('usage-${actions.item}'),
               actions: actions,
+              onOpenDisk: onOpenDisk,
             ),
             const SizedBox(height: 14),
           ],
-          _About(actions: actions),
+          _About(actions: actions, onOpenDisk: onOpenDisk),
         ],
       );
 }
@@ -158,9 +161,10 @@ class _TilesState extends State<_Tiles> {
 
 /// Disk and memory of a running distribution.
 class _Usage extends StatefulWidget {
-  const _Usage({super.key, required this.actions});
+  const _Usage({super.key, required this.actions, required this.onOpenDisk});
 
   final InstanceActions actions;
+  final VoidCallback onOpenDisk;
 
   @override
   State<_Usage> createState() => _UsageState();
@@ -214,7 +218,8 @@ class _UsageState extends State<_Usage> {
         : _readings.allocated > 0
             ? disk.usedBytes / _readings.allocated
             : disk.usedFraction;
-    return _UsageCard(
+    return UsageCard(
+      key: const ValueKey('test-disk-card'),
       title: 'disk-text'.i18n(),
       aside: disk == null
           ? ''
@@ -227,7 +232,7 @@ class _UsageState extends State<_Usage> {
       value: value,
       color: tokens.accent,
       onPressed:
-          actions.api.features.cleanup ? () => diskDialog(actions.item) : null,
+          actions.api.features.cleanup ? widget.onOpenDisk : null,
       footer: actions.api.features.cleanup
           ? Row(children: [
               Expanded(
@@ -255,7 +260,7 @@ class _UsageState extends State<_Usage> {
     final tokens = DesignTokens.from(context);
     final usage = _readings.usage;
     final load = usage?.instanceCpuPercent;
-    return _UsageCard(
+    return UsageCard(
       key: const ValueKey('test-memory'),
       title: 'memorynow-text'.i18n(),
       number: usage == null ? '–' : formatBytes(usage.instanceMemoryBytes),
@@ -277,81 +282,12 @@ class _UsageState extends State<_Usage> {
   }
 }
 
-class _UsageCard extends StatelessWidget {
-  const _UsageCard({
-    super.key,
-    required this.title,
-    required this.number,
-    required this.value,
-    required this.color,
-    this.aside = '',
-    this.footer,
-    this.onPressed,
-  });
-
-  final String title;
-  final String aside;
-  final String number;
-  final double value;
-  final Color color;
-  final Widget? footer;
-
-  /// Opens more about it. A button of its own in [footer] stays one.
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = DesignTokens.from(context);
-    final typography = FluentTheme.of(context).typography;
-    final top = Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Flexible(child: Text(title, style: typography.bodyStrong)),
-            if (aside.isNotEmpty) ...[
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(aside,
-                    textAlign: TextAlign.end,
-                    style: typography.caption
-                        ?.copyWith(fontSize: 14, color: tokens.textQuiet)),
-              ),
-            ],
-          ]),
-          const SizedBox(height: 6),
-          Text(number, style: typography.title),
-          const SizedBox(height: 10),
-          UsageBar(value: value, color: color),
-        ],
-      ),
-    );
-    return DesignCard(
-      padding: const EdgeInsets.all(8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (onPressed == null)
-            MergeSemantics(child: top)
-          else
-            Pressable(onPressed: onPressed, child: top),
-          if (footer != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: footer,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Address, disk of a stopped one, and what the user wrote down.
 class _About extends StatefulWidget {
-  const _About({required this.actions});
+  const _About({required this.actions, required this.onOpenDisk});
 
   final InstanceActions actions;
+  final VoidCallback onOpenDisk;
 
   @override
   State<_About> createState() => _AboutState();
@@ -406,7 +342,7 @@ class _AboutState extends State<_About> {
           title: 'disk-text'.i18n(),
           trailing: value(size),
           onPressed:
-              api.features.cleanup ? () => diskDialog(actions.item) : null,
+              api.features.cleanup ? widget.onOpenDisk : null,
         ),
       DesignRow(
         key: const ValueKey('test-note'),

@@ -60,6 +60,8 @@ class DesignRow extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.onPressed,
+    this.expanded,
+    this.merge = true,
   });
 
   final IconData? icon;
@@ -70,6 +72,12 @@ class DesignRow extends StatelessWidget {
 
   /// Opens something; the row then ends in an arrow.
   final VoidCallback? onPressed;
+
+  /// Folds something open below it instead; the arrow then points down or up.
+  final bool? expanded;
+
+  /// Read out as one thing. False with more than one control at the end.
+  final bool merge;
 
   @override
   Widget build(BuildContext context) {
@@ -85,12 +93,13 @@ class DesignRow extends StatelessWidget {
         child: _line(context, box, tokens, typography),
       ),
     );
-    if (onPressed == null) return MergeSemantics(child: row);
+    if (onPressed == null) return merge ? MergeSemantics(child: row) : row;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Pressable(
         onPressed: onPressed,
         radius: DesignTokens.rowRadius,
+        expanded: expanded,
         child: row,
       ),
     );
@@ -129,8 +138,14 @@ class DesignRow extends StatelessWidget {
         ],
         if (onPressed != null) ...[
           const SizedBox(width: 10),
-          Icon(FluentIcons.chevron_right_20_regular,
-              size: 18, color: tokens.textQuiet),
+          Icon(
+              switch (expanded) {
+                null => FluentIcons.chevron_right_20_regular,
+                true => FluentIcons.chevron_up_20_regular,
+                false => FluentIcons.chevron_down_20_regular,
+              },
+              size: 18,
+              color: tokens.textQuiet),
         ],
       ]);
 }
@@ -227,11 +242,15 @@ class DesignTabs extends StatelessWidget {
   const DesignTabs({
     super.key,
     required this.labels,
+    this.ids,
     required this.selected,
     required this.onSelected,
   });
 
   final List<String> labels;
+
+  /// For the keys `test-tab-…`.
+  final List<String>? ids;
   final int selected;
   final ValueChanged<int> onSelected;
 
@@ -241,6 +260,7 @@ class DesignTabs extends StatelessWidget {
     return Wrap(spacing: 6, runSpacing: 6, children: [
       for (final (index, label) in labels.indexed)
         Pressable(
+          key: ids == null ? null : ValueKey('test-tab-${ids![index]}'),
           selected: index == selected,
           onPressed: () => onSelected(index),
           color: index == selected ? tokens.text : null,
