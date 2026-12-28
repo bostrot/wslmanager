@@ -38,7 +38,7 @@ void main() {
   testWidgets('both settings lead to the other design, at once',
       (tester) async {
     await pumpDesign(tester);
-    router.go('/settings');
+    router.go('/settings?page=look');
     await settle(tester);
     await tester.tap(toClassic);
     await settle(tester);

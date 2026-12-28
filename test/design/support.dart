@@ -8,8 +8,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:system_theme/system_theme.dart';
+import 'package:wsl2distromanager/api/background/autostart.dart';
 import 'package:wsl2distromanager/api/background/keep_alive.dart';
 import 'package:wsl2distromanager/api/execution/broker.dart';
+import 'package:wsl2distromanager/api/hosts_file_service.dart';
+import 'package:wsl2distromanager/api/mcp/cloudflare_tunnel_service.dart';
+import 'package:wsl2distromanager/api/mcp/wsl_mcp_service.dart';
+import 'package:wsl2distromanager/api/web/web_dashboard_service.dart';
+import 'package:wsl2distromanager/api/windows_terminal_service.dart';
+import 'package:wsl2distromanager/api/wslconfig.dart';
+import 'package:wsl2distromanager/components/settings/wsl_config_settings.dart';
+import 'package:wsl2distromanager/design/settings/settings_host.dart';
 import 'package:wsl2distromanager/api/experimental_features.dart';
 import 'package:wsl2distromanager/api/pricing.dart';
 import 'package:wsl2distromanager/api/shell.dart';
@@ -50,7 +59,7 @@ class PretendWsl extends WSLApi {
 
   static MockShell _pretendShell(Iterable<String> names) => MockShell()
     ..distros.addAll(names)
-    ..wslVersionOutput = 'WSL version: 2.6.3.0\n'
+    ..wslVersionOutput = 'WSL version: 2.7.1.0\n'
     ..wslConfContents = '[boot]\nsystemd = true\n\n[user]\ndefault = sam\n'
     ..writtenDistroFiles['/etc/passwd'] =
         'root:x:0:0:root:/root:/bin/bash\nsam:x:1000:1000::/home/sam:/bin/bash\n';
@@ -131,6 +140,42 @@ class PretendWsl extends WSLApi {
     );
   }
 
+  /// What stands in the file that is the same for every distribution.
+  String config = '[wsl2]\nmemory=8GB\nprocessors=6\n';
+
+  /// False: nothing can be written.
+  bool configWritable = true;
+
+  @override
+  Future<WslConfigFile?> readWslConfig() async => WslConfigFile.parse(config);
+
+  @override
+  Future<bool> writeWslConfig(WslConfigFile file) async {
+    calls.add('write config');
+    if (configWritable) config = file.serialize();
+    return configWritable;
+  }
+
+  @override
+  void editConfig() => calls.add('edit config');
+
+  @override
+  late final WslCapabilityService capabilities =
+      _PretendCapabilities(() => mock.wslVersionOutput);
+
+  @override
+  Future<WslOutput> updateWsl({bool webDownload = false}) async {
+    calls.add(webDownload ? 'update from web' : 'update');
+    return const WslOutput(0, 'Up to date.', '');
+  }
+
+  @override
+  Future<String> restart() async {
+    calls.add('stop all');
+    on = [];
+    return '';
+  }
+
   int _probes = 0;
 
   @override
@@ -173,6 +218,80 @@ P ${_probes * 160} 0 602931
 
   @override
   String? defaultInstance() => 'Ubuntu-24.04';
+}
+
+class _PretendCapabilities extends WslCapabilityService {
+  _PretendCapabilities(this._answer);
+
+  final String Function() _answer;
+  WslCapabilities get _known => WslCapabilities(
+      version: _answer().split(':').last.trim(),
+      isStoreWsl: true,
+      defaultVersion: 2);
+
+  @override
+  WslCapabilities? get cached => _known;
+
+  @override
+  Future<WslCapabilities> load({bool force = false}) async => _known;
+}
+
+class PretendAutostart implements Autostart {
+  AutostartState now = AutostartState.disabled;
+
+  @override
+  Future<AutostartState> state() async => now;
+
+  @override
+  Future<AutostartState> setEnabled(bool enabled) async =>
+      now = enabled ? AutostartState.enabled : AutostartState.disabled;
+
+  @override
+  Future<bool> launchedAtStartup(List<String> args) async => false;
+}
+
+/// The settings of a Windows PC on any PC: files in [folder], servers that
+/// open no port, a tunnel that goes nowhere.
+SettingsHost pretendHost(PretendWsl api, Directory folder) {
+  CloudflareTunnelService tunnel(int port) => CloudflareTunnelService(
+        localPort: port,
+        binaryLocatorOverride: () async => 'pretend',
+        processSpawner: (_, __) async => throw Exception('no tunnel in tests'),
+      );
+  final mcpTunnel = tunnel(WslMcpService.port);
+  return SettingsHost(
+    windows: true,
+    autostart: PretendAutostart(),
+    keepAlive: KeepAliveService(
+      supported: true,
+      broker: ExecutionBroker(shell: api.shell),
+      listRunning: api.listRunning,
+    ),
+    hostsFile: HostsFileService(
+      backend: api,
+      shell: api.shell,
+      hostsPath: '${folder.path}/hosts',
+    ),
+    terminal: WindowsTerminalService(
+      backend: api,
+      fragmentDirectory: '${folder.path}/terminal',
+      hostIsWindows: true,
+    ),
+    mcp: WslMcpService(
+      wslApi: api,
+      tunnel: mcpTunnel,
+      serverFactory: (_, __, ___) async => MockHttpServer(),
+    ),
+    mcpTunnel: mcpTunnel,
+    web: WebDashboardService(
+      backend: api,
+      tunnel: tunnel(WebDashboardService.port),
+      serverFactory: (_, __, ___) async => MockHttpServer(),
+      interfaceLister: () async => [
+        HostInterface('LAN', [InternetAddress('192.168.1.20')]),
+      ],
+    ),
+  );
 }
 
 bool _fontsLoaded = false;
@@ -246,6 +365,9 @@ Future<PretendWsl> pumpDesign(
   final api = backend ?? PretendWsl();
   vmBackendBuilder = () => api;
   ProcessShell.testShell = api.shell;
+  SettingsHost.current = pretendHost(api, data);
+  debugHostMemoryGb = 32;
+  debugHostProcessors = 12;
   DesignChoice.readyOverride = true;
   RootPage.windowButtons = false;
   GlobalVariable.initialSnapshot = null;
@@ -267,6 +389,9 @@ Future<PretendWsl> pumpDesign(
     data.deleteSync(recursive: true);
     vmBackendBuilder = defaultVmBackendBuilder;
     ProcessShell.testShell = null;
+    SettingsHost.current = const SettingsHost();
+    debugHostMemoryGb = null;
+    debugHostProcessors = null;
     DesignChoice.readyOverride = null;
     RootPage.windowButtons = null;
     GlobalVariable.initialSnapshot = null;

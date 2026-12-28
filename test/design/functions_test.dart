@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wsl2distromanager/components/wsl_conf_settings.dart';
@@ -24,6 +26,13 @@ _Step _go(String path) => (tester) async {
       router.go(path);
       await settle(tester, 4);
     };
+
+/// Classic asks the PC the test runs on, and leaves these out elsewhere.
+_Step _onWindows(_Step step) => (tester) async {
+      if (Platform.isWindows) await step(tester);
+    };
+
+_Step _page(String group) => _go('/settings?page=$group');
 
 _Step _press(String key) => (tester) async {
       final target = find.byKey(ValueKey(key));
@@ -78,7 +87,106 @@ final _functions = [
       next: [_press('test-nav-quickactions'), _reads('nippet')]),
   _Function('settings of the app',
       classic: [_go('/settings'), _sees('test-design-next')],
-      next: [_press('test-nav-settings'), _sees('test-design-classic')]),
+      next: [_press('test-nav-settings'), _sees('test-settings-find')]),
+  _Function('switch the design',
+      classic: [_go('/settings'), _sees('test-design-next')],
+      next: [_go('/settings?page=look'), _sees('test-design-classic')]),
+  _Function('language',
+      classic: [_go('/settings'), _reads('General settings')],
+      next: [_go('/settings'), _sees('test-language-combo')]),
+  _Function('light and dark',
+      classic: [_reads('Dark mode')],
+      next: [_go('/settings'), _sees('test-theme-dark')]),
+  _Function('folders for instances and downloads',
+      classic: [_go('/settings'), _reads('General settings')],
+      next: [_page('storage'), _sees('test-instances-folder')]),
+  _Function('back up and restore everything',
+      classic: [_go('/settings'), _sees('test-backup-expander')],
+      next: [_page('storage'), _sees('test-settings-restore')]),
+  _Function('copy an instance between two PCs',
+      classic: [_go('/settings'), _onWindows(_reads('Sync settings'))],
+      next: [_page('storage'), _sees('test-sync-ip')]),
+  _Function('terminal, editor and VS Code',
+      classic: [_go('/settings'), _reads('General settings')],
+      next: [_page('programs'), _sees('test-program-terminal')]),
+  _Function('tray, start with Windows, keep running',
+      // Classic asks the real system, which is not Windows everywhere.
+      classic: [
+        _go('/settings')
+      ],
+      next: [
+        _page('windows'),
+        _sees('test-autostart-toggle'),
+        _sees('test-keepalive-Debian'),
+      ]),
+  _Function('instances in Windows Terminal', classic: [
+    _go('/settings'),
+    _onWindows(_sees('test-windows-terminal-expander')),
+  ], next: [
+    _page('windows'),
+    _sees('test-wt-profiles-toggle')
+  ]),
+  _Function('host names',
+      classic: [_go('/settings'), _sees('test-hosts-file-expander')],
+      next: [_page('windows'), _sees('test-hosts-sync-toggle')]),
+  _Function('global configuration',
+      classic: [_go('/settings'), _onWindows(_reads('Global configuration'))],
+      next: [_page('wsl'), _sees('test-config-memory')]),
+  _Function('edit the configuration file',
+      classic: [_go('/settings'), _onWindows(_reads('Edit .wslconfig'))],
+      next: [_page('wsl'), _sees('test-edit-wslconfig')]),
+  _Function('stop WSL',
+      classic: [_go('/settings'), _onWindows(_sees('test-settings-stopwsl'))],
+      next: [_page('wsl'), _sees('test-settings-stopwsl')]),
+  _Function('version of WSL and its update', classic: [
+    _go('/settings'),
+    _onWindows(_reads('Global configuration')),
+  ], next: [
+    _page('wsl'),
+    _sees('test-update-wsl'),
+    _sees('test-wsl-versions-open'),
+  ]),
+  _Function('Docker',
+      classic: [_go('/settings'), _onWindows(_reads('Docker settings'))],
+      next: [_page('containers'), _sees('test-show-docker')]),
+  _Function('own AI key',
+      classic: [_go('/settings'), _reads('Bring Your Own AI Key')],
+      next: [_page('ai'), _sees('test-byok-apikey-input')]),
+  _Function('MCP server',
+      classic: [_go('/settings'), _reads('MCP Server')],
+      next: [_page('ai'), _sees('test-mcp-toggle')]),
+  _Function('web dashboard',
+      classic: [_go('/settings'), _reads('Web Dashboard')],
+      next: [_page('ai'), _sees('test-web-toggle')]),
+  _Function('WSL on another PC',
+      classic: [_go('/settings'), _reads('General settings')],
+      next: [_page('remote'), _sees('test-remote-toggle')]),
+  _Function('updates of the app',
+      classic: [_go('/settings'), _reads('Updates')],
+      next: [_page('help'), _sees('test-auto-update-toggle')]),
+  _Function('documentation', classic: [
+    _reads('Documentation')
+  ], next: [
+    _page('help'),
+    _sees('test-help-documentation'),
+  ]),
+  _Function('report a bug',
+      classic: [_icon(FluentIcons.bug)],
+      next: [_page('help'), _sees('test-help-bug')]),
+  _Function('sponsor',
+      classic: [_reads('Sponsor')],
+      next: [_page('help'), _sees('test-help-sponsor')]),
+  _Function('about the app, shortcuts', classic: [
+    _reads('About')
+  ], next: [
+    _page('help'),
+    _sees('test-help-shortcuts'),
+    _press('test-help-about'),
+    _sees('test-about-version'),
+  ]),
+  _Function('Pro and licence',
+      classic: [_go('/license'), _at('/license')],
+      next: [_go('/settings'), _press('test-settings-pro'), _at('/license')]),
   _Function('switch a test feature on',
       classic: [_go('/settings')],
       next: [_go('/tools'), _sees('test-experimental-containers')]),
