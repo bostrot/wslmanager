@@ -138,7 +138,7 @@ class _AddPageState extends State<AddPage> {
         return;
       }
       _lists[source] = found;
-      if (source == AddSource.linux) {
+      if (source == AddSource.linux && !_draft.turnkey) {
         _draft.linux ??= featuredSystems(found).firstOrNull?.name;
       }
       _suggest();
