@@ -11,14 +11,14 @@ class AskCard extends StatelessWidget {
     required this.icon,
     required this.title,
     this.about = '',
-    required this.button,
+    this.button,
     this.bad = false,
   });
 
   final IconData icon;
   final String title;
   final String about;
-  final Widget button;
+  final Widget? button;
   final bool bad;
 
   @override
@@ -45,16 +45,18 @@ class AskCard extends StatelessWidget {
       bad: bad,
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       child: LayoutBuilder(
-        builder: (context, box) => hasRoom(context, box.maxWidth)
-            ? Row(children: [
-                Expanded(child: words),
-                const SizedBox(width: 16),
-                button,
-              ])
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [words, const SizedBox(height: 12), button],
-              ),
+        builder: (context, box) => button == null
+            ? words
+            : hasRoom(context, box.maxWidth)
+                ? Row(children: [
+                    Expanded(child: words),
+                    const SizedBox(width: 16),
+                    button!,
+                  ])
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [words, const SizedBox(height: 12), button!],
+                  ),
       ),
     );
   }

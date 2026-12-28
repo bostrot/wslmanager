@@ -6,7 +6,7 @@ import 'package:wsl2distromanager/api/vm_resize.dart';
 import 'package:wsl2distromanager/api/volume_mounts.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/instance_actions.dart';
-import 'package:wsl2distromanager/design/tokens.dart';
+import 'package:wsl2distromanager/design/components/menu.dart';
 import 'package:wsl2distromanager/dialogs/vm_credentials_dialog.dart';
 import 'package:wsl2distromanager/dialogs/vm_resize_dialog.dart';
 import 'package:wsl2distromanager/dialogs/volume_mounts_dialog.dart';
@@ -36,7 +36,6 @@ class InstanceMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTokens.from(context);
     final api = actions.api;
     final features = api.features;
     final disk = !actions.isDiskBusy;
@@ -44,16 +43,13 @@ class InstanceMenu extends StatelessWidget {
     MenuFlyoutItem item(
             String id, IconData icon, String label, VoidCallback? onPressed,
             {KeyCombo? keys, bool bad = false}) =>
-        MenuFlyoutItem(
-          key: ValueKey('test-menu-$id'),
-          leading: Icon(icon, size: 20, color: bad ? tokens.bad : null),
-          text: Text(label,
-              style: bad && onPressed != null
-                  ? TextStyle(color: tokens.bad)
-                  : null),
-          trailing: keys == null ? null : _Keys(keys),
-          onPressed: onPressed,
-        );
+        menuItem(context,
+            key: ValueKey('test-menu-$id'),
+            icon: icon,
+            label: label,
+            onPressed: onPressed,
+            keys: keys,
+            bad: bad);
 
     /// For what opens over the page, once this menu is gone.
     void host(void Function(BuildContext context) open) {
@@ -61,13 +57,7 @@ class InstanceMenu extends StatelessWidget {
       if (context != null && context.mounted) open(context);
     }
 
-    return MenuFlyout(
-      color: tokens.popup,
-      itemMargin: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DesignTokens.controlRadius),
-        side: BorderSide(color: tokens.line),
-      ),
+    return DesignMenu(
       items: [
         item('duplicate', FluentIcons.copy_20_regular,
             'playbookduplicate-text'.i18n(), disk ? actions.duplicate : null,
@@ -124,31 +114,6 @@ class InstanceMenu extends StatelessWidget {
             disk ? actions.delete : null,
             keys: AppKeys.delete, bad: true),
       ],
-    );
-  }
-}
-
-/// The keys that do the same, on a small key cap.
-class _Keys extends StatelessWidget {
-  const _Keys(this.keys);
-
-  final KeyCombo keys;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = DesignTokens.from(context);
-    return Container(
-      margin: const EdgeInsetsDirectional.only(start: 24),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: tokens.soft,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(keys.label,
-          style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: tokens.textQuiet)),
     );
   }
 }

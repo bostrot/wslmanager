@@ -5,6 +5,7 @@ import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/design_toggle.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
 import 'package:wsl2distromanager/design/components/page.dart';
+import 'package:wsl2distromanager/design/components/page_head.dart';
 import 'package:wsl2distromanager/design/settings/setting.dart';
 import 'package:wsl2distromanager/components/settings/open_settings.dart';
 import 'package:wsl2distromanager/design/components/text_box.dart';
@@ -76,34 +77,14 @@ class _SettingsFrameState extends State<SettingsFrame> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTokens.from(context);
-    final typography = FluentTheme.of(context).typography;
     final page = DesignPage(children: [
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Pressable(
-          key: const ValueKey('test-settings-back'),
-          onPressed: openSettings,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(0, 5, 10, 5),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(FluentIcons.chevron_left_20_regular,
-                  size: 18 * growInRow(context), color: tokens.textQuiet),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text('settings-text'.i18n(),
-                    style: typography.bodyStrong
-                        ?.copyWith(color: tokens.textQuiet)),
-              ),
-            ]),
-          ),
-        ),
+      BackLink(
+        linkKey: const ValueKey('test-settings-back'),
+        label: 'settings-text'.i18n(),
+        onPressed: openSettings,
       ),
       const SizedBox(height: 6),
-      Semantics(
-        header: true,
-        child: Text(widget.title, style: typography.title),
-      ),
+      PageHead(widget.title),
       const SizedBox(height: 20),
       ...widget.children,
     ]);

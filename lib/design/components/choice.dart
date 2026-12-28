@@ -113,6 +113,22 @@ class ChipButton extends StatelessWidget {
   }
 }
 
+/// Asks for one of many with a list to search, under [flyout]'s target.
+Future<Choice<T>?> showChoices<T>(
+  FlyoutController flyout, {
+  required List<Choice<T>> choices,
+  T? selected,
+  required String findLabel,
+}) =>
+    flyout.showFlyout<Choice<T>>(
+      placementMode: FlyoutPlacementMode.bottomRight,
+      builder: (context) => _ChoiceFlyout<T>(
+        choices: choices,
+        selected: selected,
+        findLabel: findLabel,
+      ),
+    );
+
 /// One of many: a chip with the chosen one, and behind it a list to search.
 class ChoiceList<T> extends StatefulWidget {
   const ChoiceList({
@@ -144,13 +160,11 @@ class _ChoiceListState<T> extends State<ChoiceList<T>> {
   }
 
   Future<void> _open() async {
-    final chosen = await _flyout.showFlyout<Choice<T>>(
-      placementMode: FlyoutPlacementMode.bottomRight,
-      builder: (context) => _ChoiceFlyout<T>(
-        choices: widget.choices,
-        selected: widget.selected,
-        findLabel: widget.findLabel,
-      ),
+    final chosen = await showChoices<T>(
+      _flyout,
+      choices: widget.choices,
+      selected: widget.selected,
+      findLabel: widget.findLabel,
     );
     if (chosen != null && mounted) widget.onSelected(chosen.value);
   }
@@ -178,7 +192,7 @@ class _ChoiceFlyout<T> extends StatefulWidget {
   });
 
   final List<Choice<T>> choices;
-  final T selected;
+  final T? selected;
   final String findLabel;
 
   @override

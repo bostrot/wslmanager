@@ -5,6 +5,7 @@ import 'package:wsl2distromanager/api/quick_actions.dart';
 import 'package:wsl2distromanager/components/instance_actions.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
+import 'package:wsl2distromanager/design/components/empty_card.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
@@ -20,7 +21,7 @@ class SnippetsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final snippets = QuickAction().getFromPrefs();
-    if (snippets.isEmpty) return _empty(context);
+    if (snippets.isEmpty) return _empty();
     return DesignCard.rows([
       for (final (index, snippet) in snippets.indexed)
         DesignRow(
@@ -44,29 +45,16 @@ class SnippetsTab extends StatelessWidget {
     ]);
   }
 
-  Widget _empty(BuildContext context) {
-    final tokens = DesignTokens.from(context);
-    final typography = FluentTheme.of(context).typography;
-    return DesignCard(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-      child: Column(children: [
-        const TintTile(
-            icon: FluentIcons.braces_24_regular, tint: Tint.green, size: 64),
-        const SizedBox(height: 18),
-        Text('tabsnosnippets-text'.i18n(),
-            textAlign: TextAlign.center, style: typography.subtitle),
-        const SizedBox(height: 6),
-        Text('tabsnosnippetsinfo-text'.i18n(),
-            textAlign: TextAlign.center,
-            style: typography.body?.copyWith(color: tokens.textQuiet)),
-        const SizedBox(height: 22),
-        FilledButton(
+  Widget _empty() => EmptyCard(
+        icon: FluentIcons.braces_24_regular,
+        tint: Tint.green,
+        title: 'tabsnosnippets-text'.i18n(),
+        about: 'tabsnosnippetsinfo-text'.i18n(),
+        button: FilledButton(
           key: const ValueKey('test-first-snippet'),
           onPressed: _toSnippets,
           child: ButtonLabel('addquickaction-text'.i18n(),
               icon: FluentIcons.add_20_regular),
         ),
-      ]),
-    );
-  }
+      );
 }
