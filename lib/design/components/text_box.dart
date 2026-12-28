@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
+import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
@@ -18,6 +19,7 @@ class DesignTextBox extends StatelessWidget {
     this.readOnly = false,
     this.obscureText = false,
     this.autofocus = false,
+    this.digitsOnly = false,
     this.onChanged,
     this.onSubmitted,
   });
@@ -33,6 +35,9 @@ class DesignTextBox extends StatelessWidget {
   final bool enabled;
   final bool readOnly;
   final bool obscureText;
+
+  /// Takes a whole number and nothing else.
+  final bool digitsOnly;
   final bool autofocus;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
@@ -49,6 +54,8 @@ class DesignTextBox extends StatelessWidget {
       enabled: enabled,
       readOnly: readOnly,
       obscureText: obscureText,
+      inputFormatters:
+          digitsOnly ? [FilteringTextInputFormatter.digitsOnly] : null,
       autofocus: autofocus,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       prefix: prefix,

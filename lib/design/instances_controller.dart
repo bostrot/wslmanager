@@ -8,6 +8,7 @@ import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/instance_actions.dart';
 import 'package:wsl2distromanager/components/instance_feed.dart';
+import 'package:wsl2distromanager/components/long_jobs.dart';
 
 /// The distributions as the new design shows them: one list for the whole
 /// app, because it stays on screen on every page.
@@ -15,6 +16,7 @@ class InstancesController extends ChangeNotifier {
   InstancesController() {
     _show(GlobalVariable.initialSnapshot);
     actionGuard.addListener(_guardChanged);
+    longJobs.addListener(_jobsChanged);
     _changes = InstanceChanges.stream.listen((_) => refreshAfterAction());
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
       // Nobody can see the list while the window is hidden.
@@ -25,6 +27,8 @@ class InstancesController extends ChangeNotifier {
       }
       refresh();
     });
+    // This one may be new because the design was switched.
+    _jobsChanged();
     refresh();
   }
 
@@ -61,7 +65,42 @@ class InstancesController extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<String> get visible => filterInstances(_names ?? const [], _query);
+  /// What is being added comes first; it is not in the list of WSL yet.
+  List<String> get visible =>
+      filterInstances([..._arriving, ..._names ?? const []], _query);
+
+  /// Names of distributions that are on their way, or did not make it.
+  List<String> _arriving = const [];
+
+  LongJob? jobOf(String name) => longJobs.of(name);
+
+  /// Whether [name] is only a job yet, so that nothing can be done with it.
+  bool isArriving(String name) {
+    if (!isInList(name)) return true;
+    // WSL lists it before its user and its first start are done.
+    final job = jobOf(name);
+    return job != null && job.kind == JobKind.add && !job.failed;
+  }
+
+  /// Nothing to show, not even something on its way.
+  bool get isEmpty => _arriving.isEmpty && (_names ?? const []).isEmpty;
+
+  bool isInList(String name) => _names?.contains(name) ?? false;
+
+  void _jobsChanged() {
+    if (_disposed) return;
+    final arriving = {
+      for (final job in longJobs.all)
+        if ((job.kind == JobKind.add || job.kind == JobKind.restore) &&
+            !isInList(job.item))
+          job.item,
+    }.toList();
+    // One is done: WSL has it, or it is gone.
+    final over = _arriving.any((name) => !arriving.contains(name));
+    _arriving = arriving;
+    if (over) refreshAfterAction();
+    notifyListeners();
+  }
 
   /// The distribution the page is about, and the one the keys act on.
   String? get selected => _selected;
@@ -193,7 +232,13 @@ class InstancesController extends ChangeNotifier {
     wslMissing = list.all.isNotEmpty && list.all.first == 'wslNotInstalled';
     _names = wslMissing ? const [] : List.of(list.all);
     running = wslMissing ? const [] : List.of(list.running);
-    if (_names!.contains(_selected)) return;
+    _arriving = [
+      for (final name in _arriving)
+        if (!isInList(name)) name,
+    ];
+    if (isInList(_selected ?? '') || _arriving.contains(_selected)) return;
+    // It was added after this list was asked for; the next one has it.
+    if (_again && _selected != null) return;
     _opened = false;
     // Whatever is running is most likely what the user came for.
     final candidates = [
@@ -210,6 +255,7 @@ class InstancesController extends ChangeNotifier {
     _poll.cancel();
     _guardTimer?.cancel();
     actionGuard.removeListener(_guardChanged);
+    longJobs.removeListener(_jobsChanged);
     _followUp?.cancel();
     _changes.cancel();
     super.dispose();

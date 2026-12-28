@@ -10,8 +10,10 @@ import 'package:wsl2distromanager/design/components/cards.dart';
 import 'package:wsl2distromanager/design/components/page.dart';
 import 'package:wsl2distromanager/design/home/failure_card.dart';
 import 'package:wsl2distromanager/design/home/instance_menu.dart';
+import 'package:wsl2distromanager/design/home/job_view.dart';
 import 'package:wsl2distromanager/design/home/list_state.dart';
 import 'package:wsl2distromanager/design/home/overview.dart';
+import 'package:wsl2distromanager/design/home/welcome_card.dart';
 import 'package:wsl2distromanager/design/home/tabs/disk_tab.dart';
 import 'package:wsl2distromanager/design/home/tabs/settings_tab.dart';
 import 'package:wsl2distromanager/design/home/tabs/snippets_tab.dart';
@@ -75,7 +77,23 @@ class _NextHomePageState extends State<NextHomePage> {
     final controller = InstancesScope.of(context);
     final name = controller.selected;
     if (name == null || controller.error != null) {
-      return DesignPage(children: [ListState(controller: controller)]);
+      return DesignPage(children: [
+        const WelcomeCard(),
+        ListState(controller: controller),
+      ]);
+    }
+    final job = controller.jobOf(name);
+    if (controller.isArriving(name)) {
+      return DesignPage(key: ValueKey('page-$name'), children: [
+        // Between the job and the next list there is nothing for a moment.
+        if (job == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 120),
+            child: Center(child: ProgressRing()),
+          )
+        else
+          JobPage(job: job),
+      ]);
     }
     final actions =
         controller.actionsFor(name, () => mounted ? this.context : null);
@@ -90,6 +108,7 @@ class _NextHomePageState extends State<NextHomePage> {
     return DesignPage(
       key: ValueKey('page-$name'),
       children: [
+        const WelcomeCard(),
         InstanceHeader(
             actions: actions, isDefault: name == controller.defaultName),
         const SizedBox(height: 20),
@@ -102,11 +121,25 @@ class _NextHomePageState extends State<NextHomePage> {
           ),
           const SizedBox(height: 18),
         ],
+        if (job != null) ...[
+          JobCard(job: job),
+          const SizedBox(height: 14),
+        ],
         if (failure != null) ...[
           FailureCard(
             key: ValueKey(failure),
             title: failure.message,
             failure: failure.reason,
+            actions: [
+              if (failure.reason.messageKey == 'wslerror-diskfull-text' &&
+                  actions.api.features.cleanup)
+                Button(
+                  key: const ValueKey('test-failure-cleanup'),
+                  onPressed: actions.isDiskBusy ? null : actions.cleanup,
+                  child: ButtonLabel('addfreeup-text'.i18n(),
+                      icon: FluentIcons.broom_20_regular),
+                ),
+            ],
             onClose: () => controller.forgetFailure(name),
           ),
           const SizedBox(height: 14),

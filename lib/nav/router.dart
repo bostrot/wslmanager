@@ -5,6 +5,8 @@ import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/design/add/add_page.dart';
+import 'package:wsl2distromanager/design/add/add_vm_page.dart';
 import 'package:wsl2distromanager/design/home/next_home_page.dart';
 import 'package:wsl2distromanager/design/settings/next_settings_page.dart';
 import 'package:wsl2distromanager/design/tools/more_tools_page.dart';
@@ -256,9 +258,14 @@ final router = GoRouter(
         GoRoute(
           path: '/addinstance',
           name: 'addinstance',
-          builder: (context, state) => vmBackend() is AppleVmApi
-              ? const CreateVmPage()
-              : const CreatePage(),
+          builder: (context, state) => perDesign(
+            classic: () => vmBackend() is AppleVmApi
+                ? const CreateVmPage()
+                : const CreatePage(),
+            next: () => vmBackend() is AppleVmApi
+                ? const AddVmPage()
+                : const AddPage(),
+          ),
         ),
 
         /// Custom distro packaging (`.wsl`, wsl-distribution.conf)

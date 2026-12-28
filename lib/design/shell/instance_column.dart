@@ -7,10 +7,12 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/instance_actions.dart';
+import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/text_box.dart';
 import 'package:wsl2distromanager/design/components/page.dart';
 import 'package:wsl2distromanager/design/home/instance_menu.dart';
+import 'package:wsl2distromanager/design/home/job_view.dart';
 import 'package:wsl2distromanager/design/home/list_state.dart';
 import 'package:wsl2distromanager/design/instances_controller.dart';
 import 'package:wsl2distromanager/design/shell/destinations.dart';
@@ -105,7 +107,7 @@ class InstanceColumnState extends State<InstanceColumn> {
     }
     if (textFieldHasFocus(except: _findFocus)) return false;
     if (key == LogicalKeyboardKey.keyF && onlyCommandHeld()) {
-      if ((_controller.names ?? const []).isEmpty) return false;
+      if (_controller.isEmpty) return false;
       _showFind();
       return true;
     }
@@ -140,7 +142,7 @@ class InstanceColumnState extends State<InstanceColumn> {
     // On another page the keys belong to that page, unless the list has them.
     if (!_onHome && !_listFocus.hasPrimaryFocus) return false;
     final selected = _controller.selected;
-    if (selected == null) return false;
+    if (selected == null || _controller.isArriving(selected)) return false;
     return runInstanceKey(key, _actions(selected),
         enterAllowed: _listHoldsKeyboard);
   }
@@ -227,15 +229,18 @@ class InstanceColumnState extends State<InstanceColumn> {
       padding: const EdgeInsets.only(top: 2, bottom: 12),
       child: LayoutBuilder(
         builder: (context, box) => Column(children: [
-          Padding(
-            padding: _wideEdges,
-            child: Row(children: [
-              Expanded(child: _findBox()),
-              const SizedBox(width: 8),
-              _addButton(),
-            ]),
-          ),
-          const SizedBox(height: 10),
+          // With nothing to find, the page has the button to add something.
+          if (!_controller.isEmpty || _controller.names == null) ...[
+            Padding(
+              padding: _wideEdges,
+              child: Row(children: [
+                Expanded(child: _findBox()),
+                const SizedBox(width: 8),
+                _addButton(),
+              ]),
+            ),
+            const SizedBox(height: 10),
+          ],
           Expanded(child: _list(context, _wideEdges)),
           const SizedBox(height: 8),
           // More places than fit scroll; the distributions keep their half.
@@ -316,8 +321,11 @@ class InstanceColumnState extends State<InstanceColumn> {
                           child: Padding(
                             padding: const EdgeInsets.all(7),
                             child: Stack(clipBehavior: Clip.none, children: [
-                              TintTile.named(distroLabel(name),
-                                  tint: Tint.forName(name), size: 38 * grow),
+                              if (_jobOn(name) case final job?)
+                                JobRing(job: job, size: 38 * grow)
+                              else
+                                TintTile.named(_labelOf(name),
+                                    tint: Tint.forName(name), size: 38 * grow),
                               if (_controller.isRunning(name))
                                 PositionedDirectional(
                                   end: -3,
@@ -408,7 +416,7 @@ class InstanceColumnState extends State<InstanceColumn> {
   Widget _list(BuildContext context, EdgeInsetsGeometry edges) {
     final tokens = DesignTokens.from(context);
     final names = _controller.visible;
-    if ((_controller.names ?? const []).isEmpty) {
+    if (_controller.isEmpty) {
       // On a narrow window the list is the page.
       if (widget.mode == ColumnMode.full) {
         return DesignPage(children: [ListState(controller: _controller)]);
@@ -458,6 +466,9 @@ class InstanceColumnState extends State<InstanceColumn> {
                           FocusHighlightMode.traditional,
                   full: widget.mode == ColumnMode.full,
                   spoken: _spoken(name),
+                  label: _labelOf(name),
+                  job: _jobOn(name),
+                  arriving: _controller.isArriving(name),
                   failed: _failedWords(name),
                   onOpen: () => _open(name),
                 ),
@@ -485,17 +496,37 @@ class InstanceColumnState extends State<InstanceColumn> {
 
   /// "Did not start", for as long as its page shows why.
   String? _failedWords(String name) {
+    if (_controller.jobOf(name)?.failed ?? false) {
+      return 'jobfailed-text'.i18n();
+    }
     final failure = _controller.failureOf(name);
     if (failure == null) return null;
     return (failure.action == 'stop' ? 'didnotstop-text' : 'didnotstart-text')
         .i18n();
   }
 
+  /// What works on [name] at this moment.
+  LongJob? _jobOn(String name) {
+    final job = _controller.jobOf(name);
+    return job == null || job.failed ? null : job;
+  }
+
+  String _labelOf(String name) => _controller.isArriving(name)
+      ? switch (_controller.jobOf(name)) {
+          null => distroLabel(name),
+          final job => jobName(job),
+        }
+      : distroLabel(name);
+
   bool _isHere(String name) => _onHome && name == _controller.selected;
 
   String _spoken(String name) => [
-        distroLabel(name),
-        (_controller.isRunning(name) ? 'running-text' : 'stopped-text').i18n(),
+        _labelOf(name),
+        if (_jobOn(name) case final job?)
+          jobWords(job)
+        else if (!_controller.isArriving(name))
+          (_controller.isRunning(name) ? 'running-text' : 'stopped-text')
+              .i18n(),
         if (name == _controller.defaultName) 'defaultinstance-text'.i18n(),
         _controller.api.instanceMetaLabel(name),
         _failedWords(name) ?? '',
@@ -517,7 +548,10 @@ class InstanceRow extends StatefulWidget {
     this.focused = false,
     this.full = false,
     this.failed,
-  });
+    String? label,
+    this.job,
+    this.arriving = false,
+  }) : _label = label;
 
   final String name;
   final InstanceActions actions;
@@ -533,6 +567,15 @@ class InstanceRow extends StatefulWidget {
 
   /// What just did not work, in two words.
   final String? failed;
+
+  final String? _label;
+  String get label => _label ?? distroLabel(name);
+
+  /// What works on it at this moment.
+  final LongJob? job;
+
+  /// Not there yet: it opens its page and nothing else.
+  final bool arriving;
 
   @override
   State<InstanceRow> createState() => _InstanceRowState();
@@ -566,7 +609,9 @@ class _InstanceRowState extends State<InstanceRow> {
     final typography = FluentTheme.of(context).typography;
     final corners = BorderRadius.circular(DesignTokens.rowRadius);
     final quiet = typography.caption?.copyWith(color: tokens.textQuiet);
-    final running = widget.actions.running;
+    final job = widget.job;
+    final running = widget.actions.running && job == null && !widget.arriving;
+    final buttons = job == null && !widget.arriving;
     final about = [
       if (widget.size.isNotEmpty) widget.size,
       if (widget.isDefault) 'defaultinstance-text'.i18n(),
@@ -576,11 +621,14 @@ class _InstanceRowState extends State<InstanceRow> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(distroLabel(widget.name),
+        Text(widget.label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: typography.bodyStrong),
-        if (widget.failed != null)
+        if (job != null)
+          Text(jobWords(job),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet)
+        else if (widget.failed != null)
           Text(widget.failed!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -627,10 +675,13 @@ class _InstanceRowState extends State<InstanceRow> {
           child: Row(children: [
             Expanded(
               child: Listener(
-                onPointerDown: (event) => event.buttons == kSecondaryButton
-                    ? showInstanceMenu(_menu, widget.actions,
-                        isDefault: widget.isDefault, position: event.position)
-                    : _onPointerDown(event),
+                onPointerDown: widget.arriving
+                    ? null
+                    : (event) => event.buttons == kSecondaryButton
+                        ? showInstanceMenu(_menu, widget.actions,
+                            isDefault: widget.isDefault,
+                            position: event.position)
+                        : _onPointerDown(event),
                 child: Pressable(
                   label: widget.spoken,
                   selected: widget.selected,
@@ -642,8 +693,14 @@ class _InstanceRowState extends State<InstanceRow> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 11, vertical: 10),
                     child: Row(children: [
-                      TintTile.named(distroLabel(widget.name),
-                          tint: Tint.forName(widget.name)),
+                      if (job != null)
+                        SizedBox.square(
+                          dimension: 38,
+                          child: Center(child: JobRing(job: job)),
+                        )
+                      else
+                        TintTile.named(widget.label,
+                            tint: Tint.forName(widget.name)),
                       const SizedBox(width: 13),
                       Expanded(child: name),
                       if (!widget.full && running) ...[
@@ -657,11 +714,11 @@ class _InstanceRowState extends State<InstanceRow> {
                 ),
               ),
             ),
-            if (widget.full || !running) ...[
+            if (buttons && (widget.full || !running)) ...[
               _mainButton(),
               const SizedBox(width: 8),
             ],
-            if (widget.full && running) ...[
+            if (buttons && widget.full && running) ...[
               _stopButton(),
               const SizedBox(width: 8),
             ],
