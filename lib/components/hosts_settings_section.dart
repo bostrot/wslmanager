@@ -2,7 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/hosts_file_service.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
-import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/settings/hosts_settings.dart';
 
 /// The "Hostnames" section of Settings: whether the running instances are
 /// written into the host's hosts file, under which suffix, and the two
@@ -29,62 +29,19 @@ class HostsSettingsSection extends StatefulWidget {
 }
 
 class HostsSettingsSectionState extends State<HostsSettingsSection> {
-  late final HostsFileService _service =
-      widget.service ?? HostsFileService.instance;
+  late final HostsSettings _hosts = HostsSettings(service: widget.service)
+    ..addListener(_rebuild);
+  late final HostsFileService _service = _hosts.service;
   late final TextEditingController _suffixController =
       TextEditingController(text: _service.suffix);
-  late bool _enabled = _service.enabled;
-  bool _busy = false;
-  List<HostsEntry> _entries = const [];
+
+  void _rebuild() => setState(() {});
 
   @override
   void dispose() {
+    _hosts.dispose();
     _suffixController.dispose();
     super.dispose();
-  }
-
-  /// Runs [action] with the buttons disabled, and says what came of it.
-  /// Every failure here is the same failure — the elevation prompt was
-  /// declined — so it is reported rather than logged and swallowed.
-  Future<void> _run(Future<HostsSyncResult> Function() action) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final result = await action();
-      if (!mounted) return;
-      setState(() => _entries = result.entries);
-      Notify.message(
-        _outcome(result),
-        severity: InfoBarSeverity.success,
-      );
-    } catch (e) {
-      if (!mounted) return;
-      Notify.message('hostsfilefailed-text'.i18n([e.toString()]),
-          severity: InfoBarSeverity.warning);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  /// "Nothing changed" and "the block is gone" are both successes, and
-  /// neither is "wrote 0 hostnames".
-  static String _outcome(HostsSyncResult result) {
-    if (!result.changed) return 'hostsfileunchanged-text'.i18n();
-    if (result.entries.isEmpty) return 'hostsfilecleared-text'.i18n();
-    return 'hostsfilewritten-text'.i18n(['${result.entries.length}']);
-  }
-
-  Future<void> _toggle(bool value) async {
-    await _service.setEnabled(value);
-    if (!mounted) return;
-    setState(() => _enabled = value);
-    if (value) {
-      await _run(() => _service.sync());
-      _service.startAutoSync();
-    } else {
-      _service.stopAutoSync();
-      await _run(_service.clear);
-    }
   }
 
   @override
@@ -114,8 +71,8 @@ class HostsSettingsSectionState extends State<HostsSettingsSection> {
             child: Row(children: [
               ToggleSwitch(
                 key: HostsSettingsSection.toggleKey,
-                checked: _enabled,
-                onChanged: _busy ? null : _toggle,
+                checked: _hosts.enabled,
+                onChanged: _hosts.busy ? null : _hosts.setEnabled,
               ),
               const SizedBox(width: 10.0),
               Expanded(
@@ -149,18 +106,18 @@ class HostsSettingsSectionState extends State<HostsSettingsSection> {
           child: Row(children: [
             Button(
               key: HostsSettingsSection.syncKey,
-              onPressed: _busy ? null : () => _run(() => _service.sync()),
+              onPressed: _hosts.busy ? null : _hosts.syncNow,
               child: Text('hostsfilesyncnow-text'.i18n()),
             ),
             const SizedBox(width: 10.0),
             Button(
               key: HostsSettingsSection.clearKey,
-              onPressed: _busy ? null : () => _run(_service.clear),
+              onPressed: _hosts.busy ? null : _hosts.clear,
               child: Text('hostsfileclear-text'.i18n()),
             ),
           ]),
         ),
-        if (_entries.isNotEmpty)
+        if (_hosts.entries.isNotEmpty)
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: InfoLabel(
@@ -169,7 +126,7 @@ class HostsSettingsSectionState extends State<HostsSettingsSection> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final entry in _entries)
+                  for (final entry in _hosts.entries)
                     Text('${entry.hostname} → ${entry.ip} (${entry.instance})',
                         style: hintStyle),
                 ],

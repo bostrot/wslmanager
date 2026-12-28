@@ -1,36 +1,23 @@
-import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
-import 'package:provider/provider.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/background_settings_section.dart';
 import 'package:wsl2distromanager/components/backup_settings_section.dart';
 import 'package:wsl2distromanager/components/beta_badge.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
-import 'package:wsl2distromanager/api/ai_workspace/config_service.dart';
-import 'package:wsl2distromanager/api/ai_workspace/service.dart';
-import 'package:wsl2distromanager/api/ai_workspace/shared_settings.dart';
 import 'package:wsl2distromanager/api/apple/guest_greeting.dart';
 import 'package:wsl2distromanager/api/containers/container_models.dart';
 import 'package:wsl2distromanager/api/containers/container_service.dart';
 import 'package:wsl2distromanager/api/experimental_features.dart';
 import 'package:wsl2distromanager/api/kubernetes/kube_service.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
-import 'package:wsl2distromanager/api/mcp/cloudflare_tunnel_service.dart';
-import 'package:wsl2distromanager/api/mcp/wsl_mcp_service.dart';
-import 'package:wsl2distromanager/api/remote_target.dart';
 import 'package:wsl2distromanager/api/rootfs_repo.dart';
-import 'package:wsl2distromanager/api/web/web_dashboard_service.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
-import 'package:wsl2distromanager/api/updater.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
-import 'package:wsl2distromanager/api/wsl_errors.dart';
-import 'package:wsl2distromanager/api/wsl_capabilities.dart';
 import 'package:wsl2distromanager/api/wslconfig.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/debounced_text_box.dart';
@@ -40,57 +27,26 @@ import 'package:wsl2distromanager/components/hosts_settings_section.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/settings/ai_key_settings.dart';
+import 'package:wsl2distromanager/components/settings/language_setting.dart';
+import 'package:wsl2distromanager/components/settings/mcp_settings.dart';
+import 'package:wsl2distromanager/components/settings/remote_wsl.dart';
+import 'package:wsl2distromanager/components/settings/settings_actions.dart';
+import 'package:wsl2distromanager/components/settings/text_preference.dart';
+import 'package:wsl2distromanager/components/settings/update_settings.dart';
+import 'package:wsl2distromanager/components/settings/web_dashboard_settings.dart';
+import 'package:wsl2distromanager/components/settings/wsl_config_settings.dart';
+import 'package:wsl2distromanager/components/settings/wsl_version_settings.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/components/windows_terminal_settings_section.dart';
 import 'package:wsl2distromanager/components/wsl_size.dart';
 import 'package:wsl2distromanager/design/design_switch.dart';
-import 'package:wsl2distromanager/dialogs/base_dialog.dart';
-import 'package:wsl2distromanager/dialogs/update_dialog.dart';
 import 'package:wsl2distromanager/dialogs/wsl_version_dialog.dart';
-import 'package:system_info2/system_info2.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 import 'package:wsl2distromanager/theme.dart';
 
-/// How a `.wslconfig` key is rendered. One member per documented value type in
-/// `wsl-config.md`: `size` is byte-valued and carries an optional unit suffix,
-/// `number` is a plain count, and `enumeration` is a closed set of values that
-/// must not be typeable by hand (doc/audit/wsl-docs/ P05-09, P05-11).
-enum SettingsType { bool, text, size, number, enumeration }
-
-/// Asks before `wsl --shutdown`, then runs [onConfirmed].
-///
-/// Both buttons that call `WSLApi().restart()` stop *every* running instance
-/// and kill every process inside them, including an editor open over `\\wsl$`.
-/// Neither said so and neither asked (audit ST-04).
-void confirmStopWsl(BuildContext context, VoidCallback onConfirmed) {
-  dialog(
-    hostContext: context,
-    item: '',
-    title: 'stopwslquestion-text'.i18n(),
-    body: 'stopwslbody-text'.i18n(),
-    submitText: 'stopwsl-text'.i18n(),
-    submitInput: false,
-    submitStyle: ButtonStyle(
-      backgroundColor: WidgetStateProperty.all(Colors.red),
-      foregroundColor: WidgetStateProperty.all(Colors.white),
-    ),
-    onSubmit: (_) => onConfirmed(),
-  );
-}
-
-/// Shuts WSL down and says how it went. The confirmation used to be posted
-/// before `wsl --shutdown` had even run, so a failure read as success.
-Future<void> shutDownWslAndReport() async {
-  Notify.message('${'shuttingdownwsl-text'.i18n()}...', loading: true);
-  try {
-    await WSLApi().restart();
-    Notify.message('wslstopped-text'.i18n(), severity: InfoBarSeverity.success);
-  } catch (e) {
-    Notify.message(
-        '${'stopwslfailed-text'.i18n()} ${friendlyErrorReason(e)}'.trim(),
-        severity: InfoBarSeverity.error);
-  }
-}
+export 'package:wsl2distromanager/components/settings/settings_actions.dart'
+    show confirmStopWsl, shutDownWslAndReport;
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({Key? key}) : super(key: key);
@@ -100,23 +56,18 @@ class SettingsPage extends StatefulWidget {
 }
 
 class SettingsPageState extends State<SettingsPage> {
-  Map<String, TextEditingController> _settings =
-      <String, TextEditingController>{};
+  /// `.wslconfig` and, in the same map, the two storage locations.
+  final WslConfigDraft _wslConfig = WslConfigDraft();
+  Map<String, TextEditingController> get _settings => _wslConfig.controllers;
 
-  /// The `.wslconfig` file as it was read, mutated in place by Save.
-  WslConfigFile? _config;
+  final WslVersionSettings _wslVersion = WslVersionSettings();
+  final AiKeySettings _ai = AiKeySettings();
+  final McpSettings _mcp = McpSettings();
+  final WebDashboardSettings _web = WebDashboardSettings();
+  final UpdateSettings _updates = UpdateSettings();
 
-  /// Every documented key's value at load time.
-  ///
-  /// Save compares against this and writes **only** what changed. That is what
-  /// makes "load → Save leaves the file byte-identical apart from the key the
-  /// user edited" true: the old loop re-emitted every non-empty key into
-  /// `[wsl2]` on every Save, which is how a hand-added `[experimental]` key was
-  /// silently relocated into a section WSL ignores it in (audit CC-3, R-4).
-  Map<String, String> _loadedConfig = <String, String>{};
-
-  /// What the installed wsl.exe can do, once the probe answers.
-  WslCapabilities? _capabilities;
+  late final Listenable _shared =
+      Listenable.merge([_wslVersion, _ai, _mcp, _web, _updates]);
 
   final TextEditingController _syncIpTextController = TextEditingController();
   final TextEditingController _syncPasswordController = TextEditingController();
@@ -128,32 +79,8 @@ class SettingsPageState extends State<SettingsPage> {
   final TextEditingController _dockerMirrorController = TextEditingController();
   final TextEditingController _remoteWslTargetController =
       TextEditingController();
-  final TextEditingController _byokBaseUrlController = TextEditingController();
-  final TextEditingController _byokApiKeyController = TextEditingController();
-  final TextEditingController _byokModelController = TextEditingController();
-  List<String> _modelSuggestions = [];
-  bool _modelsLoading = false;
-  bool _aiTestBusy = false;
   bool _useRemoteWsl = false;
   bool _vmGreeting = true;
-  bool _aiEnabled = true;
-  bool _aiWorkspaceAutoProvision = true;
-  bool _mcpEnabled = false;
-  bool _mcpTokenVisible = false;
-  bool _tunnelStarting = false;
-  String? _tunnelError;
-  bool _webEnabled = false;
-  bool _webTokenVisible = false;
-  bool _webStarting = false;
-  String? _webError;
-  bool _webTunnelStarting = false;
-  String? _webTunnelError;
-
-  /// The host's LAN addresses, refreshed when the server starts. Links are
-  /// built from these at build time so they always carry the current token;
-  /// the QR code shows [_webSelectedUrl] out of them.
-  List<String> _webAddresses = <String>[];
-  String? _webSelectedUrl;
   bool showDocker = false;
   BuildContext? currentContext;
 
@@ -169,20 +96,7 @@ class SettingsPageState extends State<SettingsPage> {
   /// Whether the dirty guard is currently registered, so [_onDraftChanged]
   /// only rebuilds when the answer actually changes.
   bool _guardRegistered = false;
-  final AiService _aiService = AiService();
   final LicenseManager _licenseManager = LicenseManager();
-  final WslMcpService _mcpService = WslMcpService();
-  final CloudflareTunnelService _tunnelService = CloudflareTunnelService();
-  final WebDashboardService _webService = WebDashboardService();
-  final UpdateService _updater = UpdateService();
-
-  /// Mirrors the preference so the toggle answers immediately; the service
-  /// reads the stored value, not this.
-  bool _autoUpdateCheck = UpdateService.autoCheckEnabled;
-  bool _checkingUpdate = false;
-
-  bool _isRemoteWslTargetValid(String target) => isValidRemoteTarget(target);
-
   /// Every controller whose text Save persists, so dirty tracking and the
   /// revert path both work off one list instead of a dozen field names.
   List<TextEditingController> get _draftControllers => <TextEditingController>[
@@ -195,9 +109,9 @@ class SettingsPageState extends State<SettingsPage> {
         _vscodeController,
         _dockerMirrorController,
         _remoteWslTargetController,
-        _byokBaseUrlController,
-        _byokApiKeyController,
-        _byokModelController,
+        _ai.baseUrl,
+        _ai.apiKey,
+        _ai.model,
         ..._settings.values,
       ];
 
@@ -214,9 +128,9 @@ class SettingsPageState extends State<SettingsPage> {
         'VSCodeCmd': _vscodeController.text,
         'DockerMirror': _dockerMirrorController.text,
         'RemoteWSLTarget': _remoteWslTargetController.text,
-        'ByokBaseUrl': _byokBaseUrlController.text,
-        'ByokApiKey': _byokApiKeyController.text,
-        'ByokModel': _byokModelController.text,
+        'ByokBaseUrl': _ai.baseUrl.text,
+        'ByokApiKey': _ai.apiKey.text,
+        'ByokModel': _ai.model.text,
         'UseRemoteWSL': _useRemoteWsl.toString(),
         'language': _draftLanguage,
       };
@@ -275,9 +189,9 @@ class SettingsPageState extends State<SettingsPage> {
     restore(_vscodeController, 'VSCodeCmd');
     restore(_dockerMirrorController, 'DockerMirror');
     restore(_remoteWslTargetController, 'RemoteWSLTarget');
-    restore(_byokBaseUrlController, 'ByokBaseUrl');
-    restore(_byokApiKeyController, 'ByokApiKey');
-    restore(_byokModelController, 'ByokModel');
+    restore(_ai.baseUrl, 'ByokBaseUrl');
+    restore(_ai.apiKey, 'ByokApiKey');
+    restore(_ai.model, 'ByokModel');
     _useRemoteWsl = saved['UseRemoteWSL'] == 'true';
     _applyLanguage(saved['language'] ?? _draftLanguage, persist: false);
     _onDraftChanged();
@@ -296,17 +210,19 @@ class SettingsPageState extends State<SettingsPage> {
     super.initState();
     // The Kubernetes section and the container engine pick follow their
     // experimental switches, so a flip in the section below rebuilds them.
-    ExperimentalFeatures.generation.addListener(_onExperimentalChanged);
+    ExperimentalFeatures.generation.addListener(_rebuild);
+    _shared.addListener(_rebuild);
     readData();
   }
 
-  void _onExperimentalChanged() {
+  void _rebuild() {
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    ExperimentalFeatures.generation.removeListener(_onExperimentalChanged);
+    ExperimentalFeatures.generation.removeListener(_rebuild);
+    _shared.removeListener(_rebuild);
     // No save-on-dispose. It was meant to make leaving the screen commit and
     // observably never fired, which is exactly what made ST-01 a blocker: the
     // code believed in auto-save while the screen discarded everything. The
@@ -315,100 +231,64 @@ class SettingsPageState extends State<SettingsPage> {
     for (final controller in _draftControllers) {
       controller.removeListener(_onDraftChanged);
     }
-    _byokBaseUrlController.dispose();
-    _byokApiKeyController.dispose();
-    _byokModelController.dispose();
+    _wslVersion.dispose();
+    _ai.dispose();
+    _mcp.dispose();
+    _web.dispose();
+    _updates.dispose();
     super.dispose();
   }
 
+  Map<TextPreference, TextEditingController> get _preferenceControllers => {
+        TextPreference.syncIp: _syncIpTextController,
+        TextPreference.syncPassword: _syncPasswordController,
+        TextPreference.repoLink: _repoTextController,
+        TextPreference.dockerRepoLink: _dockerrepoController,
+        TextPreference.editor: _editorController,
+        TextPreference.terminal: _terminalController,
+        TextPreference.vsCode: _vscodeController,
+        TextPreference.dockerMirror: _dockerMirrorController,
+      };
+
+  static void _showPreference(
+      TextPreference preference, TextEditingController controller) {
+    final value = preference.read();
+    if (value.isNotEmpty) controller.text = value;
+  }
+
   void readData() async {
-    // The whole file, not a flat key→value map: Save writes back into this
-    // model so comments, blank lines, key order, unknown keys and the sections
-    // they sit in all survive a round trip (doc/audit/wsl-docs/ P05-02).
-    _config = await WSLApi().readWslConfig();
-    if (_config == null) {
+    await _wslConfig.load(WSLApi());
+    if (!mounted) return;
+    if (_wslConfig.file == null) {
       // Unreadable, not empty. Every control still renders, but Save is a
-      // no-op — replacing a file we could not read with the one key the user
-      // touched is worse than not saving.
+      // no-op.
       Notify.message('wslconfigwritefailed-text'.i18n());
     }
-    final Map<String, String> settings =
-        _config?.flatten() ?? <String, String>{};
-    _loadedConfig = Map<String, String>.from(settings);
-    settings.forEach((key, value) {
-      _settings[key] = TextEditingController(text: value);
-    });
     // The version the `--manage` affordances gate on, and the answer to
     // "which WSL do I have" the app never used to give (P05-08).
-    WSLApi().capabilities.load().then((capabilities) {
-      if (mounted) setState(() => _capabilities = capabilities);
-    });
-    String? syncIP = prefs.getString('SyncIP');
-    if (syncIP != null && syncIP != '') {
-      _syncIpTextController.text = syncIP;
-    }
-    String? syncPassword = prefs.getString('SyncPassword');
-    if (syncPassword != null && syncPassword != '') {
-      _syncPasswordController.text = syncPassword;
-    }
-    String? repoLink = prefs.getString('RepoLink');
-    // A retired default is shown as the placeholder it stands for, so the
-    // next Save drops it instead of writing the dead mirror back.
-    if (repoLink != null &&
-        repoLink != '' &&
-        !retiredRepoLinks.contains(repoLink.trim())) {
-      _repoTextController.text = repoLink;
-    }
-    if (prefs.containsKey('DockerRepoLink')) {
-      String? dockerRepoLink = prefs.getString('DockerRepoLink');
-      if (dockerRepoLink != null && dockerRepoLink != '') {
-        _dockerrepoController.text = dockerRepoLink;
-      }
-    }
-    String? editor = prefs.getString('Editor');
-    if (editor != null && editor != '') {
-      _editorController.text = editor;
-    }
-    String? terminal = prefs.getString('Terminal');
-    if (terminal != null && terminal != '') {
-      _terminalController.text = terminal;
-    }
-    String? vscodeCmd = prefs.getString('VSCodeCmd');
-    if (vscodeCmd != null && vscodeCmd != '') {
-      _vscodeController.text = vscodeCmd;
-    }
-    String? dockerMirror = prefs.getString('DockerMirror');
-    if (dockerMirror != null && dockerMirror != '') {
-      _dockerMirrorController.text = dockerMirror;
-    }
+    _wslVersion.load();
+    _preferenceControllers.forEach(_showPreference);
     // A *chosen* path renders as real text; only the fallback default stays
     // a placeholder. Both used to render as placeholder grey, so "set" and
     // "unset" were indistinguishable (audit ST-25).
-    String? distroPath = prefs.getString('DistroPath');
-    if (distroPath != null && distroPath.trim().isNotEmpty) {
-      _settings['Default Distro Location'] =
-          TextEditingController(text: distroPath);
+    for (final (name, preference) in const [
+      ('Default Distro Location', TextPreference.distroPath),
+      ('General Data Location', TextPreference.dataPath),
+    ]) {
+      final path = preference.read();
+      if (path.isNotEmpty) {
+        _settings[name] = TextEditingController(text: path);
+      }
     }
-    String? dataPath = prefs.getString('DataPath');
-    if (dataPath != null && dataPath.trim().isNotEmpty) {
-      _settings['General Data Location'] =
-          TextEditingController(text: dataPath);
-    }
-    _useRemoteWsl = prefs.getBool('UseRemoteWSL') ?? false;
+    _useRemoteWsl = RemoteWsl.enabled;
     _vmGreeting = prefs.getBool(GuestGreeting.enabledPrefKey) ?? true;
-    _aiEnabled = AiService.featuresEnabled;
-    _aiWorkspaceAutoProvision = AiWorkspaceService.autoProvision;
-    String? remoteTarget = prefs.getString('RemoteWSLTarget');
-    if (remoteTarget != null && remoteTarget.trim().isNotEmpty) {
-      _remoteWslTargetController.text = remoteTarget;
+    if (RemoteWsl.target.isNotEmpty) {
+      _remoteWslTargetController.text = RemoteWsl.target;
     }
     showDocker = prefs.getBool('showDocker') ?? false;
-    _byokBaseUrlController.text = prefs.getString('ByokBaseUrl') ?? '';
-    _byokApiKeyController.text = _aiService.byokApiKey;
-    _byokModelController.text = prefs.getString('ByokModel') ?? '';
-    _mcpEnabled = _mcpService.enabled;
-    _webEnabled = _webService.enabled;
-    if (_webService.isRunning) _refreshWebUrls();
+    _ai.read();
+    _mcp.enabled = _mcp.service.enabled;
+    _web.read();
     for (final controller in _draftControllers) {
       controller.removeListener(_onDraftChanged);
       controller.addListener(_onDraftChanged);
@@ -417,9 +297,7 @@ class SettingsPageState extends State<SettingsPage> {
     _guardRegistered = false;
     UnsavedChangesGuard.release(_confirmLeave);
     if (!mounted) return;
-    setState(() {
-      _settings = _settings;
-    });
+    setState(() {});
   }
 
   bool _languageResolved = false;
@@ -431,13 +309,7 @@ class SettingsPageState extends State<SettingsPage> {
     // the locale the app actually resolved to — which needs a context.
     if (_languageResolved) return;
     _languageResolved = true;
-    var stored = prefs.getString('language') ??
-        Localizations.localeOf(context).toString();
-    if (!languageOptions.containsKey(stored)) {
-      stored = Localizations.localeOf(context).languageCode;
-    }
-    if (!languageOptions.containsKey(stored)) stored = 'en';
-    _draftLanguage = stored;
+    _draftLanguage = chosenLanguage(context);
     _savedDraft = _draftValues();
   }
 
@@ -448,12 +320,7 @@ class SettingsPageState extends State<SettingsPage> {
   /// — and then told the user to restart the app to see it (ST-02).
   void _applyLanguage(String lang, {required bool persist}) {
     _draftLanguage = lang;
-    if (persist) prefs.setString('language', lang);
-    final parts = lang.split('_');
-    final locale =
-        parts.length == 2 ? Locale(parts[0], parts[1]) : Locale(parts[0]);
-    if (!mounted) return;
-    context.read<AppTheme>().locale = locale;
+    applyLanguage(context, lang, persist: persist);
   }
 
   @override
@@ -571,52 +438,11 @@ class SettingsPageState extends State<SettingsPage> {
   /// Persist the draft. Answers false when a validation error stopped it, so
   /// the exit prompt can keep the user on the screen instead of leaving with
   /// the edits unwritten.
-  /// The `.wslconfig` keys whose values have a shape WSL will reject.
-  /// Save refuses to write an unparseable one: WSL reports a bad value on
-  /// stderr with exit code 0 at every distro start, so writing it means the
-  /// app can never learn it was wrong (audit ST-05).
-  static const Map<String, SettingsType> _numericWslKeys = {
-    'memory': SettingsType.size,
-    'swap': SettingsType.size,
-    'defaultVhdSize': SettingsType.size,
-    'processors': SettingsType.number,
-    'vmIdleTimeout': SettingsType.number,
-    'maxCrashDumpCount': SettingsType.number,
-    'initialAutoProxyTimeout': SettingsType.number,
-  };
-
-  /// The first key holding a value WSL would reject, or null when clean.
-  String? _firstInvalidWslValue() {
-    for (final entry in _numericWslKeys.entries) {
-      final raw = _settings[entry.key]?.text.trim() ?? '';
-      if (raw.isEmpty) continue;
-      final ok = entry.value == SettingsType.size
-          ? parseWslSize(raw, unit: 'GB') != null
-          : parseWslCount(raw) != null;
-      if (!ok) return entry.key;
-    }
-    return null;
-  }
-
-  /// The AI Workspace's shared-settings writer, or null where the workspace
-  /// services are not in the tree (a test harness without them).
-  AiWorkspaceSharedSettingsService? _workspaceSharedSettings(
-      BuildContext context) {
-    try {
-      return AiWorkspaceSharedSettingsService(
-        workspace: context.read<AiWorkspaceService>(),
-        config: context.read<AiWorkspaceConfigService>(),
-      );
-    } on ProviderNotFoundException {
-      return null;
-    }
-  }
-
   Future<bool> saveSettings(BuildContext context) async {
     // Resolved before the first await, while the context is still good.
-    final workspaceSettings = _workspaceSharedSettings(context);
-    final remoteTarget = _remoteWslTargetController.text.trim();
-    if (_useRemoteWsl && !_isRemoteWslTargetValid(remoteTarget)) {
+    final workspaceSettings = workspaceSharedSettings(context);
+    if (!RemoteWsl.canSave(
+        enabled: _useRemoteWsl, target: _remoteWslTargetController.text)) {
       Notify.message('remote-wsl-target-required-text'.i18n(),
           severity: InfoBarSeverity.warning);
       return false;
@@ -624,106 +450,35 @@ class SettingsPageState extends State<SettingsPage> {
 
     // Typed `eight gigabytes` into Memory used to land in the file verbatim
     // and break every distro start with nothing on screen (audit ST-05).
-    final invalid = _firstInvalidWslValue();
-    if (invalid != null) {
-      final labelKey = '${invalid.toLowerCase()}-text';
-      final prose = labelKey.i18n();
-      Notify.message(
-          'settinginvalidvalue-text'
-              .i18n([prose == labelKey ? invalid : prose]),
-          severity: InfoBarSeverity.warning);
+    final complaint = _wslConfig.complaint;
+    if (complaint != null) {
+      Notify.message(complaint, severity: InfoBarSeverity.warning);
       return false;
     }
 
     plausible.event(name: "global_settings_saved");
-    // Sync target ip setting _syncIpTextController
-    if (_syncIpTextController.text.isNotEmpty) {
-      prefs.setString("SyncIP", _syncIpTextController.text);
-    }
+    _preferenceControllers.forEach((preference, controller) {
+      preference.write(controller.text,
+          keepWhenEmpty: preference == TextPreference.syncIp);
+    });
 
-    // Sync password
-    if (_syncPasswordController.text.isNotEmpty) {
-      prefs.setString("SyncPassword", _syncPasswordController.text);
-    } else {
-      prefs.remove("SyncPassword");
-    }
-
-    // Save repo link. Empty removes the key: Save used to materialise the
-    // default as a stored value the user never chose (audit ST-26).
-    if (_repoTextController.text.isNotEmpty) {
-      prefs.setString("RepoLink", _repoTextController.text);
-    } else {
-      prefs.remove("RepoLink");
-    }
-
-    // Save docker repo link. Same ST-26 rule.
-    if (_dockerrepoController.text.isNotEmpty) {
-      prefs.setString("DockerRepoLink", _dockerrepoController.text);
-    } else {
-      prefs.remove("DockerRepoLink");
-    }
-
-    // Save editor
-    if (_editorController.text.isNotEmpty) {
-      prefs.setString("Editor", _editorController.text);
-    } else {
-      prefs.remove("Editor");
-    }
-
-    // Save terminal
-    if (_terminalController.text.isNotEmpty) {
-      prefs.setString("Terminal", _terminalController.text);
-    } else {
-      prefs.remove("Terminal");
-    }
-
-    // Save vscode command
-    if (_vscodeController.text.isNotEmpty) {
-      prefs.setString("VSCodeCmd", _vscodeController.text);
-    } else {
-      prefs.remove("VSCodeCmd");
-    }
-
-    // Save docker mirror
-    if (_dockerMirrorController.text.isNotEmpty) {
-      prefs.setString("DockerMirror", _dockerMirrorController.text);
-    } else {
-      prefs.remove("DockerMirror");
-    }
-
-    prefs.setBool("UseRemoteWSL", _useRemoteWsl);
-    if (_isRemoteWslTargetValid(remoteTarget)) {
-      prefs.setString("RemoteWSLTarget", remoteTarget);
-    } else {
-      prefs.remove("RemoteWSLTarget");
-    }
-
-    // AI settings. The AI Workspace tools run on the same endpoint, key and
-    // model (bostrot/ai-tasks#81): a change here is pushed into every
-    // installed tool, in the background so Save does not wait on the
-    // workspace distro, and reported through the notification bar.
-    final aiBefore = AiWorkspaceSharedSettings.fromAssistant();
-    _aiService.setByokBaseUrl(_byokBaseUrlController.text);
-    _aiService.setByokApiKey(_byokApiKeyController.text);
-    _aiService.setByokModel(_byokModelController.text);
-    if (workspaceSettings != null &&
-        AiWorkspaceSharedSettings.fromAssistant() != aiBefore) {
-      unawaited(workspaceSettings.applyCurrentAndNotify());
-    }
+    RemoteWsl.save(
+        enabled: _useRemoteWsl, target: _remoteWslTargetController.text);
+    _ai.save(workspaceSettings);
 
     // Location settings. Null-safe: a field hidden on this backend (the
     // distro location does not exist on macOS) never registered a
     // controller, and Save must not crash over it.
-    final distroLocation = _settings['Default Distro Location'];
-    if (distroLocation != null && distroLocation.text.isNotEmpty) {
-      prefs.setString("DistroPath", distroLocation.text);
-    }
-    final dataLocation = _settings['General Data Location'];
-    if (dataLocation != null && dataLocation.text.isNotEmpty) {
-      prefs.setString("DataPath", dataLocation.text);
-    }
+    TextPreference.distroPath.write(
+        _settings['Default Distro Location']?.text ?? '',
+        keepWhenEmpty: true);
+    TextPreference.dataPath.write(
+        _settings['General Data Location']?.text ?? '',
+        keepWhenEmpty: true);
 
-    await _saveWslConfig();
+    if (!await _wslConfig.save(WSLApi())) {
+      Notify.message('wslconfigwritefailed-text'.i18n());
+    }
     hasPushed = false;
     _applyLanguage(_draftLanguage, persist: true);
     _markSaved();
@@ -735,31 +490,6 @@ class SettingsPageState extends State<SettingsPage> {
     Notify.message('settingssaved-text'.i18n(),
         severity: InfoBarSeverity.success);
     return true;
-  }
-
-  /// The two `settingsWidget` names that are app preferences rather than
-  /// `.wslconfig` keys, and must never reach the file.
-  static const Set<String> _appPreferenceSettings = <String>{
-    'Default Distro Location',
-    'General Data Location',
-  };
-
-  /// Write back only what the user actually changed — see
-  /// [applyWslConfigEdits], which is where the diff and its reasoning live.
-  Future<void> _saveWslConfig() async {
-    final config = _config;
-    if (config == null) return;
-
-    final edits = <String, String>{};
-    _settings.forEach((key, controller) {
-      if (_appPreferenceSettings.contains(key)) return;
-      edits[key] = controller.text;
-    });
-
-    if (applyWslConfigEdits(config, _loadedConfig, edits) == 0) return;
-    if (!await WSLApi().writeWslConfig(config)) {
-      Notify.message('wslconfigwritefailed-text'.i18n());
-    }
   }
 
   Widget settingsList(BuildContext context) {
@@ -892,7 +622,7 @@ class SettingsPageState extends State<SettingsPage> {
   /// current by the Store, and saying so is more useful than a toggle that
   /// would do nothing (see lib/api/updater.dart).
   Widget _buildUpdateSettings(BuildContext context) {
-    final selfUpdates = _updater.canSelfUpdate;
+    final selfUpdates = _updates.canSelfUpdate;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -912,11 +642,8 @@ class SettingsPageState extends State<SettingsPage> {
               children: [
                 ToggleSwitch(
                   key: const ValueKey('test-auto-update-toggle'),
-                  checked: _autoUpdateCheck,
-                  onChanged: (value) {
-                    setState(() => _autoUpdateCheck = value);
-                    UpdateService.setAutoCheckEnabled(value);
-                  },
+                  checked: _updates.autoCheck,
+                  onChanged: _updates.setAutoCheck,
                 ),
                 const SizedBox(width: 10.0),
                 Expanded(child: Text('update-auto-check-text'.i18n())),
@@ -929,10 +656,11 @@ class SettingsPageState extends State<SettingsPage> {
               children: [
                 Button(
                   key: const ValueKey('test-check-update-button'),
-                  onPressed: _checkingUpdate ? null : _checkForUpdate,
+                  onPressed:
+                      _updates.checking ? null : () => _updates.check(context),
                   child: Text('update-check-now-text'.i18n()),
                 ),
-                if (_checkingUpdate) ...[
+                if (_updates.checking) ...[
                   const SizedBox(width: 10.0),
                   const SizedBox.square(
                       dimension: 16.0, child: ProgressRing(strokeWidth: 2.0)),
@@ -943,25 +671,6 @@ class SettingsPageState extends State<SettingsPage> {
         ],
       ],
     );
-  }
-
-  /// A check the user asked for: no soak, and a version they skipped earlier
-  /// comes back — otherwise the button could answer "up to date" about a
-  /// release it is deliberately hiding.
-  Future<void> _checkForUpdate() async {
-    setState(() => _checkingUpdate = true);
-    Notify.message('update-checking-text'.i18n());
-    final info = await _updater.check(
-      minimumAge: Duration.zero,
-      includeSkipped: true,
-    );
-    if (!mounted) return;
-    setState(() => _checkingUpdate = false);
-    if (info == null) {
-      Notify.message('update-uptodate-text'.i18n());
-      return;
-    }
-    await showUpdateDialog(info, service: _updater, hostContext: context);
   }
 
   Widget _buildGeneralSettings(BuildContext context) {
@@ -1233,11 +942,8 @@ class SettingsPageState extends State<SettingsPage> {
             child: Row(children: [
               ToggleSwitch(
                 key: const ValueKey('test-ai-enabled-toggle'),
-                checked: _aiEnabled,
-                onChanged: (value) {
-                  setState(() => _aiEnabled = value);
-                  AiService.setFeaturesEnabled(value);
-                },
+                checked: _ai.enabled,
+                onChanged: _ai.setEnabled,
               ),
               const SizedBox(width: 10.0),
               Expanded(child: Text('ai-enabled-info-text'.i18n())),
@@ -1256,11 +962,8 @@ class SettingsPageState extends State<SettingsPage> {
               child: Row(children: [
                 ToggleSwitch(
                   key: const ValueKey('test-ai-workspace-auto-provision'),
-                  checked: _aiWorkspaceAutoProvision,
-                  onChanged: (value) {
-                    setState(() => _aiWorkspaceAutoProvision = value);
-                    AiWorkspaceService.setAutoProvision(value);
-                  },
+                  checked: _ai.autoProvision,
+                  onChanged: _ai.setAutoProvision,
                 ),
                 const SizedBox(width: 10.0),
                 Expanded(
@@ -1282,7 +985,7 @@ class SettingsPageState extends State<SettingsPage> {
               message: 'byok-baseurl-hint-text'.i18n(),
               child: TextBox(
                 key: const ValueKey('test-byok-baseurl-input'),
-                controller: _byokBaseUrlController,
+                controller: _ai.baseUrl,
                 enabled: isPro,
                 // No placeholder while locked: near-normal-weight example
                 // text made the disabled fields read as filled in (PS-12).
@@ -1302,7 +1005,7 @@ class SettingsPageState extends State<SettingsPage> {
               message: 'byok-apikey-hint-text'.i18n(),
               child: TextBox(
                 key: const ValueKey('test-byok-apikey-input'),
-                controller: _byokApiKeyController,
+                controller: _ai.apiKey,
                 enabled: isPro,
                 obscureText: true,
                 placeholder: isPro ? 'sk-...' : null,
@@ -1319,7 +1022,7 @@ class SettingsPageState extends State<SettingsPage> {
             labelStyle: const TextStyle(fontWeight: FontWeight.w500),
             child: _modelField(
               key: const ValueKey('test-byok-model-input'),
-              controller: _byokModelController,
+              controller: _ai.model,
               enabled: isPro,
               hintKey: 'byok-model-hint-text',
               placeholder: isPro ? AiService.defaultByokModel : null,
@@ -1330,9 +1033,9 @@ class SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.all(8.0),
           child: Button(
             key: const ValueKey('test-ai-test-button'),
-            onPressed: isPro && !_aiTestBusy ? _testAiConnection : null,
+            onPressed: isPro && !_ai.testing ? _ai.test : null,
             child: Text(
-                (_aiTestBusy ? 'ai-testing-text' : 'ai-test-text').i18n()),
+                (_ai.testing ? 'ai-testing-text' : 'ai-test-text').i18n()),
           ),
         ),
       ],
@@ -1359,7 +1062,7 @@ class SettingsPageState extends State<SettingsPage> {
               enabled: enabled,
               placeholder: placeholder,
               items: [
-                for (final m in _modelSuggestions)
+                for (final m in _ai.modelSuggestions)
                   AutoSuggestBoxItem<String>(value: m, label: m),
               ],
             ),
@@ -1373,75 +1076,17 @@ class SettingsPageState extends State<SettingsPage> {
           message: 'ai-loadmodels-text'.i18n(),
           child: IconButton(
             key: const ValueKey('test-ai-loadmodels'),
-            icon: _modelsLoading
+            icon: _ai.modelsLoading
                 ? const SizedBox.square(
                     dimension: 14.0, child: ProgressRing(strokeWidth: 2.0))
                 : const Icon(FluentIcons.refresh, size: 14.0),
             onPressed:
-                enabled && !_modelsLoading ? _loadModelSuggestions : null,
+                enabled && !_ai.modelsLoading ? _ai.loadModels : null,
           ),
           ),
         ),
       ],
     );
-  }
-
-  /// Fills the autocomplete from the provider, using the values as typed —
-  /// waiting for Save would mean probing yesterday's key.
-  Future<void> _loadModelSuggestions() async {
-    setState(() => _modelsLoading = true);
-    try {
-      final models = await _aiService.listModels(
-        baseUrl: _byokBaseUrlController.text,
-        apiKey: _byokApiKeyController.text,
-      );
-      if (!mounted) return;
-      setState(() => _modelSuggestions = models);
-      Notify.message('ai-models-loaded-text'.i18n(['${models.length}']),
-          severity: InfoBarSeverity.success);
-    } catch (_) {
-      if (mounted) {
-        Notify.message('ai-models-failed-text'.i18n(),
-            severity: InfoBarSeverity.error);
-      }
-    } finally {
-      if (mounted) setState(() => _modelsLoading = false);
-    }
-  }
-
-  /// One tiny chat round trip with the values as typed, so "it does not
-  /// work" surfaces here and not mid-question in the chat panel.
-  Future<void> _testAiConnection() async {
-    setState(() => _aiTestBusy = true);
-    try {
-      await _aiService.testConnection(
-        baseUrl: _byokBaseUrlController.text,
-        apiKey: _byokApiKeyController.text,
-        model: _byokModelController.text,
-      );
-      Notify.message('ai-test-ok-text'.i18n(),
-          severity: InfoBarSeverity.success);
-    } catch (_) {
-      Notify.message('ai-test-failed-text'.i18n(),
-          severity: InfoBarSeverity.error);
-    } finally {
-      if (mounted) setState(() => _aiTestBusy = false);
-    }
-  }
-
-  Future<void> _connectClaudeDesktop() async {
-    try {
-      await _mcpService.connectClaudeDesktop();
-      Notify.message('mcp-quickconnect-done-text'.i18n(),
-          severity: InfoBarSeverity.success);
-    } catch (e) {
-      Notify.message(
-          (e.toString().contains('claude-desktop-not-found')
-                  ? 'mcp-quickconnect-notfound-text'
-                  : 'mcp-quickconnect-failed-text')
-              .i18n(),
-          severity: InfoBarSeverity.error);
-    }
   }
 
   Widget _buildMcpSettings(BuildContext context) {
@@ -1485,13 +1130,8 @@ class SettingsPageState extends State<SettingsPage> {
                 // unsaved settings on the way (audit PS-11).
                 ToggleSwitch(
                   key: const ValueKey('test-mcp-toggle'),
-                  checked: _mcpEnabled && isPro,
-                  onChanged: isPro
-                      ? (value) {
-                          setState(() => _mcpEnabled = value);
-                          _mcpService.setEnabled(value);
-                        }
-                      : null,
+                  checked: _mcp.enabled && isPro,
+                  onChanged: isPro ? _mcp.setEnabled : null,
                 ),
                 const SizedBox(width: 10.0),
                 Expanded(
@@ -1504,7 +1144,7 @@ class SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ),
-        if (_mcpEnabled && isPro) ...[
+        if (_mcp.enabled && isPro) ...[
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: InfoLabel(
@@ -1517,22 +1157,14 @@ class SettingsPageState extends State<SettingsPage> {
                       key: const ValueKey('test-mcp-endpoint'),
                       readOnly: true,
                       controller:
-                          TextEditingController(text: _mcpService.endpointUrl),
+                          TextEditingController(text: _mcp.service.endpointUrl),
                     ),
                   ),
                   const SizedBox(width: 8),
                   NamedIconButton(
                     label: 'copyendpoint-text'.i18n(),
                     icon: FluentIcons.copy,
-                    // A copy with no acknowledgement is indistinguishable
-                    // from a missed click (audit ST-21).
-                    onPressed: () {
-                      Clipboard.setData(
-                          ClipboardData(text: _mcpService.endpointUrl));
-                      Notify.message('copied-text'.i18n(),
-                          severity: InfoBarSeverity.success,
-                          duration: const Duration(seconds: 2));
-                    },
+                    onPressed: () => copyWithNotice(_mcp.service.endpointUrl),
                   ),
                 ],
               ),
@@ -1549,20 +1181,19 @@ class SettingsPageState extends State<SettingsPage> {
                     child: TextBox(
                       key: const ValueKey('test-mcp-token'),
                       readOnly: true,
-                      obscureText: !_mcpTokenVisible,
+                      obscureText: !_mcp.tokenVisible,
                       controller:
-                          TextEditingController(text: _mcpService.token),
+                          TextEditingController(text: _mcp.service.token),
                     ),
                   ),
                   const SizedBox(width: 8),
                   NamedIconButton(
-                    label: _mcpTokenVisible
+                    label: _mcp.tokenVisible
                         ? 'hidetoken-text'.i18n()
                         : 'showtoken-text'.i18n(),
                     icon:
-                        _mcpTokenVisible ? FluentIcons.hide3 : FluentIcons.view,
-                    onPressed: () =>
-                        setState(() => _mcpTokenVisible = !_mcpTokenVisible),
+                        _mcp.tokenVisible ? FluentIcons.hide3 : FluentIcons.view,
+                    onPressed: _mcp.toggleToken,
                   ),
                   const SizedBox(width: 4),
                   // Two identical copy glyphs 60 px apart: only the name
@@ -1570,39 +1201,15 @@ class SettingsPageState extends State<SettingsPage> {
                   NamedIconButton(
                     label: 'copytoken-text'.i18n(),
                     icon: FluentIcons.copy,
-                    onPressed: () {
-                      Clipboard.setData(
-                          ClipboardData(text: _mcpService.token));
-                      Notify.message('copied-text'.i18n(),
-                          severity: InfoBarSeverity.success,
-                          duration: const Duration(seconds: 2));
-                    },
+                    onPressed: () => copyWithNotice(_mcp.service.token),
                   ),
                   const SizedBox(width: 4),
-                  // Rotating the token silently broke every client already
-                  // configured with the old one — no confirmation, no notice,
-                  // no undo, one click from a copy button (audit ST-19).
                   NamedIconButton(
                     key: const ValueKey('test-mcp-regenerate-token'),
                     label: 'regeneratetoken-text'.i18n(),
                     icon: FluentIcons.refresh,
-                    onPressed: () => dialog(
-                      hostContext: context,
-                      item: '',
-                      title: 'regeneratetokenquestion-text'.i18n(),
-                      body: 'regeneratetokenbody-text'.i18n(),
-                      submitText: 'regeneratetoken-text'.i18n(),
-                      submitInput: false,
-                      submitStyle: ButtonStyle(
-                        backgroundColor: WidgetStateProperty.all(Colors.red),
-                        foregroundColor: WidgetStateProperty.all(Colors.white),
-                      ),
-                      onSubmit: (_) {
-                        setState(() => _mcpService.regenerateToken());
-                        Notify.message('tokenregenerated-text'.i18n(),
-                            severity: InfoBarSeverity.success);
-                      },
-                    ),
+                    onPressed: () =>
+                        confirmNewToken(context, _mcp.regenerateToken),
                   ),
                 ],
               ),
@@ -1617,7 +1224,7 @@ class SettingsPageState extends State<SettingsPage> {
                 children: [
                   Button(
                     key: const ValueKey('test-mcp-quickconnect'),
-                    onPressed: _connectClaudeDesktop,
+                    onPressed: _mcp.connectClaudeDesktop,
                     child: Text('mcp-quickconnect-text'.i18n()),
                   ),
                   const SizedBox(width: 10.0),
@@ -1636,7 +1243,7 @@ class SettingsPageState extends State<SettingsPage> {
           // Only while the tunnel is actually up: shown whenever MCP was
           // enabled, this warning contradicted the "only reachable from this
           // machine" hint two lines above it (audit ST-20).
-          if (_tunnelService.isRunning)
+          if (_mcp.tunnel.isRunning)
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: InfoBar(
@@ -1653,30 +1260,8 @@ class SettingsPageState extends State<SettingsPage> {
                 children: [
                   ToggleSwitch(
                     key: const ValueKey('test-mcp-tunnel-toggle'),
-                    checked: _tunnelService.isRunning,
-                    onChanged: _tunnelStarting
-                        ? null
-                        : (value) async {
-                            setState(() {
-                              _tunnelStarting = true;
-                              _tunnelError = null;
-                            });
-                            try {
-                              if (value) {
-                                await _tunnelService.start();
-                              } else {
-                                await _tunnelService.stop();
-                              }
-                            } catch (e) {
-                              _tunnelError = '${'mcp-tunnel-failed-text'.i18n()} '
-                                      '${WslFailure.from(e).shortReason}'
-                                  .trim();
-                            } finally {
-                              if (mounted) {
-                                setState(() => _tunnelStarting = false);
-                              }
-                            }
-                          },
+                    checked: _mcp.tunnel.isRunning,
+                    onChanged: _mcp.tunnelStarting ? null : _mcp.setTunnel,
                   ),
                   const SizedBox(width: 10.0),
                   Expanded(
@@ -1686,21 +1271,21 @@ class SettingsPageState extends State<SettingsPage> {
               ),
             ),
           ),
-          if (_tunnelStarting)
+          if (_mcp.tunnelStarting)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8.0),
               child: _buildInlineTunnelStatus(),
             ),
-          if (_tunnelError != null)
+          if (_mcp.tunnelError != null)
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: Text(
-                _tunnelError!,
+                _mcp.tunnelError!,
                 style: TextStyle(
                     color: Colors.errorPrimaryColor, fontSize: 12),
               ),
             ),
-          if (_tunnelService.isRunning && _tunnelService.publicUrl != null)
+          if (_mcp.tunnel.isRunning && _mcp.tunnel.publicUrl != null)
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: InfoLabel(
@@ -1713,20 +1298,14 @@ class SettingsPageState extends State<SettingsPage> {
                         key: const ValueKey('test-mcp-tunnel-url'),
                         readOnly: true,
                         controller: TextEditingController(
-                            text: _tunnelService.publicUrl),
+                            text: _mcp.tunnel.publicUrl),
                       ),
                     ),
                     const SizedBox(width: 8),
                     NamedIconButton(
                       label: 'copytunnelurl-text'.i18n(),
                       icon: FluentIcons.copy,
-                      onPressed: () {
-                        Clipboard.setData(
-                            ClipboardData(text: _tunnelService.publicUrl!));
-                        Notify.message('copied-text'.i18n(),
-                            severity: InfoBarSeverity.success,
-                            duration: const Duration(seconds: 2));
-                      },
+                      onPressed: () => copyWithNotice(_mcp.tunnel.publicUrl!),
                     ),
                   ],
                 ),
@@ -1754,96 +1333,10 @@ class SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  /// Every link the QR code can show: the public one first while the tunnel
-  /// is up, then each LAN address, then loopback as the always-there fallback.
-  List<String> get _webUrlOptions => <String>[
-        if (_webService.tunnelUrl != null) _webService.tunnelUrl!,
-        for (final address in _webAddresses) _webService.urlFor(address),
-        _webService.localUrl,
-      ];
-
-  String _webUrlLabel(String url) {
-    if (url == _webService.tunnelUrl) return 'web-dashboard-public-text'.i18n();
-    if (url == _webService.localUrl) return 'web-dashboard-local-text'.i18n();
-    return Uri.tryParse(url)?.host ?? url;
-  }
-
-  /// Re-reads the LAN addresses so the picker offers every reachable link.
-  Future<void> _refreshWebUrls() async {
-    final addresses = await _webService.lanAddresses();
-    if (!mounted) return;
-    setState(() {
-      _webAddresses = addresses;
-      final options = _webUrlOptions;
-      if (!options.contains(_webSelectedUrl)) {
-        _webSelectedUrl = options.first;
-      }
-    });
-  }
-
-  Future<void> _setWebEnabled(bool value) async {
-    setState(() {
-      _webEnabled = value;
-      _webStarting = value;
-      _webError = null;
-      _webTunnelError = null;
-    });
-    try {
-      await _webService.setEnabled(value);
-      if (value) await _refreshWebUrls();
-    } catch (e) {
-      _webEnabled = false;
-      _webError = '${'web-dashboard-start-failed-text'.i18n()} '
-              '${WslFailure.from(e).shortReason}'
-          .trim();
-    } finally {
-      if (mounted) setState(() => _webStarting = false);
-    }
-  }
-
-  Future<void> _setWebTunnel(bool value) async {
-    setState(() {
-      _webTunnelStarting = true;
-      _webTunnelError = null;
-    });
-    try {
-      if (value) {
-        await _webService.startTunnel();
-      } else {
-        await _webService.stopTunnel();
-      }
-    } catch (e) {
-      _webTunnelError = '${'mcp-tunnel-failed-text'.i18n()} '
-              '${WslFailure.from(e).shortReason}'
-          .trim();
-    } finally {
-      if (mounted) {
-        setState(() {
-          _webTunnelStarting = false;
-          // Prefer the public link while it exists; fall back when it is gone.
-          final options = _webUrlOptions;
-          _webSelectedUrl = value && _webService.tunnelUrl != null
-              ? _webService.tunnelUrl
-              : (options.contains(_webSelectedUrl)
-                  ? _webSelectedUrl
-                  : options.first);
-        });
-      }
-    }
-  }
-
-  void _copyToClipboard(String text) {
-    Clipboard.setData(ClipboardData(text: text));
-    Notify.message('copied-text'.i18n(),
-        severity: InfoBarSeverity.success,
-        duration: const Duration(seconds: 2));
-  }
-
   Widget _buildWebDashboardSettings(BuildContext context) {
     final isPro = _licenseManager.isPro;
-    final options = _webUrlOptions;
-    final selectedUrl =
-        options.contains(_webSelectedUrl) ? _webSelectedUrl! : options.first;
+    final options = _web.urlOptions;
+    final selectedUrl = _web.selectedUrl;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1879,9 +1372,9 @@ class SettingsPageState extends State<SettingsPage> {
               children: [
                 ToggleSwitch(
                   key: const ValueKey('test-web-toggle'),
-                  checked: _webEnabled && isPro,
+                  checked: _web.enabled && isPro,
                   onChanged:
-                      isPro && !_webStarting ? _setWebEnabled : null,
+                      isPro && !_web.starting ? _web.setEnabled : null,
                 ),
                 const SizedBox(width: 10.0),
                 Expanded(
@@ -1907,17 +1400,17 @@ class SettingsPageState extends State<SettingsPage> {
                   fontSize: 12, color: secondaryTextColor(context)),
             ),
           ),
-        if (_webError != null)
+        if (_web.error != null)
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: Text(
-              _webError!,
+              _web.error!,
               key: const ValueKey('test-web-error'),
               style: TextStyle(color: Colors.errorPrimaryColor, fontSize: 12),
             ),
           ),
-        if (_webEnabled && isPro && _webService.isRunning) ...[
-          if (_webAddresses.isEmpty)
+        if (_web.enabled && isPro && _web.service.isRunning) ...[
+          if (_web.addresses.isEmpty)
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: InfoBar(
@@ -1944,11 +1437,10 @@ class SettingsPageState extends State<SettingsPage> {
                           items: [
                             for (final url in options)
                               ComboBoxItem(
-                                  value: url, child: Text(_webUrlLabel(url))),
+                                  value: url, child: Text(_web.urlLabel(url))),
                           ],
                           onChanged: (url) {
-                            if (url == null) return;
-                            setState(() => _webSelectedUrl = url);
+                            if (url != null) _web.select(url);
                           },
                         ),
                       ),
@@ -1957,7 +1449,7 @@ class SettingsPageState extends State<SettingsPage> {
                         key: const ValueKey('test-web-copy-url'),
                         label: 'copydashboardurl-text'.i18n(),
                         icon: FluentIcons.copy,
-                        onPressed: () => _copyToClipboard(selectedUrl),
+                        onPressed: () => copyWithNotice(selectedUrl),
                       ),
                       const SizedBox(width: 4),
                       NamedIconButton(
@@ -2030,58 +1522,34 @@ class SettingsPageState extends State<SettingsPage> {
                         child: TextBox(
                           key: const ValueKey('test-web-token'),
                           readOnly: true,
-                          obscureText: !_webTokenVisible,
+                          obscureText: !_web.tokenVisible,
                           controller:
-                              TextEditingController(text: _webService.token),
+                              TextEditingController(text: _web.service.token),
                         ),
                       ),
                       const SizedBox(width: 8),
                       NamedIconButton(
-                        label: _webTokenVisible
+                        label: _web.tokenVisible
                             ? 'hidetoken-text'.i18n()
                             : 'showtoken-text'.i18n(),
-                        icon: _webTokenVisible
+                        icon: _web.tokenVisible
                             ? FluentIcons.hide3
                             : FluentIcons.view,
-                        onPressed: () => setState(
-                            () => _webTokenVisible = !_webTokenVisible),
+                        onPressed: _web.toggleToken,
                       ),
                       const SizedBox(width: 4),
                       NamedIconButton(
                         label: 'copytoken-text'.i18n(),
                         icon: FluentIcons.copy,
-                        onPressed: () => _copyToClipboard(_webService.token),
+                        onPressed: () => copyWithNotice(_web.service.token),
                       ),
                       const SizedBox(width: 4),
                       NamedIconButton(
                         key: const ValueKey('test-web-regenerate-token'),
                         label: 'regeneratetoken-text'.i18n(),
                         icon: FluentIcons.refresh,
-                        onPressed: () => dialog(
-                          hostContext: context,
-                          item: '',
-                          title: 'regeneratetokenquestion-text'.i18n(),
-                          body: 'regeneratetokenbody-text'.i18n(),
-                          submitText: 'regeneratetoken-text'.i18n(),
-                          submitInput: false,
-                          submitStyle: ButtonStyle(
-                            backgroundColor:
-                                WidgetStateProperty.all(Colors.red),
-                            foregroundColor:
-                                WidgetStateProperty.all(Colors.white),
-                          ),
-                          onSubmit: (_) {
-                            // Links are rebuilt from the addresses with the
-                            // new token on the next build; only the picker's
-                            // (now stale) choice needs resetting.
-                            setState(() {
-                              _webService.regenerateToken();
-                              _webSelectedUrl = null;
-                            });
-                            Notify.message('tokenregenerated-text'.i18n(),
-                                severity: InfoBarSeverity.success);
-                          },
-                        ),
+                        onPressed: () =>
+                            confirmNewToken(context, _web.regenerateToken),
                       ),
                     ],
                   ),
@@ -2096,7 +1564,7 @@ class SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 8),
-          if (_webService.tunnel.isRunning)
+          if (_web.service.tunnel.isRunning)
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: InfoBar(
@@ -2113,8 +1581,8 @@ class SettingsPageState extends State<SettingsPage> {
                 children: [
                   ToggleSwitch(
                     key: const ValueKey('test-web-tunnel-toggle'),
-                    checked: _webService.tunnel.isRunning,
-                    onChanged: _webTunnelStarting ? null : _setWebTunnel,
+                    checked: _web.service.tunnel.isRunning,
+                    onChanged: _web.tunnelStarting ? null : _web.setTunnel,
                   ),
                   const SizedBox(width: 10.0),
                   Expanded(
@@ -2125,21 +1593,21 @@ class SettingsPageState extends State<SettingsPage> {
               ),
             ),
           ),
-          if (_webTunnelStarting)
+          if (_web.tunnelStarting)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8.0),
               child: _buildInlineTunnelStatus(),
             ),
-          if (_webTunnelError != null)
+          if (_web.tunnelError != null)
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: Text(
-                _webTunnelError!,
+                _web.tunnelError!,
                 style:
                     TextStyle(color: Colors.errorPrimaryColor, fontSize: 12),
               ),
             ),
-          if (_webService.tunnelUrl != null)
+          if (_web.service.tunnelUrl != null)
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: InfoLabel(
@@ -2152,7 +1620,7 @@ class SettingsPageState extends State<SettingsPage> {
                         key: const ValueKey('test-web-tunnel-url'),
                         readOnly: true,
                         controller: TextEditingController(
-                            text: _webService.tunnelUrl),
+                            text: _web.service.tunnelUrl),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -2160,7 +1628,7 @@ class SettingsPageState extends State<SettingsPage> {
                       label: 'copytunnelurl-text'.i18n(),
                       icon: FluentIcons.copy,
                       onPressed: () =>
-                          _copyToClipboard(_webService.tunnelUrl!),
+                          copyWithNotice(_web.service.tunnelUrl!),
                     ),
                   ],
                 ),
@@ -2406,121 +1874,7 @@ class SettingsPageState extends State<SettingsPage> {
           ),
         ),
         _wslVersionPanel(context),
-        settingsWidget(context,
-            title: 'kernel',
-            tooltip: 'absolutewindowspath-text'.i18n(),
-            placeholder: '',
-            suffix: _filePickerSuffix('kernel')),
-        settingsWidget(context,
-            title: 'kernelModules',
-            tooltip: 'kernelmodulesinfo-text'.i18n(),
-            placeholder: '',
-            suffix: _filePickerSuffix('kernelModules', extensions: ['vhdx'])),
-        settingsWidget(context,
-            title: 'memory',
-            tooltip: 'memoryinfo-text'.i18n(),
-            type: SettingsType.size,
-            sizePostfix: 'GB',
-            sizeMin: 1,
-            sizeMax: _hostMemoryGb + 1,
-            placeholder: ''),
-        settingsWidget(context,
-            title: 'processors',
-            tooltip: 'processorinfo-text'.i18n(),
-            type: SettingsType.number,
-            sizeMin: 1,
-            // Platform.numberOfProcessors, not SysInfo.cores: the latter
-            // reported 1 core on the audit host (ST-08).
-            sizeMax: Platform.numberOfProcessors,
-            placeholder: ''),
-        settingsWidget(context,
-            title: 'localhostForwarding',
-            tooltip: 'wildcardinfo-text'.i18n(),
-            type: SettingsType.bool,
-            enabled: _networkingMode() != 'mirrored',
-            disabledReason: 'ignoredinmirrored-text'.i18n()),
-        settingsWidget(context,
-            title: 'kernelCommandLine',
-            tooltip: 'kernelcmdinfo-text'.i18n(),
-            placeholder: ''),
-        settingsWidget(context,
-            title: 'safeMode',
-            tooltip: 'safemodeinfo-text'.i18n(),
-            type: SettingsType.bool),
-        settingsWidget(context,
-            title: 'swap',
-            tooltip: 'swapinfo-text'.i18n(),
-            type: SettingsType.size,
-            sizePostfix: 'GB',
-            sizeMin: 0,
-            sizeMax: _hostMemoryGb * 2,
-            placeholder: ''),
-        settingsWidget(context,
-            title: 'swapFile',
-            tooltip: 'vhdinfo-text'.i18n(),
-            placeholder: '%Temp%\\swap.vhdx',
-            suffix: _filePickerSuffix('swapFile', extensions: ['vhdx'])),
-        settingsWidget(context,
-            title: 'guiApplications',
-            tooltip: 'guiinfo-text'.i18n(),
-            type: SettingsType.bool),
-        settingsWidget(context,
-            title: 'debugConsole',
-            tooltip: 'consoleinfo-text'.i18n(),
-            type: SettingsType.bool),
-        settingsWidget(context,
-            title: 'nestedVirtualization',
-            tooltip: 'nestedvirtinfo-text'.i18n(),
-            type: SettingsType.bool),
-        settingsWidget(context,
-            title: 'vmIdleTimeout',
-            tooltip: 'vmidleinfo-text'.i18n(),
-            type: SettingsType.number,
-            unitLabel: 'milliseconds-text'.i18n(),
-            placeholder: '60000'),
-        settingsWidget(context,
-            title: 'maxCrashDumpCount',
-            tooltip: 'maxcrashdumpcountinfo-text'.i18n(),
-            type: SettingsType.number,
-            placeholder: '10'),
-        settingsWidget(context,
-            title: 'dnsProxy',
-            tooltip: 'dnsproxyinfo-text'.i18n(),
-            type: SettingsType.bool,
-            enabled: _networkingMode() == 'nat',
-            disabledReason:
-                'onlyapplieswhen-text'.i18n(['${'networkingmode-text'.i18n()} = nat'])),
-        settingsWidget(context,
-            title: 'networkingMode',
-            tooltip: 'networkingmodeinfo-text'.i18n(),
-            type: SettingsType.enumeration,
-            options: const [
-              'none',
-              'nat',
-              'bridged',
-              'mirrored',
-              'virtioproxy'
-            ],
-            optionNotes: {'bridged': 'deprecatedvalue-text'.i18n()},
-            placeholder: 'nat'),
-        settingsWidget(context,
-            title: 'firewall',
-            tooltip: 'firewallinfo-text'.i18n(),
-            type: SettingsType.bool),
-        settingsWidget(context,
-            title: 'dnsTunneling',
-            tooltip: 'dnstunnelinginfo-text'.i18n(),
-            type: SettingsType.bool),
-        settingsWidget(context,
-            title: 'autoProxy',
-            tooltip: 'autoproxyinfo-text'.i18n(),
-            type: SettingsType.bool),
-        settingsWidget(context,
-            title: 'defaultVhdSize',
-            tooltip: 'defaultvhdsizeinfo-text'.i18n(),
-            type: SettingsType.size,
-            sizePostfix: 'GB',
-            placeholder: 'unitexample-text'.i18n()),
+        for (final field in kWslGlobalFields) _wslConfigField(context, field),
       ],
     );
   }
@@ -2535,19 +1889,7 @@ class SettingsPageState extends State<SettingsPage> {
   /// **with exit code 0** (runtime R-1, R-4), and the app used to discard every
   /// one of those lines.
   Widget _wslVersionPanel(BuildContext context) {
-    final capabilities = _capabilities;
-    final label = capabilities == null
-        ? '…'
-        : (capabilities.version ??
-            (capabilities.wslMissing
-                ? 'wslnotfound-text'.i18n()
-                : 'wslinbox-text'.i18n()));
-    // `wsl --status` does not always name one, and a panel that prints "2"
-    // over an answer wsl.exe never gave is claiming a default it cannot see.
-    final defaultVersion = capabilities?.defaultVersion == null
-        ? 'wslversionunknown-text'.i18n()
-        : 'wslversionvalue-text'.i18n(['${capabilities!.defaultVersion}']);
-
+    final capabilities = _wslVersion.capabilities;
     return Padding(
       padding: const EdgeInsets.all(8.0),
       child: InfoLabel(
@@ -2558,21 +1900,21 @@ class SettingsPageState extends State<SettingsPage> {
           children: [
             Row(
               children: [
-                Text(label),
+                Text(_wslVersion.versionLabel),
                 const SizedBox(width: 12.0),
                 Button(
-                  onPressed: _updatingWsl
+                  onPressed: _wslVersion.updating
                       ? null
-                      : () => _runWslUpdate(webDownload: false),
+                      : () => _wslVersion.update(webDownload: false),
                   child: Text('updatewsl-text'.i18n()),
                 ),
                 const SizedBox(width: 8.0),
                 Tooltip(
                   message: 'updatewslwebdownloadinfo-text'.i18n(),
                   child: Button(
-                    onPressed: _updatingWsl
+                    onPressed: _wslVersion.updating
                         ? null
-                        : () => _runWslUpdate(webDownload: true),
+                        : () => _wslVersion.update(webDownload: true),
                     child: Text('updatewslwebdownload-text'.i18n()),
                   ),
                 ),
@@ -2586,7 +1928,8 @@ class SettingsPageState extends State<SettingsPage> {
               padding: const EdgeInsets.only(top: 8.0),
               child: Row(
                 children: [
-                  Text('${'defaultwslversion-text'.i18n()}: $defaultVersion'),
+                  Text('${'defaultwslversion-text'.i18n()}: '
+                      '${_wslVersion.defaultVersionLabel}'),
                   const SizedBox(width: 12.0),
                   Button(
                     key: const ValueKey('test-wsl-versions-open'),
@@ -2596,7 +1939,7 @@ class SettingsPageState extends State<SettingsPage> {
                     // left reading what was true when the screen opened.
                     onPressed: () => wslVersionDialog(context,
                             showDocker: prefs.getBool('showDocker') ?? false)
-                        .then((_) => _reloadCapabilities()),
+                        .then((_) => _wslVersion.reload()),
                     child: Text('wslversions-text'.i18n()),
                   ),
                 ],
@@ -2632,73 +1975,6 @@ class SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  bool _updatingWsl = false;
-
-  /// Re-probe `wsl --version` / `wsl --status` and repaint this panel.
-  ///
-  /// The service caches for the whole process, so the cache has to be dropped
-  /// for a re-read to see anything the WSL-versions dialog changed.
-  Future<void> _reloadCapabilities() async {
-    WSLApi().capabilities.reset();
-    final capabilities = await WSLApi().capabilities.load();
-    if (!mounted) return;
-    setState(() => _capabilities = capabilities);
-  }
-
-  Future<void> _runWslUpdate({required bool webDownload}) async {
-    setState(() => _updatingWsl = true);
-    Notify.message('updatingwsl-text'.i18n(), loading: true);
-    final result = await WSLApi().updateWsl(webDownload: webDownload);
-    // `--update` prints its progress and its "already up to date" answer on
-    // stdout, so the text is worth showing either way rather than a bare
-    // success/failure.
-    Notify.message(result.ok
-        ? '${'wslupdated-text'.i18n()} ${result.text}'.trim()
-        : 'wslupdatefailed-text'.i18n([result.text]));
-    WSLApi().capabilities.reset();
-    final capabilities = await WSLApi().capabilities.load();
-    if (!mounted) return;
-    setState(() {
-      _updatingWsl = false;
-      _capabilities = capabilities;
-    });
-  }
-
-  /// Host memory in whole GB, the ceiling the `memory` and `swap` sliders are
-  /// scaled against.
-  ///
-  /// `SysInfo.getTotalPhysicalMemory()` returns 0 on some hosts (measured in
-  /// the audit: 0 bytes and 1 core, so the Memory / Processors / Swap sliders
-  /// never rendered at all — ST-08). win32's `GlobalMemoryStatusEx` is the
-  /// authoritative answer on Windows; SysInfo stays as the fallback.
-  int get _hostMemoryGb {
-    final win32Bytes = hostPhysicalMemoryBytes();
-    final bytes =
-        win32Bytes > 0 ? win32Bytes : SysInfo.getTotalPhysicalMemory();
-    return bytes ~/ 1024 ~/ 1024 ~/ 1024;
-  }
-
-  /// A `.wslconfig` boolean read the way WSL reads it: an absent key means the
-  /// key's documented default, not `false`. Used for the conditional
-  /// dependencies below, so an untouched `dnsTunneling` does not grey out the
-  /// two keys it gates (doc/audit/wsl-docs/ CC-6).
-  ///
-  /// The default comes from [kWslConfigBoolDefaults], the same table
-  /// [_tristateToggle] renders from — one place for the twelve documented
-  /// defaults rather than a literal at each call site.
-  bool _configBool(String name) {
-    final value = _settings[name]?.text.trim().toLowerCase() ?? '';
-    if (value.isEmpty) return kWslConfigBoolDefaults[name] ?? false;
-    return value == 'true';
-  }
-
-  /// `networkingMode` as WSL resolves it: unset or unrecognised means NAT.
-  String _networkingMode() {
-    final value = _settings['networkingMode']?.text.trim().toLowerCase() ?? '';
-    const known = ['none', 'nat', 'bridged', 'mirrored', 'virtioproxy'];
-    return known.contains(value) ? value : 'nat';
-  }
-
   /// The folder-picker button shared by every `.wslconfig` path key. Restricted
   /// to [extensions] where the documentation names a file type.
   Widget _filePickerSuffix(String name, {List<String>? extensions}) {
@@ -2716,55 +1992,32 @@ class SettingsPageState extends State<SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        settingsWidget(context,
-            title: 'autoMemoryReclaim',
-            tooltip: 'automemoryreclaiminfo-text'.i18n(),
-            type: SettingsType.enumeration,
-            options: const ['disabled', 'gradual', 'dropCache'],
-            placeholder: 'dropCache'),
-        settingsWidget(context,
-            title: 'sparseVhd',
-            tooltip: 'sparsevhdinfo-text'.i18n(),
-            type: SettingsType.bool),
-        settingsWidget(context,
-            title: 'bestEffortDnsParsing',
-            tooltip: 'besteffortdnsparsinginfo-text'.i18n(),
-            type: SettingsType.bool,
-            enabled: _configBool('dnsTunneling'),
-            disabledReason:
-                'onlyapplieswhen-text'.i18n(['${'dnstunneling-text'.i18n()} = true'])),
-        settingsWidget(context,
-            title: 'dnsTunnelingIpAddress',
-            tooltip: 'dnstunnelingipaddressinfo-text'.i18n(),
-            placeholder: '10.255.255.254',
-            enabled: _configBool('dnsTunneling'),
-            disabledReason:
-                'onlyapplieswhen-text'.i18n(['${'dnstunneling-text'.i18n()} = true'])),
-        settingsWidget(context,
-            title: 'initialAutoProxyTimeout',
-            tooltip: 'initialautoproxytimeoutinfo-text'.i18n(),
-            type: SettingsType.number,
-            unitLabel: 'milliseconds-text'.i18n(),
-            placeholder: '1000',
-            enabled: _configBool('autoProxy'),
-            disabledReason: 'onlyapplieswhen-text'.i18n(['${'autoproxy-text'.i18n()} = true'])),
-        settingsWidget(context,
-            title: 'ignoredPorts',
-            tooltip: 'ignoredportsinfo-text'.i18n(),
-            placeholder: '3000,9000,9090',
-            enabled: _networkingMode() == 'mirrored',
-            disabledReason:
-                'onlyapplieswhen-text'.i18n(['${'networkingmode-text'.i18n()} = mirrored'])),
-        settingsWidget(context,
-            title: 'hostAddressLoopback',
-            tooltip: 'hostaddressloopbackinfo-text'.i18n(),
-            type: SettingsType.bool,
-            enabled: _networkingMode() == 'mirrored',
-            disabledReason:
-                'onlyapplieswhen-text'.i18n(['${'networkingmode-text'.i18n()} = mirrored'])),
+        for (final field in kWslExperimentalFields)
+          _wslConfigField(context, field),
       ],
     );
   }
+
+  Widget _wslConfigField(BuildContext context, WslConfigField field) =>
+      settingsWidget(context,
+          title: field.name,
+          tooltip: field.infoKey.i18n(),
+          type: field.type,
+          suffix: field.pickFile
+              ? _filePickerSuffix(field.name, extensions: field.fileExtensions)
+              : 0,
+          placeholder: field.hint,
+          sizePostfix: field.sizeUnit,
+          sizeMin: field.min,
+          sizeMax: field.max?.call() ?? 0,
+          unitLabel: field.unitKey?.i18n() ?? '',
+          options: field.options,
+          optionNotes: {
+            for (final note in field.optionNoteKeys.entries)
+              note.key: note.value.i18n(),
+          },
+          enabled: field.condition.isMet(_wslConfig),
+          disabledReason: field.condition.reason);
 
   Widget settingsWidget(
     BuildContext context, {
@@ -2900,9 +2153,7 @@ class SettingsPageState extends State<SettingsPage> {
           onChanged: enabled
               ? (value) {
                   _settings[name]!.text = value ? 'true' : 'false';
-                  setState(() {
-                    _settings = _settings;
-                  });
+                  setState(() {});
                 }
               : null,
           content: Text(isSet
@@ -2919,9 +2170,7 @@ class SettingsPageState extends State<SettingsPage> {
               iconSize: 14.0,
               onPressed: () {
                 _settings[name]!.text = '';
-                setState(() {
-                  _settings = _settings;
-                });
+                setState(() {});
               },
             ),
           ),
@@ -3003,12 +2252,7 @@ class SettingsPageState extends State<SettingsPage> {
 
   /// The `size` and `number` keys.
   ///
-  /// A slider only when the value the file holds actually fits on it: a
-  /// documented-legal `memory=8589934592` or a `processors=64` copied from a
-  /// bigger machine is out of range, and `Slider` asserts on that in its
-  /// constructor (doc/audit/wsl-docs/ CC-9). Those fall back to a text box that
-  /// says so, so the value is left exactly as written instead of being silently
-  /// clamped or snapped to the minimum.
+  /// A slider only when the value fits on it; see [WslConfigNumber].
   Widget _numericSetting(
     BuildContext context,
     String name, {
@@ -3019,25 +2263,12 @@ class SettingsPageState extends State<SettingsPage> {
     required String placeholder,
     required bool enabled,
   }) {
-    final raw = _settings[name]!.text.trim();
-    final double? value = type == SettingsType.size
-        ? parseWslSize(raw,
-            unit: sizePostfix.isEmpty ? 'B' : sizePostfix,
-            bareUnitMax: sizeMax.toDouble())
-        : parseWslCount(raw)?.toDouble();
-    final hasSlider = sizeMax > sizeMin;
-    final fits = wslSliderFits(value, min: sizeMin, max: sizeMax);
+    final number = _wslConfig.number(name,
+        type: type, unit: sizePostfix, min: sizeMin, max: sizeMax);
+    final value = number.value;
+    final warning = number.warning;
 
-    if (!hasSlider || (raw.isNotEmpty && !fits)) {
-      String warning = '';
-      if (raw.isNotEmpty && value == null) {
-        warning = type == SettingsType.size
-            ? 'settinginvalidsize-text'.i18n()
-            : 'settinginvalidnumber-text'.i18n();
-      } else if (hasSlider && raw.isNotEmpty) {
-        warning =
-            'settingoutofrange-text'.i18n(['$sizeMin – $sizeMax$sizePostfix']);
-      }
+    if (!number.onSlider) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -308,10 +308,23 @@ void main() {
     // from a copy button, with nothing between the press and the rotation.
     test('rotating it is behind a confirmation that says clients break', () {
       final src = _read('lib/screens/settings_screen.dart');
-      final button = src.substring(src.indexOf('test-mcp-regenerate-token'));
-      final press = button.substring(
-          button.indexOf('onPressed:'), button.indexOf('regenerateToken()'));
+      for (final (key, rotate) in const [
+        ('test-mcp-regenerate-token', '_mcp.regenerateToken'),
+        ('test-web-regenerate-token', '_web.regenerateToken'),
+      ]) {
+        final button = src.substring(src.indexOf(key));
+        expect(
+            button
+                .substring(
+                    button.indexOf('onPressed:'), button.indexOf(rotate))
+                .replaceAll(RegExp(r'\s'), ''),
+            'onPressed:()=>confirmNewToken(context,');
+      }
 
+      final actions = _read('lib/components/settings/settings_actions.dart');
+      final button =
+          actions.substring(actions.indexOf('void confirmNewToken('));
+      final press = button.substring(0, button.indexOf('onConfirmed();'));
       expect(press, contains('dialog('));
       expect(press, contains('regeneratetokenquestion-text'));
       expect(press, contains('regeneratetokenbody-text'));
