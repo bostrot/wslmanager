@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/settings/open_settings.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
-import 'package:wsl2distromanager/design/components/design_switch.dart';
+import 'package:wsl2distromanager/design/components/design_toggle.dart';
 import 'package:wsl2distromanager/design/components/saved_field.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/design/settings/setting.dart';
@@ -44,7 +44,7 @@ void main() {
   }
 
   bool isOn(WidgetTester tester, String name) =>
-      tester.widget<DesignSwitch>(key(name)).checked;
+      tester.widget<DesignToggle>(key(name)).checked;
 
   const everything = {
     AdvancedSettings.prefKey: true,
@@ -257,7 +257,7 @@ void main() {
       expect(isOn(tester, 'test-tray-close-toggle'), isTrue);
       await press(tester, 'test-tray-icon-toggle');
       expect(
-          tester.widget<DesignSwitch>(key('test-tray-close-toggle')).onChanged,
+          tester.widget<DesignToggle>(key('test-tray-close-toggle')).onChanged,
           isNull);
       await type(tester, 'test-hosts-sync-suffix', 'pc');
       expect(prefs.getString('HostsFileSuffix'), 'pc');
@@ -280,7 +280,7 @@ void main() {
               .widgetList<SavedField>(find.byType(SavedField))
               .every((field) => !field.enabled),
           isTrue);
-      expect(tester.widget<DesignSwitch>(key('test-mcp-toggle')).onChanged,
+      expect(tester.widget<DesignToggle>(key('test-mcp-toggle')).onChanged,
           isNull);
       await press(tester, 'test-mcp-upgrade');
       expect(router.state.uri.path, '/license');

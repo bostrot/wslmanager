@@ -7,7 +7,7 @@ import 'package:wsl2distromanager/components/settings/background_settings.dart';
 import 'package:wsl2distromanager/components/settings/hosts_settings.dart';
 import 'package:wsl2distromanager/components/settings/windows_terminal_settings.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
-import 'package:wsl2distromanager/design/components/design_switch.dart';
+import 'package:wsl2distromanager/design/components/design_toggle.dart';
 import 'package:wsl2distromanager/design/components/note.dart';
 import 'package:wsl2distromanager/design/components/saved_field.dart';
 import 'package:wsl2distromanager/design/settings/setting.dart';
@@ -175,7 +175,7 @@ class _WindowsPageState extends State<WindowsPage> {
               const SizedBox(width: 13),
               Expanded(child: Text(name)),
               const SizedBox(width: 14),
-              DesignSwitch(
+              DesignToggle(
                 key: ValueKey('test-keepalive-$name'),
                 label: '${_keep.name}: $name',
                 checked: service.isPinned(name),

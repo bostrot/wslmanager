@@ -2,8 +2,8 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 
 /// fluent_ui's switch, which has one size, grown along with large text.
-class DesignSwitch extends StatelessWidget {
-  const DesignSwitch({
+class DesignToggle extends StatelessWidget {
+  const DesignToggle({
     super.key,
     required this.checked,
     required this.onChanged,

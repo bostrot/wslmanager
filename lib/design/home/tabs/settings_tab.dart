@@ -13,7 +13,7 @@ import 'package:wsl2distromanager/components/wsl_conf_settings.dart';
 import 'package:wsl2distromanager/design/components/ask_card.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
-import 'package:wsl2distromanager/design/components/design_switch.dart';
+import 'package:wsl2distromanager/design/components/design_toggle.dart';
 import 'package:wsl2distromanager/design/components/fold_card.dart';
 import 'package:wsl2distromanager/design/components/text_dialog.dart';
 import 'package:wsl2distromanager/design/home/tabs/conf_session.dart';
@@ -184,7 +184,7 @@ class _SettingsTabState extends State<SettingsTab> {
               icon: FluentIcons.pulse_20_regular,
               title: 'keepalive-text'.i18n(),
               subtitle: 'tabskeepinfo-text'.i18n(),
-              trailing: DesignSwitch(
+              trailing: DesignToggle(
                 key: const ValueKey('test-keep-running'),
                 label: 'keepalive-text'.i18n(),
                 checked: _keepAlive.isPinned(_item),
@@ -306,7 +306,7 @@ class _SettingsTabState extends State<SettingsTab> {
         DesignRow(
           title: 'startserving-text'.i18n(),
           subtitle: 'startstopservinghint-text'.i18n(),
-          trailing: DesignSwitch(
+          trailing: DesignToggle(
             key: const ValueKey('test-serve'),
             label: 'startserving-text'.i18n(),
             checked: serving,
@@ -454,7 +454,7 @@ class _SettingsTabState extends State<SettingsTab> {
                       explained ? _explained.remove(id) : _explained.add(id)),
                 ),
               const SizedBox(width: 10),
-              DesignSwitch(
+              DesignToggle(
                 key: ValueKey('test-toggle-$id'),
                 label: title,
                 checked: on,

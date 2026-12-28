@@ -5,7 +5,7 @@ import 'package:wsl2distromanager/api/background/keep_alive.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/wsl_conf_settings.dart';
-import 'package:wsl2distromanager/design/components/design_switch.dart';
+import 'package:wsl2distromanager/design/components/design_toggle.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/dialogs/snippet_env_dialog.dart';
 import 'package:wsl2distromanager/nav/router.dart';
@@ -37,7 +37,7 @@ void main() {
   }
 
   bool toggled(WidgetTester tester, String name) =>
-      tester.widget<DesignSwitch>(key(name)).checked;
+      tester.widget<DesignToggle>(key(name)).checked;
 
   List<String> confReads(PretendWsl api) => api.mock.runCommands
       .where((command) => command.startsWith('cat /etc/wsl.conf'))

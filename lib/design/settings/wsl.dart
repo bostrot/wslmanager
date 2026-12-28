@@ -13,7 +13,7 @@ import 'package:wsl2distromanager/components/settings/wsl_version_settings.dart'
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/components/wsl_size.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
-import 'package:wsl2distromanager/design/components/design_switch.dart';
+import 'package:wsl2distromanager/design/components/design_toggle.dart';
 import 'package:wsl2distromanager/design/components/choice.dart';
 import 'package:wsl2distromanager/design/components/note.dart';
 import 'package:wsl2distromanager/design/components/text_box.dart';
@@ -363,7 +363,7 @@ class _WslPageState extends State<WslPage> {
           else
             _reset(field, setting, met),
           const SizedBox(width: 10),
-          DesignSwitch(
+          DesignToggle(
             key: ValueKey('test-config-${field.name}'),
             label: setting.name,
             checked: _draft.flag(field.name),

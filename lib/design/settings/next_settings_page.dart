@@ -6,7 +6,7 @@ import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/settings/open_settings.dart';
 import 'package:wsl2distromanager/components/settings/wsl_summary.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
-import 'package:wsl2distromanager/design/components/design_switch.dart';
+import 'package:wsl2distromanager/design/components/design_toggle.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
 import 'package:wsl2distromanager/design/components/page.dart';
 import 'package:wsl2distromanager/design/components/text_box.dart';
@@ -144,7 +144,7 @@ class _AllGroupsState extends State<_AllGroups> {
         _SideBySide(
           _BottomCard(
             text: 'showadvanced-text'.i18n(),
-            child: DesignSwitch(
+            child: DesignToggle(
               key: const ValueKey('test-show-advanced'),
               label: 'showadvanced-text'.i18n(),
               checked: AdvancedSettings.shown,

@@ -2,7 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
-import 'package:wsl2distromanager/design/components/design_switch.dart';
+import 'package:wsl2distromanager/design/components/design_toggle.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
 import 'package:wsl2distromanager/design/components/page.dart';
 import 'package:wsl2distromanager/design/settings/setting.dart';
@@ -266,7 +266,7 @@ class SettingRow extends StatefulWidget {
     this.hint,
     this.below,
   })  : shape = ControlShape.small,
-        control = DesignSwitch(
+        control = DesignToggle(
           key: switchKey,
           label: setting.name,
           checked: checked,
