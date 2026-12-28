@@ -83,7 +83,8 @@ class _NextShellState extends State<NextShell> {
         child: LayoutBuilder(
           key: _dialogHost,
           builder: (context, box) => ListenableBuilder(
-            listenable: _controller,
+            listenable:
+                Listenable.merge([_controller, GlobalVariable.aiPanel]),
             builder: (context, _) {
               final mode = _modeFor(context, box.maxWidth);
               final page = KeyedSubtree(key: _page, child: widget.page);
@@ -107,7 +108,10 @@ class _NextShellState extends State<NextShell> {
                   ),
                 ]);
               }
-              final showList = widget.currentPath == '/' && !_controller.opened;
+              // The chat docks beside a page, never beside the list alone.
+              final showList = widget.currentPath == '/' &&
+                  !_controller.opened &&
+                  !(GlobalVariable.aiPanel.value && AiService.featuresEnabled);
               return Column(children: [
                 _titleBar(context, showList ? null : widget.onBack ?? _toList),
                 Expanded(
@@ -138,6 +142,7 @@ class _NextShellState extends State<NextShell> {
       );
 
   void _toList() {
+    if (!_controller.opened) GlobalVariable.aiPanel.value = false;
     _controller.closePage();
     if (widget.currentPath != '/') nextDestinations().first.open();
   }
