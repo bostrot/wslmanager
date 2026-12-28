@@ -201,7 +201,12 @@ Trim over-explanatory comments
   install paths outlive the app that starts them, so they go through
   `UpdateService.launcher` (detached `Process.start`) and **not**
   `ProcessShell.start`, which adopts the child into the app's job object and
-  would kill the installer the moment the app quits.
+  would kill the installer the moment the app quits. On Windows the setup
+  starts the app again (`StartedByAppUpdate` in `installer/setup.iss`), told
+  from a WinGet install by `/RESTARTAPPLICATIONS` plus the
+  `wsl-manager-update` folder; released copies rely on both, so keep them.
+  `scripts/test_installer_relaunch.sh` runs it under Wine. An update that did
+  not arrive is reported at the next start (`takeFailedUpdate`).
 - `AiService` is a singleton for AI chat, powered **entirely by the user's own OpenAI-compatible key (BYOK)** — there is no app-operated AI backend and no query quota. `sendMessage()` throws `'pro-required'` without Pro and `'byok-required'` without a stored key; `hasByokConfigured` is a pure "is the key present" check (deliberately NOT Pro-coupled, so Settings can manage the key regardless of entitlement — the Pro gate lives in `sendMessage`/the UI, not in configuration state). There is no enable/disable toggle for BYOK anymore: with no backend, the key isn't an alternative route, it's the only one.
 - `LicenseManager` also grants a permanent, honor-system "legacy Pro" to early purchasers via `claimLegacyPro(email)` (client-side only, not backend-verified — no way to cross-check Microsoft Store purchase records here — intentionally time-boxed via `legacyClaimWindowCloses`). `hasLegacyPro` reads straight from `prefs` on every access (not cached); when both legacy and store entitlements exist, `plan` reports `legacy`.
 - App-wide long-running-operation feedback: `Notify.message(msg, {loading: true})` shows a bottom status bar with a spinner, callable from anywhere including service/API-layer code (not just widgets) — see `lib/api/ai_workspace/service.dart` for a multi-step example (distro setup → docker install → image pull, each with its own message)

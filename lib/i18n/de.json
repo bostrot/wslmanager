@@ -1110,6 +1110,8 @@
   "update-downloading-text": "Update wird heruntergeladen... %s",
   "update-installing-text": "Installation wird gestartet...",
   "update-failed-text": "Das Update konnte nicht heruntergeladen werden. Bitte versuche es später erneut.",
+  "updatenotinstalled-title": "Das Update wurde nicht installiert",
+  "updatenotinstalled-text": "Version %s konnte nicht installiert werden, dies ist weiterhin Version %s. Das passiert, wenn die Administratorabfrage abgelehnt oder das Setup abgebrochen wird.\n\nDu kannst es in den Einstellungen unter Updates erneut versuchen.",
   "update-failed-extract-text": "Das heruntergeladene Update konnte nicht entpackt werden.",
   "createbasics-text": "Grundlagen",
   "createresources-text": "Ressourcen",

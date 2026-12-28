@@ -1110,6 +1110,8 @@
   "update-downloading-text": "正在下载更新... %s",
   "update-installing-text": "正在启动安装程序...",
   "update-failed-text": "无法下载更新，请稍后再试。",
+  "updatenotinstalled-title": "更新未安装",
+  "updatenotinstalled-text": "版本 %s 未能安装，当前仍为版本 %s。拒绝管理员提示或取消安装时会出现这种情况。\n\n您可以在“设置”的“更新”中重试。",
   "update-failed-extract-text": "无法解压下载的更新。",
   "createbasics-text": "基本信息",
   "createresources-text": "资源",

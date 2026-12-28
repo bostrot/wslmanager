@@ -1109,6 +1109,8 @@
   "update-downloading-text": "Téléchargement de la mise à jour... %s",
   "update-installing-text": "Lancement de l’installateur...",
   "update-failed-text": "La mise à jour n’a pas pu être téléchargée. Veuillez réessayer plus tard.",
+  "updatenotinstalled-title": "La mise à jour n’a pas été installée",
+  "updatenotinstalled-text": "La version %s n’a pas pu être installée, il s’agit donc toujours de la version %s. Cela se produit lorsque la demande d’administrateur est refusée ou que l’installation est annulée.\n\nVous pouvez réessayer dans les paramètres, sous Mises à jour.",
   "update-failed-extract-text": "La mise à jour téléchargée n’a pas pu être décompressée.",
   "createbasics-text": "Bases",
   "createresources-text": "Ressources",

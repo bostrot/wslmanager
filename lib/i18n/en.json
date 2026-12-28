@@ -1109,6 +1109,8 @@
   "update-downloading-text": "Downloading update... %s",
   "update-installing-text": "Starting the installer...",
   "update-failed-text": "The update could not be downloaded. Please try again later.",
+  "updatenotinstalled-title": "The update was not installed",
+  "updatenotinstalled-text": "Version %s could not be installed, so this is still version %s. This happens when the administrator prompt is declined or the setup is cancelled.\n\nYou can try again in Settings under Updates.",
   "update-failed-extract-text": "The downloaded update could not be unpacked.",
   "createbasics-text": "Basics",
   "createresources-text": "Resources",

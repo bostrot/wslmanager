@@ -62,10 +62,62 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\wsl2distromanager.exe"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+; The app updates itself by starting this setup silently and quitting, so
+; nothing is left running that could be restarted. runasoriginaluser: setup is
+; elevated, the app must not be.
+Filename: "{app}\wsl2distromanager.exe"; Flags: nowait runasoriginaluser skipifnotsilent; Check: StartedByAppUpdate
 
 [Code]
+var
+  FilesInstalled: Boolean;
+
+function HasParam(const Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), Name) = 0 then
+      Result := True;
+end;
+
+{ Whether the app's own updater started this setup, as opposed to WinGet or an
+  administrator installing silently, who did not ask for a window. Told by what
+  every released updater does (lib/api/updater.dart, 2.8.3 included): it runs
+  the setup from the wsl-manager-update folder it downloads to, with
+  /SILENT /RESTARTAPPLICATIONS. }
+function StartedByAppUpdate: Boolean;
+begin
+  Result := HasParam('/SILENT') and HasParam('/RESTARTAPPLICATIONS') and
+    (Pos('\wsl-manager-update\', Lowercase(ExpandConstant('{srcexe}'))) > 0);
+end;
+
 function InitializeSetup: Boolean;
 begin
   Dependency_AddVC2015To2022;
   Result := True;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    FilesInstalled := True;
+end;
+
+{ An update that failed or was cancelled leaves the previous version in place.
+  Bring that back; it says at its start that the update did not go through. }
+procedure DeinitializeSetup;
+var
+  AppExe: String;
+  ResultCode: Integer;
+begin
+  if FilesInstalled or not StartedByAppUpdate then
+    Exit;
+  try
+    AppExe := ExpandConstant('{app}\wsl2distromanager.exe');
+    if FileExists(AppExe) then
+      ExecAsOriginalUser(AppExe, '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+  except
+    Log('The app could not be started again: ' + GetExceptionMessage);
+  end;
 end;

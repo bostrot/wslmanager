@@ -1109,6 +1109,8 @@
   "update-downloading-text": "Descargando la actualización... %s",
   "update-installing-text": "Iniciando el instalador...",
   "update-failed-text": "No se pudo descargar la actualización. Inténtalo de nuevo más tarde.",
+  "updatenotinstalled-title": "La actualización no se instaló",
+  "updatenotinstalled-text": "No se pudo instalar la versión %s, así que esta sigue siendo la versión %s. Esto ocurre cuando se rechaza la solicitud de administrador o se cancela la instalación.\n\nPuedes volver a intentarlo en Ajustes, en Actualizaciones.",
   "update-failed-extract-text": "No se pudo descomprimir la actualización descargada.",
   "createbasics-text": "Datos básicos",
   "createresources-text": "Recursos",

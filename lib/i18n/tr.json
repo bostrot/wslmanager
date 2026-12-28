@@ -1109,6 +1109,8 @@
   "update-downloading-text": "Güncelleme indiriliyor... %s",
   "update-installing-text": "Kurulum başlatılıyor...",
   "update-failed-text": "Güncelleme indirilemedi. Lütfen daha sonra tekrar deneyin.",
+  "updatenotinstalled-title": "Güncelleme yüklenmedi",
+  "updatenotinstalled-text": "%s sürümü yüklenemedi, bu nedenle hâlâ %s sürümünü kullanıyorsunuz. Yönetici istemi reddedildiğinde veya kurulum iptal edildiğinde bu olur.\n\nAyarlar içindeki Güncellemeler bölümünden yeniden deneyebilirsiniz.",
   "update-failed-extract-text": "İndirilen güncelleme açılamadı.",
   "createbasics-text": "Temel bilgiler",
   "createresources-text": "Kaynaklar",
