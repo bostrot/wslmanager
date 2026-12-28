@@ -448,29 +448,32 @@ class WSLApi extends VmBackend {
   List<String> _buildRemotePowerShell(String script) =>
       sshRemotePowerShell(_remoteTarget, script);
 
+  /// Runs `wsl <args>` and hands back its output as text, or as the raw bytes
+  /// where an encoding is null.
+  ///
+  /// The process is always read as bytes: wsl.exe writes its own messages in
+  /// UTF-16 whatever encoding is named here, and named as the system's or as
+  /// UTF-8 they came out as boxes or not at all.
   Future<ProcessResult> _runWsl(
     List<String> args, {
     bool runInShell = false,
     Encoding? stdoutEncoding = systemEncoding,
     Encoding? stderrEncoding = systemEncoding,
-  }) {
-    if (!_useRemoteWsl) {
-      return shell.run(
-        'wsl',
-        args,
-        runInShell: runInShell,
-        stdoutEncoding: stdoutEncoding,
-        stderrEncoding: stderrEncoding,
-      );
-    }
-
-    return shell.run(
-      'ssh',
-      _buildRemoteArgs('wsl', args),
-      runInShell: false,
-      stdoutEncoding: stdoutEncoding,
-      stderrEncoding: stderrEncoding,
+  }) async {
+    final result = await shell.run(
+      _useRemoteWsl ? 'ssh' : 'wsl',
+      _useRemoteWsl ? _buildRemoteArgs('wsl', args) : args,
+      runInShell: !_useRemoteWsl && runInShell,
+      stdoutEncoding: null,
+      stderrEncoding: null,
     );
+    dynamic read(dynamic out, Encoding? encoding) =>
+        encoding != null && out is List<int> ? decodeProcessOutput(out) : out;
+    return ProcessResult(
+        result.pid,
+        result.exitCode,
+        read(result.stdout, stdoutEncoding),
+        read(result.stderr, stderrEncoding));
   }
 
   /// Run `wsl <args>` through [executionBroker] and hand back both channels.
@@ -1377,7 +1380,8 @@ class WSLApi extends VmBackend {
 
     // Check if the export command was successful
     if (results.exitCode != 0) {
-      String errorMsg = utf8Convert(results.stderr ?? []);
+      final errorMsg =
+          WslFailure.fromStreams(results.stdout, results.stderr).details;
       throw Exception(
           'WSL export failed with exit code ${results.exitCode}: $errorMsg');
     }
@@ -1717,7 +1721,8 @@ class WSLApi extends VmBackend {
 
     // Check if the import command was successful
     if (results.exitCode != 0) {
-      String errorMsg = utf8Convert(results.stderr ?? []);
+      final errorMsg =
+          WslFailure.fromStreams(results.stdout, results.stderr).details;
       throw Exception(
           'WSL import failed with exit code ${results.exitCode}: $errorMsg');
     }
@@ -1871,7 +1876,8 @@ class WSLApi extends VmBackend {
       rethrow;
     }
     if (results.exitCode != 0) {
-      String errorMsg = utf8Convert(results.stderr ?? []);
+      final errorMsg =
+          WslFailure.fromStreams(results.stdout, results.stderr).details;
       throw Exception(
           'WSL import failed with exit code ${results.exitCode}: $errorMsg');
     }

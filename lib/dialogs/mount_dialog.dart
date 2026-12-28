@@ -185,152 +185,83 @@ class _MountDialogState extends State<MountDialog> {
       }
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      if (mounted) {
-        final failure = WslFailure.from(e);
-        bool handled = false;
-
-        // Handle unmount by name failure for auto-generated mounts
-        if (_selectedTab == 2 &&
-            _mountedDisks.contains(_unmountPathController.text)) {
-          // Check if it's likely the specific error (or just assume it is if it failed by name)
-          // The error from WSL is usually "The system cannot find the file specified" or "invalid name"
-          handled = true;
-          await showDialog(
-            context: context,
-            builder: (dialogContext) => ContentDialog(
-              title: Text('unmountfailed-text'.i18n()),
-              content: Text('unmountfailed-msg'.i18n()),
-              actions: [
-                FilledButton(
-                  child: Text('selectfile-text'.i18n()),
-                  onPressed: () async {
-                    Navigator.pop(dialogContext); // Close error dialog
-                    final path = await pickFilePath(
-                        extensions: ['vhdx', 'vhd']);
-                    if (path != null) {
-                      setState(() => _loading = true);
-                      try {
-                        await _mountService.unmount(path);
-                        if (mounted) {
-                          Notify.message('diskunmounted-text'.i18n());
-                          Navigator.pop(context); // Close mount dialog
-                        }
-                      } catch (e2) {
-                        if (mounted) {
-                          showDialog(
-                            context: context,
-                            builder: (context) => ContentDialog(
-                              title: Text('error-text'.i18n()),
-                              content: ErrorBody(failure: WslFailure.from(e2)),
-                              actions: [
-                                Button(
-                                  child: Text('ok-text'.i18n()),
-                                  onPressed: () => Navigator.pop(context),
-                                )
-                              ],
-                            ),
-                          );
-                        }
-                      } finally {
-                        if (mounted) setState(() => _loading = false);
-                      }
-                    }
-                  },
-                ),
-                Button(
-                  child: Text('cancel-text'.i18n()),
-                  onPressed: () => Navigator.pop(dialogContext),
-                ),
-              ],
-            ),
-          );
-        }
-
-        if (!handled) {
-          // Check for "attached but not mounted" error
-          // Look for: wsl.exe --unmount <path>
-          RegExp unmountRegex = RegExp(r'wsl\.exe --unmount (.*?)["\n]');
-          Match? match = unmountRegex.firstMatch(failure.details);
-          if (match != null) {
-            String path = match.group(1)?.trim() ?? '';
-            if (path.isNotEmpty) {
-              handled = true;
-              await showDialog(
-                context: context,
-                builder: (dialogContext) => ContentDialog(
-                  title: Text('mountfailed-text'.i18n()),
-                  content: Text('mountfailed-msg'.i18n()),
-                  actions: [
-                    FilledButton(
-                      child: Text('detach-text'.i18n()),
-                      onPressed: () async {
-                        Navigator.pop(dialogContext);
-                        setState(() => _loading = true);
-                        try {
-                          await _mountService.unmount(path);
-                          if (mounted) {
-                            Notify.message('diskunmounted-text'.i18n());
-                          }
-                        } catch (e2) {
-                          if (mounted) {
-                            showDialog(
-                              context: context,
-                              builder: (context) => ContentDialog(
-                                title: Text('error-text'.i18n()),
-                                content: ErrorBody(failure: WslFailure.from(e2)),
-                                actions: [
-                                  Button(
-                                    child: Text('ok-text'.i18n()),
-                                    onPressed: () => Navigator.pop(context),
-                                  )
-                                ],
-                              ),
-                            );
-                          }
-                        } finally {
-                          if (mounted) setState(() => _loading = false);
-                        }
-                      },
-                    ),
-                    Button(
-                      child: Text('cancel-text'.i18n()),
-                      onPressed: () => Navigator.pop(dialogContext),
-                    ),
-                  ],
-                ),
-              );
-            }
-          }
-        }
-
-        if (!handled) {
-          // The remedy is attached by error code, not by matching English
-          // Windows prose: on a localized host the old substring test could
-          // never fire, so the user got the raw output and no hint (IA-19).
-          showDialog(
-            context: context,
-            builder: (context) => ContentDialog(
-              title: Text('mountfailedtitle-text'.i18n()),
-              content: ErrorBody(
-                failure: failure,
-                hint: failure.isResourceInUse
-                    ? 'diskofflinehint-text'.i18n()
-                    : null,
-              ),
-              actions: [
-                Button(
-                  child: Text('ok-text'.i18n()),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-          );
-        }
-      }
+      // A failure may add a disk to the list (attached only) or take one off.
+      await _loadMountedDisks();
+      if (!mounted) return;
+      setState(() => _loading = false);
+      await _showFailure(WslFailure.from(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  Future<void> _showFailure(WslFailure failure) async {
+    if (_selectedTab == 2 || !MountService.isAttachedOnly(failure)) {
+      return _showError(failure, unmounting: _selectedTab == 2);
+    }
+    // The disk is the one just asked for: WSL names it too, but in a sentence
+    // that puts it between different characters in every language.
+    final disk =
+        _selectedTab == 0 ? _selectedDisk!.deviceId : _vhdPathController.text;
+    final detach = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => ContentDialog(
+        title: Text('mountfailed-text'.i18n()),
+        content: Text('mountfailed-msg'.i18n()),
+        actions: [
+          FilledButton(
+            key: const ValueKey('test-mount-detach'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text('detach-text'.i18n()),
+          ),
+          Button(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text('cancel-text'.i18n()),
+          ),
+        ],
+      ),
+    );
+    if (detach != true || !mounted) return;
+    setState(() => _loading = true);
+    WslFailure? detachFailure;
+    try {
+      await _mountService.unmount(disk);
+      Notify.message('diskunmounted-text'.i18n());
+    } catch (e) {
+      detachFailure = WslFailure.from(e);
+    }
+    await _loadMountedDisks();
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (detachFailure != null) {
+      await _showError(detachFailure, unmounting: true);
+    }
+  }
+
+  Future<void> _showError(WslFailure failure, {required bool unmounting}) =>
+      showDialog<void>(
+        context: context,
+        builder: (context) => ContentDialog(
+          title: Text(unmounting
+              ? 'unmountfailed-text'.i18n()
+              : 'mountfailedtitle-text'.i18n()),
+          // The remedy is attached by error code, not by matching English
+          // Windows prose: on a localized host the old substring test could
+          // never fire, so the user got the raw output and no hint (IA-19).
+          content: ErrorBody(
+            failure: failure,
+            hint: !unmounting && failure.isResourceInUse
+                ? 'diskofflinehint-text'.i18n()
+                : null,
+          ),
+          actions: [
+            Button(
+              child: Text('ok-text'.i18n()),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
