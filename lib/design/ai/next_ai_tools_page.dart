@@ -12,6 +12,7 @@ import 'package:wsl2distromanager/components/settings/open_settings.dart';
 import 'package:wsl2distromanager/design/ai/sandbox_dialog.dart';
 import 'package:wsl2distromanager/design/ai/tool_card.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
+import 'package:wsl2distromanager/design/components/beta_tag.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
 import 'package:wsl2distromanager/design/components/empty_card.dart';
 import 'package:wsl2distromanager/design/components/menu.dart';
@@ -52,7 +53,7 @@ class _NextAiToolsPageState extends State<NextAiToolsPage> {
           PageHead(
             'aitools-text'.i18n(),
             about: 'aitoolsintro-text'.i18n(),
-            tag: const _BetaTag(),
+            tag: const BetaTag(key: ValueKey('test-ai-workspace-beta-badge')),
           ),
           const SizedBox(height: 20),
           // Pro before the switch, which only people with Pro can see.
@@ -80,6 +81,7 @@ class _NextAiToolsPageState extends State<NextAiToolsPage> {
   Widget _withoutPro(BuildContext context) => DesignCard(
         padding: const EdgeInsets.fromLTRB(8, 10, 8, 24),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final tool in AiWorkspaceTool.values)
               DesignRow(
@@ -149,7 +151,7 @@ class _NextAiToolsPageState extends State<NextAiToolsPage> {
       subtitle: settings.isConfigured
           ? 'ai-workspace-shared-current-text'
               .i18n([settings.model, settings.endpoint])
-          : 'ai-workspace-shared-unset-text'.i18n(),
+          : 'ai-workspace-config-unset-text'.i18n(),
       onPressed: () async {
         await showAiWorkspaceSharedSettingsDialog(
           context: context,
@@ -169,7 +171,8 @@ class _NextAiToolsPageState extends State<NextAiToolsPage> {
       key: const ValueKey('test-workspace-setup-card'),
       icon: FluentIcons.bot_24_regular,
       tint: Tint.violet,
-      title: about,
+      title: 'ai-workspace-title'.i18n(),
+      about: about,
       button: FilledButton(
         key: const ValueKey('test-workspace-setup'),
         onPressed: _session.settingUp ? null : _session.setUp,
@@ -283,31 +286,4 @@ class _NextAiToolsPageState extends State<NextAiToolsPage> {
         ),
         onSubmit: (_) => _session.deleteSandbox(name),
       );
-}
-
-/// New, and still being tested. A name, so it is not translated.
-class _BetaTag extends StatelessWidget {
-  const _BetaTag();
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = DesignTokens.from(context);
-    return Tooltip(
-      message: 'beta-info-text'.i18n(),
-      child: Container(
-        key: const ValueKey('test-ai-workspace-beta-badge'),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: tokens.tint(Tint.violet),
-          borderRadius: BorderRadius.circular(7),
-        ),
-        child: Text('Beta',
-            semanticsLabel: 'beta-badge-label-text'.i18n(),
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: tokens.onTint)),
-      ),
-    );
-  }
 }

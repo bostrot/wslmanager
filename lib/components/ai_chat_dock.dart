@@ -16,6 +16,7 @@ import 'dart:math' as math;
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/components/ai_chat_look.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
 /// Builds the docked panel. [expanded] is the current state and
@@ -218,7 +219,7 @@ class AiChatDockHandle extends StatelessWidget {
                 curve: theme.animationCurve,
                 width: active ? 2 : 1,
                 height: double.infinity,
-                color: active ? theme.accentColor : surfaceBorderColor(context),
+                color: active ? theme.accentColor : ChatLook.of(context).line,
               ),
             ),
           );
