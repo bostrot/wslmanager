@@ -1151,6 +1151,8 @@
   "startedcontainer-text": "%s を開始しました",
   "stoppedcontainer-text": "%s を停止しました",
   "restartedcontainer-text": "%s を再起動しました",
+  "openport-text": "ポート %s を開く",
+  "openportfailed-text": "ブラウザーで %s を開けませんでした。",
   "resume-text": "再開",
   "resumedcontainer-text": "%s を再開しました",
   "deletedcontainer-text": "コンテナ %s を削除しました",

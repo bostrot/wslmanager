@@ -39,13 +39,15 @@ void main() {
     shell = FakeContainerShell();
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester,
+      {Future<bool> Function(Uri)? openUrl}) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(FluentApp(
       home: ScaffoldPage(
         content: ContainersPage(
-            service: ContainerService(shell: shell, isWindows: false)),
+            service: ContainerService(shell: shell, isWindows: false),
+            openUrl: openUrl),
       ),
     ));
     await tester.pumpAndSettle();
@@ -442,4 +444,60 @@ void main() {
     });
   });
 
+  group('opening a published port', () {
+    const ports = '0.0.0.0:8080->80/tcp, [::]:8080->80/tcp';
+    const button = ValueKey('test-container-open-web-8080');
+
+    testWidgets('hands its address to the browser', (tester) async {
+      shell.responses['docker ps'] =
+          psLine('a1', 'web', 'nginx', 'running', 'Up 2 hours', ports);
+      final opened = <String>[];
+      await pump(tester, openUrl: (url) async {
+        opened.add('$url');
+        return true;
+      });
+      await openRow(tester, 'web');
+
+      // One button, although the engine lists IPv4 and IPv6 separately.
+      expect(find.byKey(button), findsOneWidget);
+      await tester.tap(find.byKey(button));
+      await tester.pumpAndSettle();
+
+      expect(opened, ['http://localhost:8080']);
+      expect(messages, isEmpty);
+    });
+
+    testWidgets('says so when no browser opens', (tester) async {
+      shell.responses['docker ps'] =
+          psLine('a1', 'web', 'nginx', 'running', 'Up 2 hours', ports);
+      await pump(tester, openUrl: (_) async => throw Exception('no handler'));
+      await openRow(tester, 'web');
+      await tester.tap(find.byKey(button));
+      await tester.pumpAndSettle();
+
+      expect(messages.single, contains('openportfailed-text'));
+    });
+
+    testWidgets('is not offered while the container is stopped or paused',
+        (tester) async {
+      for (final state in ['exited', 'paused']) {
+        shell.responses['docker ps'] =
+            psLine('a1', 'web', 'nginx', state, '', ports);
+        await tester.pumpWidget(const SizedBox());
+        await pump(tester);
+        await openRow(tester, 'web');
+        expect(find.byKey(const ValueKey('test-container-logs-web')),
+            findsOneWidget);
+        expect(find.byKey(button), findsNothing);
+      }
+    });
+
+    testWidgets('goes to the remote host when the engine runs there',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'UseRemoteWSL': true, 'RemoteWSLTarget': 'me@winbox'});
+      prefs = await SharedPreferences.getInstance();
+      expect(ContainerService(shell: shell).remoteHost, 'winbox');
+    });
+  });
 }

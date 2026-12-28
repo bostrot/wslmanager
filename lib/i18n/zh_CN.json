@@ -1152,6 +1152,8 @@
   "startedcontainer-text": "已启动 %s",
   "stoppedcontainer-text": "已停止 %s",
   "restartedcontainer-text": "已重启 %s",
+  "openport-text": "打开端口 %s",
+  "openportfailed-text": "无法在浏览器中打开 %s。",
   "resume-text": "恢复运行",
   "resumedcontainer-text": "已恢复运行 %s",
   "deletedcontainer-text": "已删除容器 %s",

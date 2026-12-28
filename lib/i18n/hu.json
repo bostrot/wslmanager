@@ -1151,6 +1151,8 @@
   "startedcontainer-text": "%s elindítva",
   "stoppedcontainer-text": "%s leállítva",
   "restartedcontainer-text": "%s újraindítva",
+  "openport-text": "%s port megnyitása",
+  "openportfailed-text": "Nem sikerült megnyitni a böngészőben: %s",
   "resume-text": "Folytatás",
   "resumedcontainer-text": "%s folytatva",
   "deletedcontainer-text": "%s konténer törölve",

@@ -1151,6 +1151,8 @@
   "startedcontainer-text": "%s iniciado",
   "stoppedcontainer-text": "%s detenido",
   "restartedcontainer-text": "%s reiniciado",
+  "openport-text": "Abrir puerto %s",
+  "openportfailed-text": "No se pudo abrir %s en el navegador.",
   "resume-text": "Reanudar",
   "resumedcontainer-text": "%s reanudado",
   "deletedcontainer-text": "Contenedor %s eliminado",

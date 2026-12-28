@@ -1151,6 +1151,8 @@
   "startedcontainer-text": "%s başlatıldı",
   "stoppedcontainer-text": "%s durduruldu",
   "restartedcontainer-text": "%s yeniden başlatıldı",
+  "openport-text": "%s portunu aç",
+  "openportfailed-text": "%s tarayıcıda açılamadı.",
   "resume-text": "Sürdür",
   "resumedcontainer-text": "%s sürdürüldü",
   "deletedcontainer-text": "%s konteyneri silindi",
