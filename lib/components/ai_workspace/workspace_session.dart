@@ -295,6 +295,30 @@ class WorkspaceSession extends ChangeNotifier {
       errorKey == 'ai-workspace-vm-unreachable-text' ||
       errorKey == AiWorkspaceService.notProvisionedKey;
 
+  /// What the setup is for, and the name of its button. A VM that is merely
+  /// stopped, or up and silent over SSH, is not "not installed": say which
+  /// state it is in and what the button will do about it.
+  (String about, String label) get setupWords => switch (errorKey) {
+        'ai-workspace-vm-stopped-text' => (
+            'ai-workspace-start-vm-text'.i18n(),
+            'ai-workspace-start-vm-btn'.i18n(),
+          ),
+        'ai-workspace-vm-unreachable-text' => (
+            'ai-workspace-repair-text'.i18n(),
+            'ai-workspace-repair-btn'.i18n(),
+          ),
+        // Automatic setup is off in Settings, so the distro stays deleted
+        // until the user asks for it here.
+        AiWorkspaceService.notProvisionedKey => (
+            AiWorkspaceService.notProvisionedKey.i18n(),
+            'ai-workspace-setup-now-btn'.i18n(),
+          ),
+        _ => (
+            'ai-workspace-setup-text'.i18n(),
+            'ai-workspace-setup-btn'.i18n(),
+          ),
+      };
+
   Future<void> setUp() async {
     _change(() => settingUp = true);
     try {
@@ -324,6 +348,17 @@ class WorkspaceSession extends ChangeNotifier {
         ..addAll(AiWorkspaceTool.values);
     });
     await _initService();
+  }
+
+  /// Installs only after an install failed on a tool that is not there.
+  /// Anything else — a status probe that timed out, a stop or start of an
+  /// installed tool — is checked again instead: retrying those as an install
+  /// reinstalled tools that were there all along.
+  Future<void> retry(AiWorkspaceTool tool) {
+    final state = service.getState(tool);
+    return state != null && (!state.errorSticky || state.installPath != null)
+        ? dismissError(tool)
+        : install(tool);
   }
 
   Future<void> install(AiWorkspaceTool tool) async {

@@ -4,6 +4,7 @@ import 'package:plausible_analytics/navigator_observer.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
+import 'package:wsl2distromanager/design/ai/next_ai_tools_page.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/design/add/add_page.dart';
 import 'package:wsl2distromanager/design/add/add_vm_page.dart';
@@ -266,7 +267,10 @@ final router = GoRouter(
         GoRoute(
           path: '/ai-workspace',
           name: 'ai-workspace',
-          builder: (context, state) => const AiWorkspacePage(),
+          builder: (context, state) => perDesign(
+            classic: () => const AiWorkspacePage(),
+            next: () => const NextAiToolsPage(),
+          ),
         ),
 
         /// Create a new instance — a WSL distro when the active backend is

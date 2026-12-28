@@ -226,28 +226,7 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
   /// and boots it. Rendered in place of the tool cards, not the whole page.
   Widget _buildGuidedSetupCard(BuildContext context) {
     final accent = FluentTheme.of(context).accentColor;
-    // The same button drives all three cases, but a VM that is merely
-    // stopped, or up and silent over SSH, is not "not installed": the
-    // Home screen showed 'ai-workspace' running with an address while
-    // this page offered to download Debian and create it. Say which
-    // state it is in and what the button will do about it.
-    final String body;
-    final String label;
-    if (_session.errorKey == 'ai-workspace-vm-stopped-text') {
-      body = 'ai-workspace-start-vm-text'.i18n();
-      label = 'ai-workspace-start-vm-btn'.i18n();
-    } else if (_session.errorKey == 'ai-workspace-vm-unreachable-text') {
-      body = 'ai-workspace-repair-text'.i18n();
-      label = 'ai-workspace-repair-btn'.i18n();
-    } else if (_session.errorKey == AiWorkspaceService.notProvisionedKey) {
-      // Automatic setup is off in Settings, so the distro stays deleted
-      // until the user asks for it here.
-      body = AiWorkspaceService.notProvisionedKey.i18n();
-      label = 'ai-workspace-setup-now-btn'.i18n();
-    } else {
-      body = 'ai-workspace-setup-text'.i18n();
-      label = 'ai-workspace-setup-btn'.i18n();
-    }
+    final (body, label) = _session.setupWords;
     return _buildEnvironmentCard(
       key: const ValueKey('test-workspace-setup-card'),
       icon: Icon(FluentIcons.robot, size: 28, color: accent),
@@ -783,16 +762,8 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
                               : 'install-text'.i18n(),
                           enabled: !isBusy && !isChecking,
                           busy: _session.action[tool] == ToolAction.install,
-                          // Retry installs only after an install failed on
-                          // a tool that is not there. Anything else — a
-                          // status probe that timed out, a stop or start of
-                          // an installed tool — is checked again instead:
-                          // retrying those as an install reinstalled tools
-                          // that were there all along.
-                          onPressed: state?.status == ToolStatus.error &&
-                                  (!state!.errorSticky ||
-                                      state.installPath != null)
-                              ? () => _session.dismissError(tool)
+                          onPressed: state?.status == ToolStatus.error
+                              ? () => _session.retry(tool)
                               : () => _session.install(tool),
                         ),
                       if (state?.status == ToolStatus.stopped)
