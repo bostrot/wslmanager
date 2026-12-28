@@ -234,6 +234,7 @@ class _AddPageState extends State<AddPage> {
       value: draft.value,
       turnkey: draft.source == AddSource.linux && draft.turnkey,
       name: draft.name.text.trim(),
+      ownName: draft.nameEdited,
       user: _asksUser ? draft.user.text.trim() : '',
       place: _asksPlace ? draft.place.text.trim() : '',
       cloudInit: _asksCommands ? draft.cloudInit : '',
@@ -540,8 +541,8 @@ class _AddPageState extends State<AddPage> {
       NameRow(
         controller: _draft.name,
         wrong: _nameWrong,
-        // What `wsl` will call it, where that is not what is typed.
-        about: name.isNotEmpty && stored != name
+        // What `wsl` will call it, where that is not what the user typed.
+        about: _draft.nameEdited && stored != name
             ? 'namewillbe-text'.i18n([stored])
             : '',
         onChanged: (text) =>

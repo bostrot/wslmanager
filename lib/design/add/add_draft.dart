@@ -10,6 +10,7 @@ class AddRequest {
     required this.source,
     required this.value,
     required this.name,
+    this.ownName = false,
     this.turnkey = false,
     this.user = '',
     this.place = '',
@@ -22,6 +23,9 @@ class AddRequest {
   final String value;
   final bool turnkey;
   final String name;
+
+  /// Whether the user typed the name; if not, it goes with the source.
+  final bool ownName;
   final String user;
 
   /// The folder it goes to; empty for the usual one.
@@ -39,7 +43,7 @@ class AddDraft {
       ..source = request.source
       ..turnkey = request.turnkey
       ..cloudInit = request.cloudInit
-      ..nameEdited = true;
+      ..nameEdited = request.ownName;
     draft.name.text = request.name;
     draft.user.text = request.user;
     draft.place.text = request.place;
@@ -98,13 +102,13 @@ class AddDraft {
 class VmDraft {
   VmDraft();
 
-  factory VmDraft.of(VmCreateRequest request) {
+  factory VmDraft.of(VmCreateRequest request, {required bool ownName}) {
     final draft = VmDraft()
       ..macos = request.macos
       ..kind = request.bootKind
       ..recipe = request.recipeId
       ..cloudInit = request.cloudInitName
-      ..nameEdited = true
+      ..nameEdited = ownName
       ..more = true;
     draft.name.text = request.name;
     draft.user.text = request.user;

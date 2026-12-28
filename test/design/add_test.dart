@@ -146,6 +146,8 @@ void main() {
     final api = await pumpDesign(tester);
     await press(tester, 'test-add-instance');
     expect(textIn(tester, 'test-add-name'), 'Ubuntu-26.04');
+    // Nobody typed that name, so nothing is said about it.
+    expect(find.textContaining('Will be created as'), findsNothing);
     await press(tester, 'test-add-start');
 
     // Its row and its page are there at once.
@@ -602,6 +604,7 @@ void main() {
       expect(key('test-job-retry'), findsOneWidget);
       await press(tester, 'test-job-change');
       expect(textIn(tester, 'test-add-name'), 'Ubuntu-26.04-LTS');
+      expect(find.textContaining('Will be created as'), findsNothing);
       await closeDesign(tester);
     });
   });

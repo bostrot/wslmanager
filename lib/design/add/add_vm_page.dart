@@ -118,8 +118,9 @@ class _AddVmPageState extends State<AddVmPage> {
       _problem = problem;
     });
     if (problem != null) return;
+    final ownName = _draft.nameEdited;
     VmDraft.current = VmDraft();
-    startAddVm(request, backend, _controller);
+    startAddVm(request, backend, _controller, ownName: ownName);
   }
 
   @override
@@ -249,7 +250,7 @@ class _AddVmPageState extends State<AddVmPage> {
         NameRow(
           controller: draft.name,
           wrong: _nameWrong,
-          about: name.isNotEmpty && stored != name
+          about: draft.nameEdited && stored != name
               ? 'namewillbe-text'.i18n([stored])
               : '',
           onChanged: (text) =>

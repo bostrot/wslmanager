@@ -78,12 +78,13 @@ void startAdd(AddRequest request, WSLApi api, InstancesController controller) {
 
 /// The same for a virtual machine of the Mac.
 void startAddVm(
-    VmCreateRequest request, AppleVmApi api, InstancesController controller) {
+    VmCreateRequest request, AppleVmApi api, InstancesController controller,
+    {required bool ownName}) {
   final job = LongJob(
       item: request.instance, label: request.name.trim(), kind: JobKind.add)
-    ..retry = (() => startAddVm(request, api, controller))
+    ..retry = (() => startAddVm(request, api, controller, ownName: ownName))
     ..edit = (() {
-      VmDraft.current = VmDraft.of(request);
+      VmDraft.current = VmDraft.of(request, ownName: ownName);
       navigateGuarded('addinstance', path: '/addinstance');
     });
   _show(job, controller);
