@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
 import 'package:wsl2distromanager/api/pricing.dart';
@@ -93,6 +93,20 @@ void main() {
       expect(keyed('test-license-key-display'), findsOneWidget);
       expect(find.text(pretendKey), findsOneWidget);
       expect(keyed('test-license-store-button'), findsNothing);
+      await closeDesign(tester);
+    });
+
+    testWidgets('where the key is opens below one line', (tester) async {
+      await open(tester);
+      expect(keyed('test-license-device-privacy'), findsOneWidget);
+      expect(find.textContaining('Buy once'), findsNothing);
+      expect(find.textContaining('Paste the key'), findsNothing);
+      await tabTo(tester, 'test-license-where-key');
+      await sendEnter(tester);
+      expect(find.textContaining('Paste the key'), findsOneWidget);
+      await tester.tap(find.text('Where is my key?'));
+      await settle(tester, 2);
+      expect(find.textContaining('Paste the key'), findsNothing);
       await closeDesign(tester);
     });
 
@@ -255,6 +269,12 @@ void main() {
     await look('sale');
     await openPath(tester, '/license');
     await look('offer');
+    final where = find.descendant(
+        of: keyed('test-license-where-key'),
+        matching: find.byType(HyperlinkButton));
+    await tester.ensureVisible(where);
+    await tester.tap(where);
+    await look('where the key is');
     await typeInto(tester, 'test-license-key-field', pretendKey);
     await pressKey(tester, 'test-license-activate');
     await tester.pump(const Duration(seconds: 10));

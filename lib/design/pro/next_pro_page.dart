@@ -9,6 +9,7 @@ import 'package:wsl2distromanager/components/script_editor.dart';
 import 'package:wsl2distromanager/design/components/ask_card.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
+import 'package:wsl2distromanager/design/components/fold_line.dart';
 import 'package:wsl2distromanager/design/components/page.dart';
 import 'package:wsl2distromanager/design/components/page_head.dart';
 import 'package:wsl2distromanager/design/components/text_box.dart';
@@ -244,15 +245,16 @@ class _NextProPageState extends State<NextProPage> {
                 ),
         ),
         const SizedBox(height: 14),
-        Text(
-            activateDetailKeyFor(
-                    apple: _session.apple,
-                    storeSellsPro: _session.storeSellsPro)
-                .i18n(),
-            style: quiet),
-        const SizedBox(height: 6),
         Text('license-device-privacy-text'.i18n(),
             key: const ValueKey('test-license-device-privacy'), style: quiet),
+        const SizedBox(height: 6),
+        FoldLine(
+          key: const ValueKey('test-license-where-key'),
+          title: 'prowherekey-text'.i18n(),
+          text: activateDetailKeyFor(
+                  apple: _session.apple, storeSellsPro: _session.storeSellsPro)
+              .i18n(),
+        ),
       ]),
     );
   }
@@ -309,9 +311,12 @@ class _Offer extends StatelessWidget {
       ],
       const SizedBox(height: 10),
       _price(context),
-      const SizedBox(height: 8),
-      Text(route.detailKey.i18n(),
-          style: typography.caption?.copyWith(color: tokens.textQuiet)),
+      // The first says only what the list beside it says already.
+      if (!leading) ...[
+        const SizedBox(height: 8),
+        Text(route.detailKey.i18n(),
+            style: typography.caption?.copyWith(color: tokens.textQuiet)),
+      ],
       const SizedBox(height: 18),
       filled
           ? FilledButton(key: key, onPressed: buy, child: label)
