@@ -1,23 +1,14 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
-import 'package:re_editor/re_editor.dart';
 import 'package:wsl2distromanager/api/quick_actions.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/busy_button.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/snippets/snippet_draft.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/share_snippet_dialog.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 import 'package:wsl2distromanager/screens/actions_screen.dart' show Editor;
-
-/// The distros the community repo's scripts declare.
-const List<String> kKnownDistros = [
-  'Debian',
-  'Ubuntu',
-  'Alpine',
-  'Fedora',
-  'Arch',
-];
 
 /// Writes one snippet, in the shape the community repo expects.
 ///
@@ -36,97 +27,32 @@ class SnippetEditorPage extends StatefulWidget {
 }
 
 class _SnippetEditorPageState extends State<SnippetEditorPage> {
-  final _name = TextEditingController();
-  final _description = TextEditingController();
-  final _version = TextEditingController(text: '1.0.0');
-  final _author = TextEditingController();
-  final _license = TextEditingController(text: 'MIT');
-  final _git = TextEditingController();
-  final _content = CodeLineEditingController();
+  late final _draft = SnippetDraft(widget.existing);
   final _scroll = ScrollController();
-
-  final Set<String> _distros = {};
-  String? _error;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     plausible.event(page: 'snippet_editor');
-    final existing = widget.existing;
-    if (existing != null) {
-      _name.text = existing.name;
-      _description.text = existing.description;
-      if (existing.version.isNotEmpty) _version.text = existing.version;
-      _author.text = existing.author;
-      if (existing.license.isNotEmpty) _license.text = existing.license;
-      _git.text = existing.git;
-      _content.text = existing.content;
-      final raw = existing.distro;
-      if (raw is List) {
-        _distros.addAll(raw.map((e) => e.toString().trim()));
-      } else if (raw is String && raw.trim().isNotEmpty) {
-        _distros.add(raw.trim());
-      }
-    }
-    _author.text = _author.text.isEmpty
-        ? (prefs.getString('SnippetAuthor') ?? '')
-        : _author.text;
+    _draft.addListener(_changed);
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    for (final c in [_name, _description, _version, _author, _license, _git]) {
-      c.dispose();
-    }
+    _draft.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  QuickActionItem _buildItem() => QuickActionItem(
-        name: _name.text.trim(),
-        description: _description.text.trim(),
-        version: _version.text.trim(),
-        author: _author.text.trim(),
-        license: _license.text.trim(),
-        git: _git.text.trim(),
-        distro: _distros.length == 1 ? _distros.first : _distros.toList(),
-        // Carried over rather than rebuilt: the editor has no field for the
-        // `env:` block, and dropping it would cost an edited community
-        // snippet the descriptions its run dialog is built from.
-        env: widget.existing?.env ?? const [],
-        content: _content.text,
-      );
-
-  /// The name doubles as the folder name in the community repo, so it has to
-  /// survive as a path segment.
-  String? _validate() {
-    if (_name.text.trim().isEmpty) return 'snippetnamerequired-text'.i18n();
-    if (!RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(_name.text.trim())) {
-      return 'snippetnameinvalid-text'.i18n();
-    }
-    if (_content.text.trim().isEmpty) {
-      return 'snippetcontentrequired-text'.i18n();
-    }
-    return null;
-  }
-
   Future<void> _save() async {
-    final problem = _validate();
-    if (problem != null) {
-      setState(() => _error = problem);
-      return;
-    }
-    setState(() {
-      _error = null;
-      _saving = true;
-    });
-    final item = _buildItem();
-    QuickAction.addToPrefs(item);
-    // Remembered so the next snippet does not ask again.
-    if (item.author.isNotEmpty) {
-      await prefs.setString('SnippetAuthor', item.author);
-    }
+    if (_draft.store() == null) return;
+    setState(() => _saving = true);
+    await _draft.rememberAuthor();
     if (!mounted) return;
     setState(() => _saving = false);
     Notify.message('snippetsaved-text'.i18n(), severity: InfoBarSeverity.success);
@@ -134,14 +60,8 @@ class _SnippetEditorPageState extends State<SnippetEditorPage> {
   }
 
   Future<void> _share() async {
-    final problem = _validate();
-    if (problem != null) {
-      setState(() => _error = problem);
-      return;
-    }
-    final item = _buildItem();
-    QuickAction.addToPrefs(item);
-    if (!mounted) return;
+    final item = _draft.store();
+    if (item == null) return;
     await showDialog(
       context: context,
       builder: (_) => ShareSnippetDialog(item: item),
@@ -178,15 +98,15 @@ class _SnippetEditorPageState extends State<SnippetEditorPage> {
             _metadataCard(context),
             const SizedBox(height: 14),
             Editor(
-              contentController: _content,
+              contentController: _draft.content,
               scrollController: _scroll,
               lineNumbers: '',
               lineNum: 1,
             ),
-            if (_error != null)
+            if (_draft.error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8.0),
-                child: Text(_error!,
+                child: Text(_draft.error!,
                     key: const ValueKey('test-snippet-error'),
                     style: TextStyle(
                         color: destructiveColor(context), fontSize: 12)),
@@ -254,10 +174,10 @@ class _SnippetEditorPageState extends State<SnippetEditorPage> {
                     label: 'settingname-text'.i18n(),
                     child: TextBox(
                       key: const ValueKey('test-snippet-name'),
-                      controller: _name,
+                      controller: _draft.name,
                       placeholder: 'my-script',
                       onChanged: (_) {
-                        if (_error != null) setState(() => _error = null);
+                        _draft.clearError();
                       },
                     ),
                   ),
@@ -268,7 +188,7 @@ class _SnippetEditorPageState extends State<SnippetEditorPage> {
                     label: 'snippetmetaauthor-text'.i18n(),
                     child: TextBox(
                       key: const ValueKey('test-snippet-author'),
-                      controller: _author,
+                      controller: _draft.author,
                     ),
                   ),
                 ),
@@ -278,7 +198,7 @@ class _SnippetEditorPageState extends State<SnippetEditorPage> {
                     label: 'snippetdescription-text'.i18n(),
                     child: TextBox(
                       key: const ValueKey('test-snippet-description'),
-                      controller: _description,
+                      controller: _draft.description,
                       maxLines: 2,
                     ),
                   ),
@@ -289,7 +209,7 @@ class _SnippetEditorPageState extends State<SnippetEditorPage> {
                       : constraints.maxWidth,
                   child: InfoLabel(
                     label: 'snippetversion-text'.i18n(),
-                    child: TextBox(controller: _version),
+                    child: TextBox(controller: _draft.version),
                   ),
                 ),
                 SizedBox(
@@ -298,7 +218,7 @@ class _SnippetEditorPageState extends State<SnippetEditorPage> {
                       : constraints.maxWidth,
                   child: InfoLabel(
                     label: 'snippetlicense-text'.i18n(),
-                    child: TextBox(controller: _license),
+                    child: TextBox(controller: _draft.license),
                   ),
                 ),
                 SizedBox(
@@ -308,7 +228,7 @@ class _SnippetEditorPageState extends State<SnippetEditorPage> {
                   child: InfoLabel(
                     label: 'snippetgit-text'.i18n(),
                     child: TextBox(
-                      controller: _git,
+                      controller: _draft.git,
                       placeholder: 'https://github.com/...',
                     ),
                   ),
@@ -326,14 +246,9 @@ class _SnippetEditorPageState extends State<SnippetEditorPage> {
             children: [
               for (final distro in kKnownDistros)
                 Checkbox(
-                  checked: _distros.contains(distro),
-                  onChanged: (value) => setState(() {
-                    if (value ?? false) {
-                      _distros.add(distro);
-                    } else {
-                      _distros.remove(distro);
-                    }
-                  }),
+                  checked: _draft.distros.contains(distro),
+                  onChanged: (value) =>
+                      _draft.setDistro(distro, value ?? false),
                   content: Text(distro),
                 ),
             ],

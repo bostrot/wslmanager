@@ -16,11 +16,11 @@ import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/snippets/snippet_commands.dart';
 import 'package:wsl2distromanager/dialogs/backup_dialog.dart';
 import 'package:wsl2distromanager/dialogs/dialogs.dart';
 import 'package:wsl2distromanager/dialogs/file_transfer_dialog.dart';
 import 'package:wsl2distromanager/dialogs/guest_access_dialog.dart';
-import 'package:wsl2distromanager/dialogs/snippet_env_dialog.dart';
 import 'package:wsl2distromanager/nav/keyboard_shortcuts.dart';
 
 /// Why the last action on an instance did not work.
@@ -380,21 +380,11 @@ class InstanceActions {
 
   void runSnippet(BuildContext context, QuickActionItem snippet) =>
       once('snippet', () async {
-        plausible.event(name: "wsl_quickaction_run");
-        final user = prefs.getString('StartUser_$item');
-        // An Apple VM installed from an ISO has no key for the app yet; this
-        // installs it once instead of letting the Terminal window show
-        // "Permission denied".
-        if (!await ensureGuestAccess(context, api, item, user: user)) return;
-        if (!context.mounted) return;
         // Its metadata carries the environment the snippet wants; a local
         // snippet without any is read from the script itself
         // (bostrot/ai-tasks#99).
         final action = QuickAction().byName(snippet.name) ?? snippet;
-        final env = await askSnippetEnv(context, action);
-        if (env == null) return;
-        api.runCommands(item, snippet.content.split('\n'),
-            user: guestRunUser(item, user), env: env);
+        await runSnippetIn(context, api, item, action);
       });
 
   /// Give unused disk space back to the host, after asking: it stops the

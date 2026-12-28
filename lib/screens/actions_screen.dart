@@ -4,16 +4,12 @@ import 'package:localization/localization.dart';
 import 'package:re_editor/re_editor.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
-import 'package:wsl2distromanager/dialogs/base_dialog.dart';
-import 'package:wsl2distromanager/dialogs/guest_access_dialog.dart';
-import 'package:wsl2distromanager/dialogs/snippet_env_dialog.dart';
+import 'package:wsl2distromanager/components/script_editor.dart';
+import 'package:wsl2distromanager/components/snippets/snippet_commands.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 import 'package:wsl2distromanager/api/quick_actions.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
-import 'package:re_highlight/languages/bash.dart';
-import 'package:re_highlight/styles/atom-one-dark.dart';
-import 'package:re_highlight/styles/atom-one-light.dart';
 
 class QuickPage extends StatefulWidget {
   const QuickPage({Key? key, this.api}) : super(key: key);
@@ -53,25 +49,8 @@ class QuickPageState extends State<QuickPage> {
         for (final instance in _instances)
           MenuFlyoutItem(
             text: Text(distroLabel(instance)),
-            onPressed: () async {
-              plausible.event(name: "wsl_quickaction_run");
-              final api = widget.api ?? vmBackend();
-              final user = prefs.getString('StartUser_$instance');
-              // Apple VMs installed from an ISO get the app's SSH key
-              // installed here, once, before the snippet runs.
-              if (!await ensureGuestAccess(context, api, instance,
-                  user: user)) {
-                return;
-              }
-              if (!mounted) return;
-              // A snippet that declares or reads environment variables asks
-              // for them here instead of expecting the script to be edited
-              // first (bostrot/ai-tasks#99).
-              final env = await askSnippetEnv(context, action);
-              if (env == null) return;
-              api.runCommands(instance, action.content.split('\n'),
-                  user: guestRunUser(instance, user), env: env);
-            },
+            onPressed: () => runSnippetIn(
+                context, widget.api ?? vmBackend(), instance, action),
           ),
       ],
     );
@@ -417,31 +396,9 @@ class QuickPageState extends State<QuickPage> {
                             child: IconButton(
                               icon: Icon(FluentIcons.delete,
                                   color: destructiveColor(context)),
-                              onPressed: () {
-                                // A snippet is two SharedPreferences entries.
-                                // This asked "Delete instance … permanently? /
-                                // If you delete this Distro …" — the third
-                                // object to be offered the distro copy
-                                // (audit ST-54).
-                                dialog(
-                                    item: quickActions[i],
-                                    title: 'deletesnippetquestion-text'
-                                        .i18n([quickActions[i].name]),
-                                    body: 'deletesnippetbody-text'.i18n(),
-                                    submitText: 'delete-text'.i18n(),
-                                    submitInput: false,
-                                    submitStyle: ButtonStyle(
-                                      backgroundColor:
-                                          WidgetStateProperty.all(Colors.red),
-                                      foregroundColor:
-                                          WidgetStateProperty.all(Colors.white),
-                                    ),
-                                    onSubmit: (inputText) {
-                                      QuickAction.removeFromPrefs(
-                                          quickActions[i]);
-                                      setState(() {});
-                                    });
-                              },
+                              onPressed: () => confirmDeleteSnippet(
+                                  context, quickActions[i],
+                                  onDeleted: () => setState(() {})),
                             ),
                           ),
                         ),
@@ -588,35 +545,12 @@ class Editor extends StatelessWidget {
         padding: const EdgeInsets.all(4.0),
         height: MediaQuery.of(context).size.height * heightFactor,
         width: MediaQuery.of(context).size.width * 0.9,
-        child: CodeEditor(
-            key: editorKey,
-            hint: hint ?? '# ${'yourcodehere-text'.i18n()}',
-            indicatorBuilder:
-                (context, editingController, chunkController, notifier) {
-              return Row(
-                children: [
-                  DefaultCodeLineNumber(
-                    controller: editingController,
-                    notifier: notifier,
-                  ),
-                  DefaultCodeChunkIndicator(
-                      width: 20,
-                      controller: chunkController,
-                      notifier: notifier)
-                ],
-              );
-            },
-            style: CodeEditorStyle(
-              // The editor was pinned to the light syntax palette in both
-              // themes (audit ST-59).
-              codeTheme: CodeHighlightTheme(
-                  languages: languages ??
-                      {'bash': CodeHighlightThemeMode(mode: langBash)},
-                  theme: FluentTheme.of(context).brightness == Brightness.dark
-                      ? atomOneDarkTheme
-                      : atomOneLightTheme),
-            ),
-            controller: contentController),
+        child: ScriptEditor(
+          controller: contentController,
+          editorKey: editorKey,
+          hint: hint,
+          languages: languages,
+        ),
       ),
     );
   }
