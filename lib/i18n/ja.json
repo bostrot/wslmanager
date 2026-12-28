@@ -680,6 +680,7 @@
   "cleaningupprogress-text": "%s0 をクリーンアップしています: %s1",
   "cleanedupinstance-text": "%s をクリーンアップしました。",
   "dockeruidnoaccount-text": "インスタンスを作成しました。このイメージは、インスタンス内でログインできるアカウントのないユーザー ID で実行されるため、root で開きます。インスタンスの設定でユーザー名を選んでください。",
+  "dockersettingsunknown-text": "インスタンスを作成しました。ダウンロード済みイメージの設定を読み取れなかったため、root で、イメージの起動コマンドなしで開きます。どちらもインスタンスの設定で指定してください。",
   "unknownmanifest-text": "この Docker イメージはアプリが読み取れないマニフェスト形式です。",
   "extractinglayersall-text": "レイヤーを展開しています...",
   "exportinglocalimage-text": "ローカルの Docker イメージをエクスポートしています...",

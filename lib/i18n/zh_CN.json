@@ -681,6 +681,7 @@
   "cleaningupprogress-text": "正在清理 %s0：%s1",
   "cleanedupinstance-text": "已清理 %s。",
   "dockeruidnoaccount-text": "实例已创建。该镜像以一个在此实例中没有可登录账户的用户 ID 运行，因此会以 root 身份打开。请在实例设置中选择用户名。",
+  "dockersettingsunknown-text": "实例已创建。无法读取已下载镜像的设置，因此会以 root 身份打开，且不执行镜像的启动命令。请在实例设置中指定这两项。",
   "unknownmanifest-text": "该 Docker 镜像使用了应用无法读取的清单格式。",
   "extractinglayersall-text": "正在解压镜像层...",
   "exportinglocalimage-text": "正在导出本地 Docker 镜像...",

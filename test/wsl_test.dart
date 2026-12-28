@@ -1081,6 +1081,17 @@ systemd = true
       expect(mockShell.lastStartArguments, contains(';/bin/sh'));
       expect(mockShell.lastStartArguments, isNot(contains('--exec')));
     });
+
+    test('start() runs nothing of a start command on Windows itself', () async {
+      wslApi.start('Ubuntu', startCmd: 'run&calc; nginx -g daemon off;');
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      expect(
+          mockShell.lastStartArguments
+              .skipWhile((arg) => !arg.startsWith('run'))
+              .join(' '),
+          'run^&calc; nginx -g daemon off ;/bin/sh');
+    });
   });
 
   /// P05-08, P05-16, P05-23 — wsl.exe verbs the audit found missing entirely

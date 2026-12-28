@@ -32,12 +32,17 @@ int? dockerUserUid(String? raw) {
   return uid != null && uid >= 0 ? uid : null;
 }
 
+final RegExp _accountName = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9_.-]*$');
+
 /// The account a Docker `User` value names (`app`, `app:app`), or null when
 /// it is a uid or empty.
+///
+/// The image decides this text and it ends up on a command line, so anything
+/// that is not an account name counts as empty.
 String? dockerUserName(String? raw) {
   final user = _userPart(raw);
   if (user == null || int.tryParse(user) != null) return null;
-  return user;
+  return _accountName.hasMatch(user) ? user : null;
 }
 
 /// Remember an image's `User` for [instance]: a name as its start user, a uid

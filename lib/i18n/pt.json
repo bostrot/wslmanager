@@ -682,6 +682,7 @@
   "cleaningupprogress-text": "A limpar %s0: %s1",
   "cleanedupinstance-text": "%s foi limpo.",
   "dockeruidnoaccount-text": "Instância criada. A imagem é executada com um ID de utilizador sem uma conta com que esta instância possa iniciar sessão, por isso abre como root. Escolhe um nome de utilizador nas definições da instância.",
+  "dockersettingsunknown-text": "Instância criada. Não foi possível ler as definições da imagem transferida, por isso abre como root e sem o comando de arranque da imagem. Define ambos nas definições da instância.",
   "unknownmanifest-text": "Esta imagem Docker usa um formato de manifesto que a aplicação não consegue ler.",
   "extractinglayersall-text": "A extrair camadas...",
   "exportinglocalimage-text": "A exportar a imagem Docker local...",

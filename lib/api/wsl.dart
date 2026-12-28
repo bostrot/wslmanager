@@ -700,11 +700,7 @@ class WSLApi extends VmBackend {
       // the flattened argv, and that is what keeps the terminal window open
       // after startCmd finishes. Adding `--exec` here would exec `;/bin/sh`
       // as a literal argument instead. See lib/api/wsl_args.dart.
-      for (String cmd in splitShellArgs(startCmd)) {
-        wslArgs.add(cmd);
-      }
-      // Run shell to keep open
-      wslArgs.add(';/bin/sh');
+      wslArgs.addAll(startCommandArgs(startCmd));
     }
 
     // When remote, `args` must include the literal 'ssh' executable token:
@@ -752,7 +748,7 @@ class WSLApi extends VmBackend {
       return;
     }
 
-    await shell.start(executable, args,
+    await shell.start(executable, escapeCmdArgs(args),
         mode: ProcessStartMode.detached, runInShell: true);
     if (kDebugMode) {
       print("Done starting $distribution");
@@ -1653,7 +1649,8 @@ class WSLApi extends VmBackend {
           // `""` is the console title `start` would otherwise take the first
           // quoted argument for; `/wait` is what makes the exit code below
           // belong to the password prompt rather than to `start` itself.
-          Process result = await shell.start('start', ['', '/wait', ...args],
+          Process result = await shell.start(
+              'start', ['', '/wait', ...escapeCmdArgs(args)],
               mode: ProcessStartMode.normal, runInShell: true);
           exitCode = await result.exitCode;
         }

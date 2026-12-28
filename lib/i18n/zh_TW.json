@@ -681,6 +681,7 @@
   "cleaningupprogress-text": "正在清理 %s0：%s1",
   "cleanedupinstance-text": "已清理 %s。",
   "dockeruidnoaccount-text": "已建立執行個體。此映像檔以在此執行個體中沒有可登入帳戶的使用者 ID 執行，因此會以 root 身分開啟。請在執行個體設定中選擇使用者名稱。",
+  "dockersettingsunknown-text": "已建立執行個體。無法讀取已下載映像檔的設定，因此會以 root 身分開啟，且不執行映像檔的啟動命令。請在執行個體設定中指定這兩項。",
   "unknownmanifest-text": "此 Docker 映像檔使用應用程式無法讀取的資訊清單格式。",
   "extractinglayersall-text": "正在解壓縮映像層...",
   "exportinglocalimage-text": "正在匯出本機 Docker 映像檔...",

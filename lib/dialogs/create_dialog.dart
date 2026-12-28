@@ -280,6 +280,7 @@ Future<bool> createInstance(
       }
 
       if (isDownloaded) {
+        await docker.applySavedConfig(name, image, tag: tag);
         // Set distropath with distroName
         distroName = docker.filename(image, tag);
       }
@@ -509,6 +510,9 @@ Future<bool> createInstance(
           // Created, but `wsl` will open it as root rather than as the
           // account the image was built to run as.
           Notify.message('dockeruidnoaccount-text'.i18n(),
+              severity: InfoBarSeverity.warning);
+        } else if (isDockerImage && !docker.configKnown) {
+          Notify.message('dockersettingsunknown-text'.i18n(),
               severity: InfoBarSeverity.warning);
         } else {
           Notify.message('createdinstance-text'.i18n(),

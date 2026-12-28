@@ -680,6 +680,7 @@
   "cleaningupprogress-text": "Nettoyage de %s0 : %s1",
   "cleanedupinstance-text": "%s a été nettoyée.",
   "dockeruidnoaccount-text": "Instance créée. L’image s’exécute avec un ID utilisateur sans compte permettant de se connecter à cette instance, elle s’ouvre donc en root. Choisissez un nom d’utilisateur dans les paramètres de l’instance.",
+  "dockersettingsunknown-text": "Instance créée. Les paramètres de l’image téléchargée n’ont pas pu être lus, elle s’ouvre donc en root et sans la commande de démarrage de l’image. Définissez les deux dans les paramètres de l’instance.",
   "unknownmanifest-text": "Cette image Docker utilise un format de manifeste que l’application ne sait pas lire.",
   "extractinglayersall-text": "Extraction des couches...",
   "exportinglocalimage-text": "Export de l’image Docker locale...",

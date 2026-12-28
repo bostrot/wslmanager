@@ -45,6 +45,22 @@ void main() {
         expect(dockerUserName(raw), isNull, reason: '$raw');
       }
     });
+
+    test('text that is no account name is not used as one', () {
+      for (final raw in [
+        'x & calc',
+        'x&calc',
+        r'$(id)',
+        "o'neil",
+        'a;b',
+        '--exec',
+        'a"b',
+        'jörg',
+      ]) {
+        expect(dockerUserName(raw), isNull, reason: raw);
+      }
+      expect(dockerUserName('App.User-1'), 'App.User-1');
+    });
   });
 
   group('rememberImageUser', () {

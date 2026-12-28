@@ -680,6 +680,7 @@
   "cleaningupprogress-text": "%s0 tisztítása: %s1",
   "cleanedupinstance-text": "%s megtisztítva.",
   "dockeruidnoaccount-text": "A példány elkészült. A lemezkép olyan felhasználói azonosítóval fut, amelyhez nincs bejelentkezésre használható fiók ebben a példányban, ezért root felhasználóként nyílik meg. Válassz felhasználónevet a példány beállításaiban.",
+  "dockersettingsunknown-text": "A példány elkészült. A letöltött lemezkép beállításait nem sikerült beolvasni, ezért root felhasználóként és a lemezkép indítóparancsa nélkül nyílik meg. Mindkettőt a példány beállításaiban adhatod meg.",
   "unknownmanifest-text": "Ez a Docker-lemezkép olyan manifest formátumot használ, amelyet az alkalmazás nem tud olvasni.",
   "extractinglayersall-text": "Rétegek kibontása...",
   "exportinglocalimage-text": "Helyi Docker-lemezkép exportálása...",

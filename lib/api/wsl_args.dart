@@ -50,6 +50,9 @@
 // verbs (`--list`, `--import`, `--terminate`, `--mount`, …), where `--exec`
 // is not even valid.
 
+import 'package:wsl2distromanager/components/helpers.dart'
+    show splitShellArgs;
+
 /// The `wsl.exe` option that skips the distro's default shell and execs the
 /// remaining argv directly. `-e` is the short spelling; `--shell-type none`
 /// behaves identically but is newer and less widely supported.
@@ -99,6 +102,58 @@ List<String> wslShellArgs(
   String shell = 'bash',
 }) {
   return wslExecArgs(distro, [shell, '-c', script], user: user);
+}
+
+/// The arguments that run [startCmd] in the distro's default shell and leave
+/// a shell open behind it, for a terminal window.
+///
+/// A command may end in `;` of its own, as images write it (`daemon off;`).
+/// A second one behind it is a syntax error, and the window closed at once.
+List<String> startCommandArgs(String startCmd) {
+  final args = splitShellArgs(startCmd);
+  // A word with a space in it reaches the shell in quotes: its `;` is text.
+  while (args.isNotEmpty && !args.last.contains(RegExp(r'\s'))) {
+    final word = args.last.replaceFirst(RegExp(r';+$'), '');
+    if (word == args.last) break;
+    args.removeLast();
+    if (word.isNotEmpty) args.add(word);
+  }
+  if (args.isEmpty) return args;
+  // `&` ends a command as well.
+  final background = args.last.endsWith('&') && !args.last.endsWith('&&');
+  return [...args, background ? '/bin/sh' : ';/bin/sh'];
+}
+
+/// [args] for a `runInShell: true` start on Windows, so that cmd.exe passes
+/// on what it would otherwise act on.
+///
+/// dart:io quotes an argument for the program that receives it, not for the
+/// `cmd /c` in between: an `&` in a start command, which a Docker image may
+/// bring along, ended the `start` and ran the rest on Windows. cmd.exe takes
+/// `^` as an escape outside quotes only, and counts every `"` dart:io writes,
+/// the escaped ones too. `%` is active inside quotes as well and is kept by
+/// putting an expansion to nothing behind it.
+List<String> escapeCmdArgs(List<String> args) {
+  var quoted = false;
+  return [
+    for (final arg in args)
+      () {
+        final quotes = arg.contains(RegExp(r'[ \t"]'));
+        if (quotes) quoted = !quoted;
+        final out = StringBuffer();
+        for (final char in arg.split('')) {
+          if (char == '"') quoted = !quoted;
+          if (char == '%') {
+            out.write('%%cd:~,%');
+            continue;
+          }
+          if (!quoted && '&|<>^()'.contains(char)) out.write('^');
+          out.write(char);
+        }
+        if (quotes) quoted = !quoted;
+        return out.toString();
+      }(),
+  ];
 }
 
 /// In-distro paths this app is willing to interpolate into a shell script.
