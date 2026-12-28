@@ -35,7 +35,8 @@ String playbookRunCounts(PlaybookRun run) => playbookCounts(
 
 /// One playbook on its way to an instance, step by step.
 ///
-/// Leaving the page does not stop it: [open] finds the running one again.
+/// Leaving the page does not stop it: [open] finds the running one again, as
+/// long as the playbook still says the same.
 class PlaybookRunSession extends ToolSession {
   PlaybookRunSession._(this.playbook, VmBackend? api)
       : _api = api ?? vmBackend() {
@@ -57,7 +58,11 @@ class PlaybookRunSession extends ToolSession {
   }
 
   factory PlaybookRunSession.open(Playbook playbook, {VmBackend? api}) =>
-      _atWork[playbook.name] ?? PlaybookRunSession._(playbook, api);
+      switch (_atWork[playbook.name]) {
+        final atWork? when atWork.playbook.content == playbook.content =>
+          atWork,
+        _ => PlaybookRunSession._(playbook, api),
+      };
 
   static final Map<String, PlaybookRunSession> _atWork = {};
 
@@ -126,7 +131,7 @@ class PlaybookRunSession extends ToolSession {
       report = done;
       _tell(done, distroLabel(instance));
     } finally {
-      _atWork.remove(playbook.name);
+      if (_atWork[playbook.name] == this) _atWork.remove(playbook.name);
       change(() => running = false);
       if (!hasListeners && !isDisposed) dispose();
     }
