@@ -39,9 +39,10 @@ class AiWorkspaceSharedSettings {
   /// Model id as the endpoint knows it, e.g. `gpt-4o-mini`.
   final String model;
 
-  /// Empty for an endpoint that needs none (a local Ollama, say). An empty
-  /// key is never written, so a key a tool already holds survives an apply
-  /// that did not set one.
+  /// Empty for an endpoint that needs none (a local Ollama, say). A key a
+  /// tool already holds then survives an apply, but only while the tool
+  /// stays with the endpoint it has: a key belongs to the server it was
+  /// made for.
   final String apiKey;
 
   const AiWorkspaceSharedSettings({
@@ -98,6 +99,25 @@ class AiWorkspaceSharedSettings {
   @override
   int get hashCode => Object.hash(endpoint, model, apiKey);
 }
+
+/// Whether [current] and [next] are the same server. An address that cannot
+/// be read is not the same as any other.
+bool isSameServer(Object? current, String next) {
+  final a = Uri.tryParse(current is String ? current.trim() : '');
+  final b = Uri.tryParse(next.trim());
+  return a != null &&
+      b != null &&
+      a.host.isNotEmpty &&
+      a.scheme == b.scheme &&
+      a.host == b.host &&
+      a.port == b.port;
+}
+
+/// Whether [block], what a tool holds for the shared provider, is set to
+/// another server than [endpoint], so that its key has to go. Removing it is
+/// a null in the patch, which both writers read that way.
+bool _isForOtherServer(Object? block, String urlKey, String endpoint) =>
+    block is Map && !isSameServer(block[urlKey], endpoint);
 
 /// Whether [value] can sit on a shell line.
 ///
@@ -158,12 +178,22 @@ class _Binding {
   )? changes;
 
   /// A shell line for a tool whose settings only its CLI should write.
-  final String Function(AiWorkspaceSharedSettings settings)? command;
+  /// [sameServer] is whether the tool is on the settings' server already.
+  final String Function(AiWorkspaceSharedSettings settings, bool sameServer)?
+      command;
+
+  /// Prints the endpoint a [command] tool has now.
+  final String? endpointCommand;
 
   /// i18n key explaining a tool this cannot configure at all.
   final String? unsupportedReasonKey;
 
-  const _Binding({this.changes, this.command, this.unsupportedReasonKey});
+  const _Binding({
+    this.changes,
+    this.command,
+    this.endpointCommand,
+    this.unsupportedReasonKey,
+  });
 
   bool get supported => changes != null || command != null;
 }
@@ -188,12 +218,17 @@ final Map<AiWorkspaceTool, _Binding> _bindings = {
   // id with a dot in it (`gpt-4.1`) is a value rather than a key path;
   // the file writer merges maps, so models the user added stay.
   AiWorkspaceTool.openCode: _Binding(
-    changes: (settings, _) => {
+    changes: (settings, current) => {
       'provider.$kSharedProviderId.npm': '@ai-sdk/openai-compatible',
       'provider.$kSharedProviderId.name': kSharedProviderName,
       'provider.$kSharedProviderId.options.baseURL': settings.endpoint,
       if (settings.apiKey.isNotEmpty)
-        'provider.$kSharedProviderId.options.apiKey': settings.apiKey,
+        'provider.$kSharedProviderId.options.apiKey': settings.apiKey
+      else if (_isForOtherServer(
+          valueAtPath(current, ['provider', kSharedProviderId, 'options']),
+          'baseURL',
+          settings.endpoint))
+        'provider.$kSharedProviderId.options.apiKey': null,
       'provider.$kSharedProviderId.models': {
         settings.model: {'name': settings.model},
       },
@@ -208,8 +243,9 @@ final Map<AiWorkspaceTool, _Binding> _bindings = {
   // the list sent is the one the tool holds plus this model, never less.
   AiWorkspaceTool.openClaw: _Binding(
     changes: (settings, current) {
-      final existing = valueAtPath(
-          current, ['models', 'providers', kSharedProviderId, 'models']);
+      final provider =
+          valueAtPath(current, ['models', 'providers', kSharedProviderId]);
+      final existing = provider is Map ? provider['models'] : null;
       final kept = existing is List
           ? existing.where((entry) =>
               entry is! Map || entry['id'] != settings.model)
@@ -217,7 +253,10 @@ final Map<AiWorkspaceTool, _Binding> _bindings = {
       return {
         'models.providers.$kSharedProviderId': {
           'baseUrl': settings.endpoint,
-          if (settings.apiKey.isNotEmpty) 'apiKey': settings.apiKey,
+          if (settings.apiKey.isNotEmpty)
+            'apiKey': settings.apiKey
+          else if (_isForOtherServer(provider, 'baseUrl', settings.endpoint))
+            'apiKey': null,
           'api': 'openai-completions',
           'models': [...kept, _openClawModelEntry(settings.model)],
         },
@@ -232,7 +271,12 @@ final Map<AiWorkspaceTool, _Binding> _bindings = {
   // the `OPENAI_*` variables are read by its `openai-api` provider only, so
   // they are not what a custom endpoint wants.
   AiWorkspaceTool.hermesAgent: _Binding(
-    command: (settings) => [
+    // The one line of the file this asks about; the key itself is not read.
+    endpointCommand: r"awk '/^[^ #]/{m=/^model:/} m && /^ +base_url:/"
+        r"{print $2; exit}' ${HERMES_HOME:-$HOME/.hermes}/config.yaml",
+    command: (settings, sameServer) => [
+      // First, so that no step in between pairs it with the new address.
+      if (!sameServer) "hermes config set model.api_key ''",
       'hermes config set model.provider custom',
       'hermes config set model.base_url ${shellQuote(settings.endpoint)}',
       'hermes config set model.default ${shellQuote(settings.model)}',
@@ -295,8 +339,29 @@ class AiWorkspaceSharedSettingsService {
           AiWorkspaceSharedSettings settings) =>
       Future.wait(installedTools().map((tool) => applyTo(tool, settings)));
 
+  /// The last apply per tool. Static, since every page builds a service.
+  static final Map<AiWorkspaceTool, Future<SharedSettingsResult>> _applies =
+      {};
+
   /// Applies [settings] to one tool. Never throws: a refusal is a result.
+  ///
+  /// One after the other per tool: two at once could leave it with the
+  /// address of one and the key of the other.
   Future<SharedSettingsResult> applyTo(
+    AiWorkspaceTool tool,
+    AiWorkspaceSharedSettings settings,
+  ) {
+    final before = _applies[tool];
+    final apply = before == null
+        ? _applyTo(tool, settings)
+        : before.then((_) => _applyTo(tool, settings));
+    _applies[tool] = apply;
+    return apply.whenComplete(() {
+      if (identical(_applies[tool], apply)) _applies.remove(tool);
+    });
+  }
+
+  Future<SharedSettingsResult> _applyTo(
     AiWorkspaceTool tool,
     AiWorkspaceSharedSettings settings,
   ) async {
@@ -325,8 +390,18 @@ class AiWorkspaceSharedSettingsService {
         final document = await _config.load(tool, pullSchema: false);
         await _config.save(tool, changes(settings, document.values));
       } else {
+        // A failed read is an unknown server, so not the same one.
+        final endpoint = await _workspace.runInWorkspace(
+          binding.endpointCommand!,
+          timeout: const Duration(seconds: 30),
+        );
         final result = await _workspace.runInWorkspace(
-          binding.command!(settings),
+          binding.command!(
+              settings,
+              endpoint.isSuccess &&
+                  isSameServer(
+                      endpoint.stdout.trim().replaceAll(RegExp('[\'"]'), ''),
+                      settings.endpoint)),
           timeout: const Duration(seconds: 60),
         );
         if (!result.isSuccess) {

@@ -267,7 +267,8 @@ void main() {
 
     final script = shell.scriptContaining('hermes config set');
     expect(script, contains("model.base_url 'http://ollama.lan:11434/v1'"));
-    expect(script, isNot(contains('api_key')));
+    expect(script, contains("model.api_key ''"),
+        reason: 'no key from another address stays behind');
     expect(find.byKey(const ValueKey('test-ai-shared-result-hermesAgent')),
         findsOneWidget);
   });
