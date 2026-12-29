@@ -15,14 +15,14 @@ Aus dem eingebauten Katalog installieren oder ein eigenes rootfs importieren. In
 SCHNELLER STARTEN
 
 Jedes Docker-Image als Distribution verwenden – Docker selbst ist nicht nötig. Instanz hinzufügen, „Docker-Image“ wählen und den Namen eingeben: Die App lädt es von Docker Hub oder einer anderen Registry.
-Das Image liegt schon in Ihrem eigenen Docker? Dann „Lokales Docker-Image“ wählen.
+Das Image liegt schon in Ihrem eigenen Docker? Dann dort „Auf diesem PC“ wählen.
 Eine eingerichtete Distribution als portable .wsl-Datei verpacken, die sich auf jedem Rechner installieren lässt.
 Einrichtungsbefehle als Snippets speichern und auf jeder Instanz ausführen.
 Eigene rootfs-Quellen hinzufügen.
 
 CONTAINER (EXPERIMENTELL)
 
-Die Container auf Ihrem Rechner direkt neben Ihren Instanzen sehen und steuern: WSLs eigene Container-Engine (wslc, ab WSL 2.9.3 enthalten), Docker und Podman, alle zugleich. Container aus einem Image erstellen, starten, stoppen, neu starten und entfernen und ihre Logs verfolgen. Die App installiert nichts, sie steuert die Engine, die Sie schon haben. Einschalten unter Einstellungen > Experimentelle Funktionen.
+Die Container auf Ihrem Rechner direkt neben Ihren Instanzen sehen und steuern: WSLs eigene Container-Engine (wslc, ab WSL 2.9.3 enthalten), Docker und Podman, alle zugleich. Container aus einem Image erstellen, starten, stoppen, neu starten und entfernen und ihre Logs verfolgen. Die App installiert nichts, sie steuert die Engine, die Sie schon haben. Einschalten unter Weitere Werkzeuge > Noch im Test.
 
 WINDOWS ON ARM
 

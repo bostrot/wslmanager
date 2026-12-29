@@ -41,12 +41,12 @@ back what customers see afterwards.
 
 ## What changed against the live listing (2026-11-29)
 
-- **WSL containers.** The Containers page (Settings → Experimental features)
+- **WSL containers.** The Containers page (More tools → Still being tested)
   drives WSL's own `wslc` engine next to Docker and Podman. New section and
   feature bullet; the intro names it.
 - **Docker images.** Both ways in are named the way the app names them:
-  *Docker image* (pulled from a registry, no Docker needed) and *Local Docker
-  image* (an image already in the user's Docker).
+  *Docker image* (pulled from a registry, no Docker needed) and *On this
+  PC* (an image already in the user's Docker).
 - **Windows on Arm.** On an Arm PC the catalogue and Docker imports fetch
   Arm64 images. The Store package is x64 only today (the Store page says
   "x64"); it runs on Arm through emulation, so the text promises Arm64
