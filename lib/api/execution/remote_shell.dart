@@ -26,7 +26,8 @@ class RemoteShell implements Shell {
     required String targetHost,
     List<String> Function()? sshOptionsBuilder,
   }) : _targetHost = targetHost,
-       _sshOptionsBuilder = sshOptionsBuilder ?? getSshClientOptions;
+       _sshOptionsBuilder =
+           sshOptionsBuilder ?? (() => getSshClientOptions(targetHost));
 
   @override
   Future<io.ProcessResult> run(

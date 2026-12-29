@@ -1,14 +1,34 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:wsl2distromanager/api/process_reaper.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
 
-/// Shared SSH client options for remote WSL connections.
-List<String> getSshClientOptions() {
-  final tmpDir = Directory.systemTemp.path;
-  final controlPath = p.join(tmpDir, 'wsl2dm_ssh_mux.sock');
+/// The longest socket path ssh can open: 104 bytes on macOS (108 on Linux)
+/// with the final zero, less the 17 ssh appends while it creates the socket.
+const int _maxControlPath = 104 - 1 - 17;
+
+/// The socket through which the commands for [target] share one connection,
+/// or null when the temp folder's path is too long for one.
+///
+/// ssh does not compare the target with an open socket: whatever comes in
+/// goes to the PC it was opened for. So each target has a socket of its own.
+/// ssh's `%C` would be too long for the limit in the temp folder of macOS.
+String? _sshControlPath(String target) {
+  final hash = sha256.convert(utf8.encode(target.trim())).toString();
+  final path = p.join(
+      Directory.systemTemp.path, 'wsl2dm-${hash.substring(0, 16)}.sock');
+  return utf8.encode(path).length <= _maxControlPath || Platform.isWindows
+      ? path
+      : null;
+}
+
+/// SSH client options for the remote WSL connection to [target], which must
+/// be the one the command line names.
+List<String> getSshClientOptions(String target) {
+  final controlPath = _sshControlPath(target);
   return <String>[
     '-o',
     'BatchMode=yes',
@@ -16,12 +36,14 @@ List<String> getSshClientOptions() {
     'PasswordAuthentication=no',
     '-o',
     'KbdInteractiveAuthentication=no',
+    if (controlPath != null) ...[
+      '-o',
+      'ControlMaster=auto',
+      '-o',
+      'ControlPersist=10m',
+    ],
     '-o',
-    'ControlMaster=auto',
-    '-o',
-    'ControlPersist=10m',
-    '-o',
-    'ControlPath=$controlPath',
+    'ControlPath=${controlPath ?? 'none'}',
     '-o',
     'ServerAliveInterval=30',
     '-o',
@@ -43,7 +65,7 @@ List<String> sshRemoteCommand(
   bool allocateTty = false,
 }) {
   return <String>[
-    ...getSshClientOptions(),
+    ...getSshClientOptions(target),
     if (allocateTty) '-tt',
     '--',
     target,
@@ -55,7 +77,7 @@ List<String> sshRemoteCommand(
 /// [target]; see [remotePowerShellScript] for the failure contract.
 List<String> sshRemotePowerShell(String target, String script) {
   return <String>[
-    ...getSshClientOptions(),
+    ...getSshClientOptions(target),
     '--',
     target,
     ...remotePowerShellScript(script),

@@ -240,7 +240,7 @@ class WSLApi extends VmBackend {
 
   String get _remoteTarget => host.target;
 
-  List<String> get _sshClientOptions => getSshClientOptions();
+  List<String> get _sshClientOptions => getSshClientOptions(_remoteTarget);
 
   String get _remoteRootPath => 'C:\\wsl2dm';
 
