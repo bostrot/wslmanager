@@ -1,16 +1,17 @@
 import 'package:flutter/foundation.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
+import 'package:wsl2distromanager/design/design_note.dart';
 
 /// The two looks of the app. They share the logic, the settings store and the
 /// dialogs; a design only decides how a page is laid out.
 enum AppDesign { classic, next }
 
-/// Whether people can use the new design. While false, everybody gets
-/// [AppDesign.classic] and nothing in the app mentions a choice.
-///
-/// `--dart-define=NEW_DESIGN=true` opens it for a developer's own run.
-const bool kNewDesignReady = bool.fromEnvironment('NEW_DESIGN');
+/// Whether people can use the new design. When false, everybody gets
+/// [AppDesign.classic] and nothing in the app mentions a choice:
+/// `--dart-define=NEW_DESIGN=false`.
+const bool kNewDesignReady =
+    bool.fromEnvironment('NEW_DESIGN', defaultValue: true);
 
 /// Which design the user has picked.
 class DesignChoice {
@@ -45,6 +46,7 @@ class DesignChoice {
     if (!canChoose || design == current) return false;
     if (!await UnsavedChangesGuard.confirmLeave()) return false;
     await prefs.setString(prefKey, design.name);
+    DesignNote.dismiss();
     changed.value++;
     return true;
   }

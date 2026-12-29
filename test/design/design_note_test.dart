@@ -1,0 +1,106 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wsl2distromanager/components/constants.dart';
+import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/design/design_note.dart';
+import 'package:wsl2distromanager/design/shell/next_shell.dart';
+import 'package:wsl2distromanager/main.dart';
+import 'package:wsl2distromanager/nav/router.dart';
+
+import 'page_checks.dart';
+import 'support.dart';
+
+/// What somebody sees who had the app before the new design.
+void main() {
+  setUpAll(loadDesignFonts);
+
+  /// Starts with what the version before has left: nothing about a design.
+  Future<void> start(WidgetTester tester, {bool knownBefore = true}) async {
+    await tester.pumpWidget(const SizedBox());
+    await prefs.remove(DesignChoice.prefKey);
+    await prefs.remove(DesignNote.prefKey);
+    if (!knownBefore) await prefs.remove('version');
+    DesignNote.started(knownBefore ? currentVersion : null);
+    await tester.pumpWidget(const WSLManager());
+    await settle(tester);
+  }
+
+  testWidgets('starts with the new design and the note', (tester) async {
+    await pumpDesign(tester);
+    await start(tester);
+    expect(find.byType(NextShell), findsOneWidget);
+    expect(keyed('test-design-note'), findsOneWidget);
+    await pressKey(tester, 'test-design-note-close');
+    expect(keyed('test-design-note'), findsNothing);
+    DesignNote.started(currentVersion);
+    await settle(tester);
+    expect(keyed('test-design-note'), findsNothing);
+    await closeDesign(tester);
+  });
+
+  testWidgets('the note stays until it is closed', (tester) async {
+    await pumpDesign(tester);
+    await start(tester);
+    DesignNote.started('some later one');
+    await settle(tester);
+    expect(keyed('test-design-note'), findsOneWidget);
+    DesignNote.dismiss();
+    await closeDesign(tester);
+  });
+
+  testWidgets('leads to the choice, and is done then', (tester) async {
+    await pumpDesign(tester);
+    await start(tester);
+    await pressKey(tester, 'test-design-note-button');
+    expect(router.state.uri.path, '/settings');
+    expect(keyed('test-design-note'), findsNothing);
+    await pressKey(tester, 'test-design-classic');
+    expect(find.byType(NextShell), findsNothing);
+    await closeDesign(tester);
+  });
+
+  testWidgets('a new install hears nothing, also after its first update',
+      (tester) async {
+    await pumpDesign(tester);
+    await start(tester, knownBefore: false);
+    expect(keyed('test-design-note'), findsNothing);
+    DesignNote.started(currentVersion);
+    await settle(tester);
+    expect(keyed('test-design-note'), findsNothing);
+    await closeDesign(tester);
+  });
+
+  for (final language in appLanguages) {
+    testWidgets('fits in $language', (tester) async {
+      for (final (size, text) in const [
+        (Size(1180, 760), 1.0),
+        (Size(700, 500), 1.0),
+        (Size(1180, 760), 2.0),
+        (Size(700, 500), 2.0),
+      ]) {
+        await pumpDesign(tester, size: size, text: text, language: language);
+        await start(tester);
+        expect(keyed('test-design-note-button'), findsOneWidget);
+        expect(takeProblems(tester), isEmpty, reason: '$size x$text');
+        await tester.pumpWidget(const SizedBox());
+      }
+      DesignNote.dismiss();
+      await closeDesign(tester);
+    });
+  }
+
+  for (final (name, dark, size) in const [
+    ('light', false, Size(1180, 760)),
+    ('dark', true, Size(1180, 760)),
+    ('small', false, Size(700, 500)),
+  ]) {
+    testWidgets('picture $name', (tester) async {
+      await pumpDesign(tester, dark: dark, size: size);
+      await start(tester);
+      await expectPicture(tester, 'design-note-$name');
+      DesignNote.dismiss();
+      await closeDesign(tester);
+    });
+  }
+}

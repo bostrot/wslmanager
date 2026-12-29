@@ -13,6 +13,7 @@ import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/design/design_note.dart';
 import 'package:wsl2distromanager/dialogs/ai_consent_dialog.dart';
 import 'package:wsl2distromanager/dialogs/changelog_dialog.dart';
 import 'package:wsl2distromanager/dialogs/firststart_dialog.dart';
@@ -34,6 +35,7 @@ initRoot(NotifyMessage statusMsg) async {
   // download (see storeGrandfathers). Moving this write earlier would erase
   // that evidence.
   String? version = prefs.getString('version');
+  DesignNote.started(version);
   String? lastChangelogVersion = prefs.getString('LastChangelogVersion');
   recordAppLaunch();
 

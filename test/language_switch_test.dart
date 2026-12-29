@@ -19,6 +19,7 @@ import 'mocks.dart';
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({
+      'Design': 'classic',
       'version': currentVersion,
       'LastChangelogVersion': currentVersion,
       AiService.enabledPrefKey: false,

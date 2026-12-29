@@ -20,6 +20,7 @@ void main() {
   setUp(() async {
     dataDir = Directory.systemTemp.createTempSync('status-announcer');
     SharedPreferences.setMockInitialValues({
+      'Design': 'classic',
       'version': currentVersion,
       'LastChangelogVersion': currentVersion,
       'LastMotd': DateTime.now().toIso8601String().substring(0, 10),

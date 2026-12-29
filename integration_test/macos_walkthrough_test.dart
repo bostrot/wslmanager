@@ -69,6 +69,7 @@ void main() {
     // barrier would otherwise swallow every tap (see AGENTS.md); DataPath
     // isolates the VM store; language pins the strings the finders use.
     SharedPreferences.setMockInitialValues({
+      'Design': 'classic',
       'version': currentVersion,
       'LastChangelogVersion': currentVersion,
       'DataPath': dataDir.path,

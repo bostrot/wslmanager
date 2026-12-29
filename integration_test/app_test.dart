@@ -15,7 +15,7 @@ void main() {
 
   group('App Launch', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });
@@ -59,7 +59,7 @@ void main() {
 
   group('Navigation', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });
@@ -116,7 +116,7 @@ void main() {
 
   group('Home Page', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });
@@ -149,6 +149,7 @@ void main() {
       // bostrot/ai-tasks#98; answered yes here, so neither the first-start
       // question nor a hidden toggle gets in the way.
       SharedPreferences.setMockInitialValues({
+        'Design': 'classic',
         'version': currentVersion,
         'LastChangelogVersion': currentVersion,
         AiService.enabledPrefKey: true,
@@ -211,7 +212,7 @@ void main() {
 
   group('Dark Mode', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });
@@ -231,7 +232,7 @@ void main() {
 
   group('License Screen', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });
@@ -272,7 +273,7 @@ void main() {
 
   group('Create Instance Dialog', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });
@@ -349,7 +350,7 @@ void main() {
 
   group('Settings Page', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });
@@ -375,7 +376,7 @@ void main() {
 
   group('End-to-End Full Flow', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });

@@ -17,8 +17,8 @@ import 'package:wsl2distromanager/design/home/instance_menu.dart';
 import 'package:wsl2distromanager/design/home/job_view.dart';
 import 'package:wsl2distromanager/design/home/list_state.dart';
 import 'package:wsl2distromanager/design/instances_controller.dart';
+import 'package:wsl2distromanager/design/shell/column_note.dart';
 import 'package:wsl2distromanager/design/shell/destinations.dart';
-import 'package:wsl2distromanager/design/pro/sale_note_card.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
 import 'package:wsl2distromanager/nav/keyboard_shortcuts.dart';
 
@@ -246,7 +246,7 @@ class InstanceColumnState extends State<InstanceColumn> {
           ],
           Expanded(child: _list(context, _wideEdges)),
           const SizedBox(height: 8),
-          SaleNoteCard(
+          ColumnNote(
               margin: _wideEdges.add(const EdgeInsets.only(bottom: 8))),
           // The distributions keep their half.
           ConstrainedBox(
@@ -373,7 +373,7 @@ class InstanceColumnState extends State<InstanceColumn> {
             ),
           ),
           const SizedBox(height: 8),
-          const SaleNoteCard(
+          const ColumnNote(
               symbolOnly: true, margin: EdgeInsets.only(bottom: 6)),
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: 190 * grow),
@@ -427,7 +427,7 @@ class InstanceColumnState extends State<InstanceColumn> {
           ]),
         ),
         const SizedBox(height: 12),
-        SaleNoteCard(margin: _fullEdges.add(const EdgeInsets.only(bottom: 12))),
+        ColumnNote(margin: _fullEdges.add(const EdgeInsets.only(bottom: 12))),
         Expanded(child: _list(context, _fullEdges)),
       ]),
     );

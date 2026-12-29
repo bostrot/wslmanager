@@ -582,7 +582,7 @@ void main() {
         router.go('/');
         await tester.pumpWidget(const SizedBox());
       }
-      if (kNewDesignReady) expect(missing, isEmpty);
+      expect(missing, isEmpty);
       await closeDesign(tester);
     });
   }
