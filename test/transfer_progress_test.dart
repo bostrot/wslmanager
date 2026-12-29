@@ -202,30 +202,70 @@ void main() {
       final future = WSLApi(shell: shell)
           .export('Work', target, onProgress: seen.add);
       await Future<void>.delayed(Duration.zero);
-      File(target).writeAsBytesSync(List.filled(2048, 0));
+      final written = '${dir.path}/.unfinished-Work.ext4';
+      File(written).writeAsBytesSync(List.filled(2048, 0));
       process.exit(0);
       await future;
 
-      expect(shell.lastCommand, ['wsl', '--export', 'Work', target]);
+      expect(shell.lastCommand, ['wsl', '--export', 'Work', written]);
+      expect(File(target).lengthSync(), 2048);
+      expect(File(written).existsSync(), isFalse);
       expect(seen, isNotEmpty);
       expect(seen.every((p) => p.phase == TransferPhase.exporting), isTrue);
     });
 
-    test('a cancel kills the export and deletes the partial file', () async {
+    test('a cancel deletes the partial file and keeps the older archive',
+        () async {
       final process = ControlledProcess();
       shell.processFactory = () => process;
       final target = '${dir.path}/Work.ext4';
+      File(target).writeAsStringSync('older');
       final signal = CancelSignal();
 
       final future = WSLApi(shell: shell).export('Work', target,
           onProgress: (_) {}, cancelSignal: signal);
       await Future<void>.delayed(Duration.zero);
-      File(target).writeAsBytesSync(List.filled(2048, 0));
+      File(shell.lastCommand.last).writeAsBytesSync(List.filled(2048, 0));
       signal.cancel();
 
       await expectLater(future, throwsA(isA<CancelledException>()));
       expect(process.killCount, greaterThan(0));
-      expect(File(target).existsSync(), isFalse);
+      expect(File(target).readAsStringSync(), 'older');
+      expect(dir.listSync().whereType<File>(), hasLength(1));
+    });
+
+    for (final failure in ['fails', 'writes nothing']) {
+      test('an export that $failure keeps the older archive', () async {
+        final process = ControlledProcess();
+        shell.processFactory = () => process;
+        final target = File('${dir.path}/Work.ext4')
+          ..writeAsStringSync('older');
+
+        final future = WSLApi(shell: shell)
+            .export('Work', target.path, onProgress: (_) {});
+        await Future<void>.delayed(Duration.zero);
+        // WSL opens the file it is given at once, and says so when it fails.
+        File(shell.lastCommand.last).writeAsStringSync('');
+        process.exit(failure == 'fails' ? 1 : 0);
+
+        await expectLater(future, throwsA(isA<Exception>()));
+        expect(target.readAsStringSync(), 'older');
+        expect(dir.listSync().whereType<File>(), hasLength(1));
+      });
+    }
+
+    test('what a crash left behind does not pass for an export', () async {
+      final process = ControlledProcess();
+      shell.processFactory = () => process;
+      File('${dir.path}/.unfinished-Work.ext4').writeAsStringSync('half');
+
+      final future = WSLApi(shell: shell)
+          .export('Work', '${dir.path}/Work.ext4', onProgress: (_) {});
+      await Future<void>.delayed(Duration.zero);
+      process.exit(0);
+
+      await expectLater(future, throwsA(isA<Exception>()));
+      expect(dir.listSync().whereType<File>(), isEmpty);
     });
   });
 
@@ -260,6 +300,17 @@ void main() {
               .whereType<File>()
               .where((f) => f.path.endsWith('.ext4')),
           isEmpty);
+    });
+
+    test('a copy leaves an archive in the folder of the instance alone',
+        () async {
+      final archive = File(getInstancePath('Work').file('Work.ext4'))
+        ..writeAsStringSync('older');
+
+      await WSLApi(shell: shell).copy('Work', 'Work-2');
+
+      expect(archive.readAsStringSync(), 'older');
+      expect(archive.parent.listSync(), hasLength(1));
     });
   });
 

@@ -115,6 +115,15 @@ void main() {
     expect(prefs.getStringList('templates'), ['test']);
   });
 
+  test('an archive still being written is not a template yet', () {
+    File('${tempDir.path}/templates/.unfinished-half.ext4')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('half');
+    File('${tempDir.path}/templates/whole.ext4').writeAsStringSync('whole');
+
+    expect(templates.getTemplates(), ['whole']);
+  });
+
   test('saveTemplate handles duplicate names', () async {
     await templates.saveTemplate('test');
     await templates.saveTemplate('test');

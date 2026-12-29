@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:localization/localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
+import 'package:wsl2distromanager/api/ai_workspace/config_schema.dart';
 import 'package:wsl2distromanager/api/ai_workspace/config_service.dart';
 import 'package:wsl2distromanager/api/ai_workspace/runtime.dart';
 import 'package:wsl2distromanager/api/ai_workspace/service.dart';
@@ -292,6 +293,7 @@ void main() {
           'openclaw.json',
           'AIWS_CONFIG_PATH:\$HOME/.openclaw/openclaw.json\n'
               '{"models": {"providers": {"$kSharedProviderId": {"apiKey": "old",'
+              ' "baseUrl": "${_settings.endpoint}",'
               ' "models": [{"id": "gpt-4.1", "name": "gpt-4.1"},'
               ' {"id": "o3", "name": "o3"}]}}}}\n'));
       install(AiWorkspaceTool.openClaw);
@@ -334,21 +336,110 @@ void main() {
           reason: 'a double quote reaches bash literally on Windows');
     });
 
-    test('an empty key leaves the key a tool already holds alone', () async {
-      install(AiWorkspaceTool.openClaw);
-      install(AiWorkspaceTool.hermesAgent);
+    group('an empty key', () {
       const withoutKey = AiWorkspaceSharedSettings(
           endpoint: 'https://llm.example.com/v1', model: 'gpt-4.1');
 
-      await service.applyTo(AiWorkspaceTool.openClaw, withoutKey);
-      await service.applyTo(AiWorkspaceTool.hermesAgent, withoutKey);
+      /// Installs the three tools as they are after an apply with [url].
+      void toolsOn(String url) {
+        install(AiWorkspaceTool.openCode);
+        install(AiWorkspaceTool.openClaw);
+        install(AiWorkspaceTool.hermesAgent);
+        shell.responses.addAll([
+          MapEntry(
+              'cat \$HOME/.config/opencode/opencode.jsonc',
+              'AIWS_CONFIG_PATH:\$HOME/.config/opencode/opencode.jsonc\n'
+                  '{"provider": {"$kSharedProviderId": {"options":'
+                  ' {"baseURL": "$url", "apiKey": "old"}}}}\n'),
+          MapEntry(
+              'cat \$HOME/.openclaw/openclaw.json',
+              'AIWS_CONFIG_PATH:\$HOME/.openclaw/openclaw.json\n'
+                  '{"models": {"providers": {"$kSharedProviderId":'
+                  ' {"baseUrl": "$url", "apiKey": "old"}}}}\n'),
+          MapEntry('awk', '$url\n'),
+        ]);
+      }
 
-      final patch = shell.decodedPayload('openclaw config patch --stdin');
-      final provider = ((patch['models'] as Map)['providers']
-          as Map)[kSharedProviderId] as Map<String, dynamic>;
-      expect(provider.containsKey('apiKey'), isFalse);
-      expect(shell.scriptContaining('hermes config set'),
-          isNot(contains('api_key')));
+      Map<String, dynamic> openCodeOptions() =>
+          valueAtPath(shell.decodedPayload('opencode.jsonc.aiws-new'),
+                  ['provider', kSharedProviderId, 'options'])
+              as Map<String, dynamic>;
+
+      Map<String, dynamic> openClawProvider() =>
+          valueAtPath(shell.decodedPayload('openclaw config patch --stdin'),
+              ['models', 'providers', kSharedProviderId])
+              as Map<String, dynamic>;
+
+      test('leaves the key a tool holds for the same server alone', () async {
+        toolsOn('https://llm.example.com/v2');
+
+        await service.applyToAll(withoutKey);
+
+        expect(openCodeOptions(),
+            {'baseURL': withoutKey.endpoint, 'apiKey': 'old'});
+        expect(openClawProvider().containsKey('apiKey'), isFalse);
+        expect(shell.scriptContaining('hermes config set'),
+            isNot(contains('api_key')));
+      });
+
+      test('takes the key for another server out of every tool', () async {
+        toolsOn('https://other.example.com/v1');
+
+        await service.applyToAll(withoutKey);
+
+        expect(openCodeOptions(), {'baseURL': withoutKey.endpoint});
+        // A null in the patch is what deletes a key there.
+        expect(openClawProvider(), containsPair('apiKey', null));
+        final script = shell.scriptContaining('hermes config set');
+        expect(script, contains("hermes config set model.api_key ''"));
+        expect(script.indexOf('model.api_key'),
+            lessThan(script.indexOf('model.base_url')),
+            reason: 'gone before the tool has the new address');
+      });
+
+      test('takes the key out when the address in use cannot be read',
+          () async {
+        install(AiWorkspaceTool.hermesAgent);
+        shell.failures['awk'] = 'no such file';
+
+        await service.applyTo(AiWorkspaceTool.hermesAgent, withoutKey);
+
+        expect(shell.scriptContaining('hermes config set'),
+            contains("hermes config set model.api_key ''"));
+      });
+    });
+
+    test('two applies to one tool run one after the other', () async {
+      install(AiWorkspaceTool.hermesAgent);
+      const next = AiWorkspaceSharedSettings(
+          endpoint: 'http://localhost:11434/v1', model: 'llama3');
+
+      await Future.wait([
+        service.applyTo(AiWorkspaceTool.hermesAgent, _settings),
+        service.applyTo(AiWorkspaceTool.hermesAgent, next),
+      ]);
+
+      final steps = [
+        for (final script in shell.scripts)
+          if (script.contains('awk'))
+            'read'
+          else if (script.contains(_settings.endpoint))
+            'first'
+          else if (script.contains(next.endpoint))
+            'second'
+      ];
+      expect(steps, ['read', 'first', 'read', 'second']);
+    });
+
+    test('the same server is told by scheme, name and port', () {
+      const endpoint = 'https://llm.example.com/v1';
+      expect(isSameServer('https://llm.example.com:443', endpoint), isTrue);
+      expect(isSameServer('https://LLM.example.com/other', endpoint), isTrue);
+      expect(isSameServer('http://llm.example.com/v1', endpoint), isFalse);
+      expect(isSameServer('https://llm.example.com:8443/v1', endpoint), isFalse);
+      expect(isSameServer('https://example.com/v1', endpoint), isFalse);
+      expect(isSameServer('', endpoint), isFalse);
+      expect(isSameServer(null, endpoint), isFalse);
     });
 
     test('Open WebUI is skipped with a reason rather than attempted', () async {
