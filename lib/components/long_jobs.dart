@@ -3,6 +3,7 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/transfer_progress.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 
@@ -42,11 +43,16 @@ class LongJob extends ChangeNotifier {
     this.label = '',
     this.user = '',
     this.waiting = false,
-  })  : _item = item,
+    WslHost? host,
+  })  : host = host ?? WslHost.current,
+        _item = item,
         _steps = List.of(steps),
         _cancelSignal = cancelSignal;
 
   final JobKind kind;
+
+  /// The PC it works on; another one can have a distribution of that name.
+  final WslHost host;
 
   /// What the distribution is called on screen, where nothing has stored
   /// that yet.
@@ -182,9 +188,19 @@ class LongJobs extends ChangeNotifier {
   /// Newest first.
   List<LongJob> get all => List.unmodifiable(_jobs);
 
-  /// The job on [item], or null.
-  LongJob? of(String item) =>
-      _jobs.where((job) => job.item == item).firstOrNull;
+  /// The job on [item] of [host], the chosen PC unless said; or null.
+  LongJob? of(String item, [WslHost? host]) => _on(item, host).firstOrNull;
+
+  Iterable<LongJob> _on(String item, WslHost? host) {
+    final pc = host ?? WslHost.chosen;
+    return _jobs.where((job) => job.item == item && job.host == pc);
+  }
+
+  /// What is taken on the chosen PC by something that is being made.
+  Iterable<String> get itemsHere => [
+        for (final job in _jobs)
+          if (!job.failed && job.host == WslHost.chosen) job.item,
+      ];
 
   /// What would be cut off if the app ended now.
   Iterable<LongJob> get unfinished =>
@@ -192,14 +208,14 @@ class LongJobs extends ChangeNotifier {
 
   /// Whether something works on [item] now, so that its buttons wait. Classic
   /// keeps to its own guard alone.
-  bool isAtWork(String item) =>
-      DesignChoice.isNext &&
-      _jobs.any((job) => job.item == item && !job.failed);
+  bool isAtWork(String item, [WslHost? host]) =>
+      DesignChoice.isNext && _on(item, host).any((job) => !job.failed);
 
   void begin(LongJob job) {
     if (_jobs.contains(job)) return;
     // Its last try is no longer of interest.
-    _jobs.removeWhere((old) => old.failed && old.item == job.item);
+    _jobs.removeWhere((old) =>
+        old.failed && old.item == job.item && old.host == job.host);
     _jobs.insert(0, job);
     job.addListener(notifyListeners);
     notifyListeners();

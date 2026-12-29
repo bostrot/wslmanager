@@ -4,6 +4,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:system_info2/system_info2.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/wslconfig.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/wsl_size.dart';
@@ -238,6 +239,16 @@ class WslConfigNumber {
   final String warning;
 }
 
+/// How a [WslConfigDraft.save] went.
+enum WslConfigSave {
+  /// What was changed is in the file, or there was nothing to write.
+  saved,
+
+  /// The file is no longer the one that was read; nothing was written.
+  changed,
+  failed,
+}
+
 /// `%UserProfile%\.wslconfig` while it is being edited.
 class WslConfigDraft {
   /// What each control shows, by key. Classic keeps two app preferences in
@@ -269,18 +280,48 @@ class WslConfigDraft {
     'General Data Location',
   };
 
+  static bool isAppPreference(String name) => _appPreferences.contains(name);
+
   TextEditingController controller(String name) =>
       controllers[name] ??= TextEditingController();
 
   String text(String name) => controllers[name]?.text.trim() ?? '';
 
-  Future<void> load(WSLApi api) async {
-    file = await api.readWslConfig();
-    final settings = file?.flatten() ?? <String, String>{};
-    _loaded = Map<String, String>.from(settings);
-    settings.forEach((key, value) {
-      controllers[key] = TextEditingController(text: value);
-    });
+  /// Where the values are from. They are only ever written back there: the
+  /// app can have moved on to another PC since.
+  WSLApi? _api;
+
+  WslHost? get host => _api?.host;
+
+  /// The last one asked for counts, not the last to answer.
+  int _asked = 0;
+
+  /// With [keepEdits], something typed while it is read keeps the PC of
+  /// before on the page. False when it was not taken over.
+  Future<bool> load(WSLApi api, {bool keepEdits = false}) async {
+    final asked = ++_asked;
+    final read = await api.readWslConfig();
+    if (asked != _asked || keepEdits && isDirty) return false;
+    _api = api;
+    _show(read);
+    return true;
+  }
+
+  Future<void> loadAgain() async {
+    final api = _api;
+    if (api != null) await load(api);
+  }
+
+  /// With [written], what was typed since then stays.
+  void _show(WslConfigFile? read, {Map<String, String>? written}) {
+    file = read;
+    _loaded = read?.flatten() ?? <String, String>{};
+    for (final key in {..._edits.keys, ..._loaded.keys}) {
+      final value = _loaded[key] ?? '';
+      final shown = controller(key);
+      if (written != null && shown.text != (written[key] ?? '')) continue;
+      if (shown.text != value) shown.text = value;
+    }
   }
 
   bool get isDirty => _edits.entries
@@ -299,19 +340,26 @@ class WslConfigDraft {
 
   /// Writes back only what the user actually changed — see
   /// [applyWslConfigEdits], which is where the diff and its reasoning live.
-  /// False when the file could not be written.
-  Future<bool> save(WSLApi api) async {
-    final now = file;
-    if (now == null) return true;
-    // A copy: what was not written must not come along with the next save.
-    final next = WslConfigFile.parse(now.serialize());
-    final loaded = Map<String, String>.from(_loaded);
-    if (applyWslConfigEdits(next, loaded, _edits) == 0) return true;
-    if (!await api.writeWslConfig(next)) return false;
-    file = next;
-    _loaded = loaded;
-    return true;
+  ///
+  /// An editor may have changed the file since it was read. That is not
+  /// touched before the user has said so with [anyway]; even then only their
+  /// own changes go into the file as it is now.
+  Future<WslConfigSave> save({bool anyway = false}) async {
+    final read = file, api = _api;
+    if (read == null || api == null || !isDirty) return WslConfigSave.saved;
+    final edits = _edits;
+    final next = await api.readWslConfig();
+    if (next == null) return WslConfigSave.failed;
+    if (!anyway && _text(next) != _text(read)) return WslConfigSave.changed;
+    applyWslConfigEdits(next, Map.of(_loaded), edits);
+    if (!await api.writeWslConfig(next)) return WslConfigSave.failed;
+    _show(next, written: edits);
+    return WslConfigSave.saved;
   }
+
+  /// PowerShell ends what it prints with a line break of its own.
+  static String _text(WslConfigFile file) =>
+      file.serialize().replaceAll('\r\n', '\n').trimRight();
 
   /// A `.wslconfig` boolean read the way WSL reads it: an absent key means the
   /// key's documented default, not `false`. Used for the conditional
@@ -379,6 +427,7 @@ class WslConfigDraft {
   }
 
   void dispose() {
+    _asked++;
     for (final controller in controllers.values) {
       controller.dispose();
     }

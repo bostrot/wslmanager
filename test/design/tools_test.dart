@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
@@ -112,6 +113,23 @@ void main() {
       await settle(tester);
       expect(Templates().getTemplates(), ['node-base']);
       expect(keyed('test-template-bare'), findsNothing);
+      await closeDesign(tester);
+    });
+
+    testWidgets('say so when the file cannot be renamed', (tester) async {
+      await pumpDesign(tester);
+      await pretendTemplates();
+      Directory(Templates().getTemplateFilePath('bare')).createSync();
+      await openPath(tester, '/templates');
+      await pressKey(tester, 'test-template-more-plain');
+      await pressKey(tester, 'test-template-edit');
+      await typeInto(tester, 'test-template-name', 'bare');
+      await pressKey(tester, 'test-template-save');
+      await settle(tester);
+      expect(takeProblems(tester), isEmpty);
+      expect(keyed('test-template-wrong'), findsOneWidget);
+      expect(find.textContaining('could not be renamed'), findsOneWidget);
+      expect(Templates().getTemplates(), contains('plain'));
       await closeDesign(tester);
     });
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
@@ -32,6 +33,7 @@ import 'package:wsl2distromanager/components/settings/ai_key_settings.dart';
 import 'package:wsl2distromanager/components/settings/language_setting.dart';
 import 'package:wsl2distromanager/components/settings/mcp_settings.dart';
 import 'package:wsl2distromanager/components/settings/remote_wsl.dart';
+import 'package:wsl2distromanager/components/settings/save_wsl_config.dart';
 import 'package:wsl2distromanager/components/settings/settings_actions.dart';
 import 'package:wsl2distromanager/components/settings/text_preference.dart';
 import 'package:wsl2distromanager/components/settings/update_settings.dart';
@@ -40,6 +42,7 @@ import 'package:wsl2distromanager/components/settings/wsl_config_settings.dart';
 import 'package:wsl2distromanager/components/settings/wsl_version_settings.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/components/windows_terminal_settings_section.dart';
+import 'package:wsl2distromanager/components/wsl_conf_settings.dart';
 import 'package:wsl2distromanager/components/wsl_size.dart';
 import 'package:wsl2distromanager/design/design_switch.dart';
 import 'package:wsl2distromanager/dialogs/wsl_version_dialog.dart';
@@ -206,6 +209,34 @@ class SettingsPageState extends State<SettingsPage> {
     UnsavedChangesGuard.release(_confirmLeave);
   }
 
+  /// Takes over [_savedDraft] what was read from the file, and nothing else:
+  /// the rest of the page may still be waiting for Save.
+  void _wslConfigLoaded() {
+    for (final entry in _settings.entries) {
+      if (WslConfigDraft.isAppPreference(entry.key)) continue;
+      entry.value
+        ..removeListener(_onDraftChanged)
+        ..addListener(_onDraftChanged);
+      _savedDraft['wslconfig:${entry.key}'] = entry.value.text;
+    }
+    _onDraftChanged();
+    if (mounted) setState(() {});
+  }
+
+  /// The values are of the PC the app used before.
+  Future<void> _followHost() async {
+    if (_wslConfig.host == WslHost.chosen || _wslConfig.isDirty) return;
+    if (!await _wslConfig.load(wslApiBuilder(), keepEdits: true)) return;
+    if (!mounted) return;
+    if (_wslConfig.file == null) {
+      Notify.message('wslconfigwritefailed-text'.i18n(),
+          severity: InfoBarSeverity.error);
+    }
+    _wslConfigLoaded();
+    // Changed back while that was read.
+    return _followHost();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -258,7 +289,7 @@ class SettingsPageState extends State<SettingsPage> {
   }
 
   void readData() async {
-    await _wslConfig.load(WSLApi());
+    await _wslConfig.load(wslApiBuilder());
     if (!mounted) return;
     if (_wslConfig.file == null) {
       // Unreadable, not empty. Every control still renders, but Save is a
@@ -457,6 +488,13 @@ class SettingsPageState extends State<SettingsPage> {
       return false;
     }
 
+    // First, as this is the one that may ask: Cancel then leaves all as it is.
+    // It goes to the PC the values were read from, whatever is chosen below.
+    final config = await saveWslConfig(context, _wslConfig);
+    if (!mounted) return false;
+    if (config == WslConfigSaved.loadedAgain) _wslConfigLoaded();
+    if (config == WslConfigSaved.no) return false;
+
     plausible.event(name: "global_settings_saved");
     _preferenceControllers.forEach((preference, controller) {
       preference.write(controller.text,
@@ -477,9 +515,6 @@ class SettingsPageState extends State<SettingsPage> {
         _settings['General Data Location']?.text ?? '',
         keepWhenEmpty: true);
 
-    if (!await _wslConfig.save(WSLApi())) {
-      Notify.message('wslconfigwritefailed-text'.i18n());
-    }
     hasPushed = false;
     _applyLanguage(_draftLanguage, persist: true);
     _markSaved();
@@ -490,6 +525,7 @@ class SettingsPageState extends State<SettingsPage> {
     // navigating back (ST-03). It confirms in place instead.
     Notify.message('settingssaved-text'.i18n(),
         severity: InfoBarSeverity.success);
+    unawaited(_followHost());
     return true;
   }
 

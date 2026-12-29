@@ -51,6 +51,7 @@ class Templates {
       final cancelSignal = CancelSignal();
       final job = LongJob(
           item: name,
+          host: wslApi.host,
           kind: JobKind.template,
           label: title,
           steps: const [JobStep.export],
@@ -78,6 +79,7 @@ class Templates {
     } else {
       final job = LongJob(
           item: name,
+          host: wslApi.host,
           kind: JobKind.template,
           label: title,
           steps: const [JobStep.export]);

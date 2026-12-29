@@ -49,6 +49,7 @@ void startAdd(AddRequest request, WSLApi api, InstancesController controller) {
   final template = request.source == AddSource.template;
   final job = LongJob(
     item: item,
+    host: api.host,
     label: request.name,
     kind: JobKind.add,
     user: request.user,
@@ -82,7 +83,10 @@ void startAddVm(
     VmCreateRequest request, AppleVmApi api, InstancesController controller,
     {required bool ownName}) {
   final job = LongJob(
-      item: request.instance, label: request.name.trim(), kind: JobKind.add)
+      item: request.instance,
+      host: api.host,
+      label: request.name.trim(),
+      kind: JobKind.add)
     ..retry = (() => startAddVm(request, api, controller, ownName: ownName))
     ..edit = (() {
       VmDraft.current = VmDraft.of(request, ownName: ownName);

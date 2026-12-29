@@ -206,6 +206,7 @@ Future<bool> createInstance(
   final shown = job ??
       LongJob(
           item: sanitizeDistroName(nameController.text),
+          host: api.host,
           label: nameController.text,
           kind: JobKind.add,
           user: userController.text.trim(),

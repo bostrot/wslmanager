@@ -11,6 +11,7 @@ import 'package:wsl2distromanager/api/shell.dart';
 import 'package:wsl2distromanager/api/updater.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/dialogs/update_dialog.dart';
 
 import 'i18n_helper.dart';
@@ -634,4 +635,99 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ContentDialog), findsNothing);
   });
+
+  group('an update while something is at work', () {
+    late _PretendUpdater updater;
+    late int quits;
+
+    Future<void> begin(WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+      final before = quitForUpdate;
+      quits = 0;
+      quitForUpdate = () => quits++;
+      addTearDown(() => quitForUpdate = before);
+      addTearDown(longJobs.reset);
+      updater = _PretendUpdater();
+      late BuildContext context;
+      await tester.pumpWidget(FluentApp(
+        home: Builder(builder: (c) {
+          context = c;
+          return const SizedBox.shrink();
+        }),
+      ));
+      unawaited(showUpdateDialog(
+          const UpdateInfo(
+              version: '9.9.9',
+              releaseUrl: '',
+              asset: ReleaseAsset(name: 'a-setup.exe', url: 'pretend')),
+          service: updater,
+          hostContext: context));
+      await tester.pumpAndSettle();
+    }
+
+    Finder key(String name) => find.byKey(ValueKey(name));
+
+    Future<void> press(WidgetTester tester, String name) async {
+      await tester.tap(key(name));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    for (final kind in [JobKind.add, JobKind.copy]) {
+      testWidgets('asks before the installer ends the app, ${kind.name}',
+          (tester) async {
+        await begin(tester);
+        final job = LongJob(item: 'Debian', kind: kind);
+        longJobs.begin(job);
+        await press(tester, 'test-update-install');
+        expect(key('test-quit-question'), findsOneWidget);
+        expect(find.textContaining('Debian'), findsOneWidget);
+        await press(tester, 'test-quit-stay');
+        await tester.pump(const Duration(seconds: 2));
+        expect(updater.calls, ['download']);
+        expect(quits, 0);
+
+        // The file is there already.
+        longJobs.end(job);
+        await press(tester, 'test-update-install');
+        expect(key('test-quit-question'), findsNothing);
+        await tester.pump(const Duration(seconds: 2));
+        expect(updater.calls, ['download', 'pending', 'install']);
+        expect(quits, 1);
+      });
+    }
+
+    testWidgets('goes on when that is what the user wants', (tester) async {
+      await begin(tester);
+      longJobs.begin(LongJob(item: 'Debian', kind: JobKind.backup));
+      await press(tester, 'test-update-install');
+      await press(tester, 'test-quit-anyway');
+      await tester.pump(const Duration(seconds: 2));
+      expect(updater.calls, ['download', 'pending', 'install']);
+      expect(quits, 1);
+    });
+  });
+}
+
+class _PretendUpdater extends UpdateService {
+  final List<String> calls = [];
+
+  @override
+  Future<File> download(UpdateInfo info,
+      {void Function(double progress)? onProgress,
+      CancelToken? cancelToken}) async {
+    calls.add('download');
+    return File('pretend-setup.exe');
+  }
+
+  @override
+  Future<void> markPending(String version, File file) async =>
+      calls.add('pending');
+
+  @override
+  Future<bool> install(File file) async {
+    calls.add('install');
+    return true;
+  }
 }

@@ -115,7 +115,7 @@ class ListItemState extends State<ListItem> {
 
   void _armGuard() {
     _guardTimer?.cancel();
-    final left = actionGuard.timeLeft(widget.item,
+    final left = actionGuard.timeLeft(api.host.key(widget.item),
         running: isRunning(widget.item, widget.running));
     _guardTimer = left == null
         ? null

@@ -626,6 +626,7 @@ class _Run {
 
   late final LongJob _job = LongJob(
     item: names.first,
+    host: service.backend.host,
     label: names.first,
     kind: restoring ? JobKind.restore : JobKind.backup,
     steps: restoring
@@ -644,6 +645,7 @@ class _Run {
       final leave = CancelSignal();
       _waiting[name] = LongJob(
           item: name,
+          host: _job.host,
           label: name,
           kind: _job.kind,
           waiting: true,
@@ -713,7 +715,8 @@ class _Run {
         await work((step) => _job.tell(_statusLine(step), loading: true));
     for (final entry in outcome.failed.entries) {
       final name = entry.key.isEmpty ? names.first : entry.key;
-      final failed = LongJob(item: name, label: name, kind: _job.kind);
+      final failed = LongJob(
+          item: name, host: _job.host, label: name, kind: _job.kind);
       failed.retry = () {
         longJobs.end(failed);
         _Run(

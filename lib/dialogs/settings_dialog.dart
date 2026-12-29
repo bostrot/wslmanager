@@ -306,6 +306,7 @@ Column settingsColumn(
 /// Moves the disk of [item] to a folder the user picks: the settings of a
 /// distribution in Classic, its menu in the new design.
 void moveInstance(String item) => actionGuard.once('$item/move', () async {
+              final guarded = WslHost.current.key(item);
               // Pick directory
               String? selectedDirectory =
                   await pickFolderPath(
@@ -336,7 +337,7 @@ void moveInstance(String item) => actionGuard.once('$item/move', () async {
                     foregroundColor: WidgetStateProperty.all(Colors.white),
                   ),
                   submitInput: false,
-                  onSubmit: (inputText) => actionGuard.run(item, 'move', () async {
+                  onSubmit: (inputText) => actionGuard.run(guarded, 'move', () async {
                     // No Cancel: stopping a move half way is the state the
                     // move itself works hard never to leave a distro in.
                     final status = TransferStatus(

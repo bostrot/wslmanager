@@ -188,12 +188,12 @@ void main() {
     await draft.load(api);
     draft.controllers['memory']!.text = '4GB';
     api.configWritable = false;
-    expect(await draft.save(api), isFalse);
+    expect(await draft.save(), WslConfigSave.failed);
     expect(draft.isDirty, isTrue);
     draft.revert();
     api.configWritable = true;
     draft.controllers['processors']!.text = '2';
-    expect(await draft.save(api), isTrue);
+    expect(await draft.save(), WslConfigSave.saved);
     expect(draft.isDirty, isFalse);
     expect(api.config, '[wsl2]\nmemory=8GB\nprocessors = 2\n');
   });
@@ -298,11 +298,14 @@ void main() {
           isNotNull);
       api.failure = null;
       await pressKey(tester, 'test-cloud-deploy');
-      final name = find.byType(EditableText).first;
-      await tester.enterText(name, 'my-own-name');
+      await typeInto(tester, 'test-cloud-server-name', 'my-own-name');
       await openPath(tester, '/');
       await openPath(tester, '/cloud');
-      expect(find.text('my-own-name'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: keyed('test-cloud-server-name'),
+              matching: find.text('my-own-name')),
+          findsOneWidget);
       await closeDesign(tester);
     });
   });

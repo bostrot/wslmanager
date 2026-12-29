@@ -54,7 +54,7 @@ copyDialog(item, {BuildContext? hostContext}) async {
         }
         return null;
       },
-      onSubmit: (inputText) => actionGuard.run(item, 'copy', () async {
+      onSubmit: (inputText) => actionGuard.run(api.host.key(item), 'copy', () async {
         // The same sanitiser Create uses (audit CI-05).
         inputText = sanitizeDistroName(inputText);
         final useRemoteWsl = api.isRemote;
@@ -67,6 +67,7 @@ copyDialog(item, {BuildContext? hostContext}) async {
         final hasDisk = (prefs.getString(key('Path_$item')) ?? '').isNotEmpty;
         final job = LongJob(
           item: item,
+          host: api.host,
           kind: JobKind.copy,
           label: title,
           cancelSignal: api is WSLApi ? cancelSignal : null,

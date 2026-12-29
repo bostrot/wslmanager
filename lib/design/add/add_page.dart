@@ -148,8 +148,7 @@ class _AddPageState extends State<AddPage> {
   Iterable<String> get _taken => [
         ..._known,
         ...?_controller.names,
-        for (final job in longJobs.all)
-          if (!job.failed) job.item,
+        ...longJobs.itemsHere,
       ];
 
   /// Fills in a name that fits, unless the user has written one.

@@ -85,7 +85,7 @@ class InstancesController extends ChangeNotifier {
   /// Names of distributions that are on their way, or did not make it.
   List<String> _arriving = const [];
 
-  LongJob? jobOf(String name) => longJobs.of(name);
+  LongJob? jobOf(String name) => longJobs.of(name, _host);
 
   /// Whether [name] is only a job yet, so that nothing can be done with it.
   bool isArriving(String name) {
@@ -100,14 +100,17 @@ class InstancesController extends ChangeNotifier {
 
   bool isInList(String name) => _names?.contains(name) ?? false;
 
+  List<String> _onTheirWay() => {
+        for (final job in longJobs.all)
+          if (job.host == _host &&
+              (job.kind == JobKind.add || job.kind == JobKind.restore) &&
+              !isInList(job.item))
+            job.item,
+      }.toList();
+
   void _jobsChanged() {
     if (_disposed) return;
-    final arriving = {
-      for (final job in longJobs.all)
-        if ((job.kind == JobKind.add || job.kind == JobKind.restore) &&
-            !isInList(job.item))
-          job.item,
-    }.toList();
+    final arriving = _onTheirWay();
     // One is done: WSL has it, or it is gone.
     final over = _arriving.any((name) => !arriving.contains(name));
     _arriving = arriving;
@@ -139,32 +142,37 @@ class InstancesController extends ChangeNotifier {
   bool isRunning(String name) => running.contains(name);
 
   InstanceActions actionsFor(
-          String name, BuildContext? Function() hostContext) =>
-      InstanceActions(
-        name,
-        api: _api,
-        running: isRunning(name),
-        hostContext: hostContext,
-        onChanged: refreshAfterAction,
-        onFailure: (failure) => _failed(name, failure),
-      );
+      String name, BuildContext? Function() hostContext) {
+    final host = _host;
+    return InstanceActions(
+      name,
+      api: _api,
+      running: isRunning(name),
+      hostContext: hostContext,
+      onChanged: refreshAfterAction,
+      onFailure: (failure) => _failed(host, name, failure),
+    );
+  }
 
   /// Why the last start or stop of a distribution did not work, shown at the
-  /// distribution itself until it is tried again or closed.
-  final Map<String, InstanceFailure> _failures = {};
-  InstanceFailure? failureOf(String name) => _failures[name];
-  void forgetFailure(String name) => _failed(name, null);
+  /// distribution itself until it is tried again or closed. Two PCs can have
+  /// one of the same name.
+  final Map<(WslHost, String), InstanceFailure> _failures = {};
+  InstanceFailure? failureOf(String name) => _failures[(_host, name)];
+  void forgetFailure(String name) => _failed(_host, name, null);
 
-  void _failed(String name, InstanceFailure? failure) {
+  void _failed(WslHost host, String name, InstanceFailure? failure) {
     if (_disposed) return;
     if (failure == null) {
-      if (_failures.remove(name) == null) return;
+      if (_failures.remove((host, name)) == null) return;
     } else {
-      _failures[name] = failure;
+      _failures[(host, name)] = failure;
       // The reason is on its page, and that stays closed: the one that is
       // open has its buttons under the pointer.
-      if (_selected != name) {
-        Notify.message('${failure.message} ${failure.reason.shortReason}',
+      if (host != _host || _selected != name) {
+        final where = host == _host ? '' : '${host.label}: ';
+        Notify.message(
+            '$where${failure.message} ${failure.reason.shortReason}',
             severity: InfoBarSeverity.error);
       }
     }
@@ -230,7 +238,7 @@ class InstancesController extends ChangeNotifier {
     error = null;
     wslMissing = false;
     defaultName = null;
-    _failures.clear();
+    _arriving = _onTheirWay();
     if (!_arriving.contains(_selected)) {
       _selected = null;
       _opened = false;
@@ -246,7 +254,8 @@ class InstancesController extends ChangeNotifier {
     _guardTimer?.cancel();
     Duration? next;
     for (final name in _names ?? const <String>[]) {
-      final left = actionGuard.timeLeft(name, running: isRunning(name));
+      final left = actionGuard.timeLeft(_host.key(name),
+          running: isRunning(name));
       if (left != null && (next == null || left < next)) next = left;
     }
     if (next != null) {

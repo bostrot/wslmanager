@@ -134,6 +134,7 @@ Future<VmCreateResult> createVm(
   final shown = job ??
       LongJob(
           item: request.instance,
+          host: api.host,
           label: request.name.trim(),
           kind: JobKind.add);
   try {

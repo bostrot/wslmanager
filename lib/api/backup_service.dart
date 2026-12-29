@@ -265,11 +265,11 @@ class BackupService {
 
   /// Export [instances] into [directory], one archive each, plus a manifest.
   ///
-  /// Every instance is shut down first: `wsl --export` of a running distro
-  /// reads a disk that is still being written to, and a backup is the last
-  /// place to accept that risk. All of them at the beginning, which is what
-  /// the user has just agreed to: one that runs when its turn comes was
-  /// started again, is in use, and is left alone.
+  /// Every instance is shut down when its turn comes: `wsl --export` of a
+  /// running distro reads a disk that is still being written to, and a backup
+  /// is the last place to accept that risk. One that was off at the
+  /// beginning, or has been off since, and runs at its turn was started by
+  /// somebody meanwhile: it is in use, is left alone and is named.
   /// Failures are per instance — see the header.
   ///
   /// [leaveOut] is asked when the turn of an instance comes.
@@ -305,20 +305,11 @@ class BackupService {
           reason: reason,
         );
 
-    final notStopped = <String, Object>{};
-    for (final name in instances) {
-      if (cancel?.isCancelled ?? false) break;
-      if (!running.contains(name)) continue;
-      onStep?.call(step(name, BackupStage.stopping));
-      try {
-        await backend.stop(name);
-      } catch (e) {
-        notStopped[name] = e;
-      }
-    }
-
-    // Until something took its time, nothing can have been started again.
-    var timePassed = false;
+    // Seen off at some point of this run.
+    final wasOff = {
+      for (final name in instances)
+        if (!running.contains(name)) name,
+    };
     final usedNames = <String>{};
     for (var i = 0; i < instances.length; i++) {
       final name = instances[i];
@@ -350,16 +341,24 @@ class BackupService {
         onStep?.call(step(name, BackupStage.failed, reason: reason));
       }
 
-      final stopError = notStopped[name];
-      if (stopError != null || timePassed && await _runs(name)) {
-        failed(stopError == null
-            ? 'backupinuse-text'.i18n()
-            : friendlyErrorReason(stopError));
+      if (i > 0) {
+        try {
+          running = await backend.listRunning();
+        } catch (_) {
+          // What was known before is the best there is.
+        }
+      }
+      if (running.contains(name) && wasOff.contains(name)) {
+        failed('backupinuse-text'.i18n());
         continue;
       }
-      timePassed = true;
+      wasOff.addAll(instances.where((other) => !running.contains(other)));
 
       try {
+        if (running.contains(name)) {
+          onStep?.call(step(name, BackupStage.stopping));
+          await backend.stop(name);
+        }
         onStep?.call(step(name, BackupStage.exporting));
         await backend.export(name, target);
 
@@ -386,15 +385,6 @@ class BackupService {
     // are restorable, and only the manifest knows their real names.
     _writeManifest(directory, entries, kept);
     return outcome;
-  }
-
-  Future<bool> _runs(String name) async {
-    try {
-      return (await backend.listRunning()).contains(name);
-    } catch (_) {
-      // It was stopped at the beginning.
-      return false;
-    }
   }
 
   /// What is in [directory]: its manifest, or the archives themselves when

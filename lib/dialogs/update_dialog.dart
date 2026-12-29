@@ -9,6 +9,7 @@ import 'package:wsl2distromanager/api/updater.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/quit_question.dart';
 
 /// How the app goes away once the installer has been started.
 ///
@@ -85,25 +86,35 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   String? _error;
   CancelToken? _cancelToken;
 
+  /// Downloaded, while something at work was to be finished first.
+  File? _ready;
+
   bool get _busy => _progress != null || _installing;
 
   Future<void> _start() async {
     final token = CancelToken();
     setState(() {
       _error = null;
-      _progress = 0.0;
+      _progress = _ready == null ? 0.0 : 1.0;
       _cancelToken = token;
     });
 
     try {
-      final file = await widget.updater.download(
+      final file = _ready ??= await widget.updater.download(
         widget.info,
         cancelToken: token,
         onProgress: (value) {
           if (mounted) setState(() => _progress = value);
         },
       );
+      // The installer ends the app, whatever is at work in it.
       if (!mounted) return;
+      final quit = await confirmQuit(context);
+      if (!mounted) return;
+      if (!quit) {
+        setState(() => _progress = null);
+        return;
+      }
       setState(() => _installing = true);
 
       await widget.updater.markPending(widget.info.version, file);
@@ -120,6 +131,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       await Future.delayed(const Duration(seconds: 1));
       quitForUpdate();
     } on UpdateException catch (e) {
+      _ready = null;
       await UpdateService.clearPending();
       if (mounted) {
         setState(() {
@@ -129,6 +141,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         });
       }
     } catch (e) {
+      _ready = null;
       await UpdateService.clearPending();
       if (!mounted) return;
       setState(() {

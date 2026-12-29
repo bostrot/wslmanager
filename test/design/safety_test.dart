@@ -322,14 +322,18 @@ void main() {
   group('a backup of several', () {
     late Directory folder;
 
-    Future<_SlowExport> begin(WidgetTester tester) async {
+    Future<_SlowExport> begin(WidgetTester tester,
+        {AppDesign design = AppDesign.next}) async {
       final api = _SlowExport();
       folder = Directory.systemTemp.createTempSync('backup_test');
       addTearDown(() => folder.deleteSync(recursive: true));
       backupServiceBuilder = () => BackupService(backend: api);
       addTearDown(() => backupServiceBuilder = null);
-      await pumpDesign(tester, backend: api);
-      unawaited(showBackupDialog(tester.element(keyed('test-home-more'))));
+      await pumpDesign(tester, backend: api, design: design);
+      final beside = design == AppDesign.next
+          ? keyed('test-home-more')
+          : find.byType(Expander).first;
+      unawaited(showBackupDialog(tester.element(beside)));
       await settle(tester, 4);
       await tester.enterText(keyed('test-backup-folder'), folder.path);
       await tester.pump();
@@ -342,21 +346,28 @@ void main() {
       return api;
     }
 
-    testWidgets('stops them at once and keeps those that wait free',
+    testWidgets('stops each at its turn and keeps those that wait free',
         (tester) async {
       final api = await begin(tester);
-      expect(api.calls, ['stop one', 'stop two', 'export one']);
+      expect(api.calls, ['stop one', 'export one']);
+      expect(api.on, ['two']);
       await tester.tap(_row('two'));
       await settle(tester, 2);
       expect(find.text('Waiting for its backup'), findsWidgets);
-      await tester.tap(keyed('test-home-start'), warnIfMissed: false);
+      await tester.tap(keyed('test-home-stop'), warnIfMissed: false);
       await settle(tester, 2);
-      expect(api.calls, isNot(contains('start two')));
+      expect(api.on, ['two']);
       for (final name in ['one', 'two', 'three']) {
         api.letGo(name);
         await settle(tester, 4);
       }
-      expect(api.calls.where((call) => call.startsWith('stop')).length, 2);
+      expect(api.calls, [
+        'stop one',
+        'export one',
+        'stop two',
+        'export two',
+        'export three',
+      ]);
       expect(longJobs.all, isEmpty);
       expect(folder.listSync().length, 4);
       await closeDesign(tester);
@@ -368,8 +379,8 @@ void main() {
       await tester.tap(_row('two'));
       await settle(tester, 2);
       await pressKey(tester, 'test-job-cancel');
-      await pressKey(tester, 'test-home-start');
-      expect(api.calls, contains('start two'));
+      await pressKey(tester, 'test-home-stop');
+      expect(api.calls, contains('stop two'));
       api.letGo('one');
       await settle(tester, 4);
       expect(api.calls.last, 'export three');
@@ -383,23 +394,46 @@ void main() {
     testWidgets('one that was started elsewhere is left alone', (tester) async {
       final api = await begin(tester);
       // In a terminal.
-      api.on = ['two'];
+      api.on = ['two', 'three'];
       api.letGo('one');
       await settle(tester, 4);
-      expect(api.calls.last, 'export three');
-      expect(api.on, ['two']);
-      api.letGo('three');
+      expect(api.calls.last, 'export two');
+      api.letGo('two');
       await settle(tester, 4);
-      await tester.tap(_row('two'));
+      expect(api.calls.last, 'export two');
+      expect(api.on, ['three']);
+      await tester.tap(_row('three'));
       await settle(tester, 2);
       expect(find.textContaining('started again'), findsWidgets);
       // The way to it all the same.
       await pressKey(tester, 'test-job-retry');
       expect(
-          api.calls.sublist(api.calls.length - 2), ['stop two', 'export two']);
-      api.letGo('two');
+          api.calls.sublist(api.calls.length - 2),
+          ['stop three', 'export three']);
+      api.letGo('three');
       await settle(tester, 4);
       expect(longJobs.all, isEmpty);
+      await closeDesign(tester);
+    });
+
+    testWidgets('Classic does the same and names the one left alone',
+        (tester) async {
+      final api = await begin(tester, design: AppDesign.classic);
+      expect(api.calls, ['stop one', 'export one']);
+      api.on = ['two', 'three'];
+      api.letGo('one');
+      await settle(tester, 4);
+      expect(api.calls.sublist(2), ['stop two', 'export two']);
+      api.letGo('two');
+      await settle(tester, 4);
+      expect(api.calls, isNot(contains('stop three')));
+      expect(api.on, ['three']);
+      expect(find.textContaining('started again'), findsWidgets);
+      expect(
+          find.descendant(
+              of: find.byType(ContentDialog),
+              matching: find.textContaining('three')),
+          findsWidgets);
       await closeDesign(tester);
     });
   });

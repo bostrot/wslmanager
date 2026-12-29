@@ -38,6 +38,12 @@ class _FakeBackend extends ScriptedBackend {
   /// Started by somebody during the export of the first.
   List<String> startedMeanwhile = [];
 
+  /// Stopped and started by somebody during the export of the key.
+  Map<String, String> goesOff = {}, goesOn = {};
+
+  /// Everything in its order.
+  final List<String> log = [];
+
   /// Instances whose export writes an empty file — the truncated export the
   /// service has to catch.
   Set<String> emptyExport = {};
@@ -68,6 +74,7 @@ class _FakeBackend extends ScriptedBackend {
   Future<String> stop(String distribution) async {
     if (failStop.contains(distribution)) throw Exception('stop refused');
     stopped.add(distribution);
+    log.add('stop $distribution');
     running = running.where((name) => name != distribution).toList();
     return '';
   }
@@ -78,6 +85,12 @@ class _FakeBackend extends ScriptedBackend {
     exported.add(distribution);
     running = [...running, ...startedMeanwhile];
     startedMeanwhile = [];
+    log.add('export $distribution');
+    running = [
+      for (final name in running)
+        if (name != goesOff[distribution]) name,
+      if (goesOn[distribution] case final name?) name,
+    ];
     if (failExport.contains(distribution)) {
       throw Exception('export refused');
     }
@@ -167,6 +180,39 @@ void main() {
       expect(backend.exported, ['Ubuntu']);
       expect(backend.stopped, isEmpty);
       expect(outcome.failed.keys, ['alpine']);
+    });
+
+    test('stops each one when its turn comes', () async {
+      backend.running = ['Ubuntu', 'alpine'];
+      final outcome = await service.backup(
+          directory: backupDir.path, instances: ['Ubuntu', 'alpine']);
+      expect(backend.log,
+          ['stop Ubuntu', 'export Ubuntu', 'stop alpine', 'export alpine']);
+      expect(outcome.failed, isEmpty);
+    });
+
+    test('one that was stopped and started again since is left alone',
+        () async {
+      backend
+        ..running = ['Ubuntu', 'work']
+        ..goesOff = {'Ubuntu': 'work'}
+        ..goesOn = {'alpine': 'work'};
+      final outcome = await service.backup(
+          directory: backupDir.path, instances: ['Ubuntu', 'alpine', 'work']);
+      expect(backend.stopped, ['Ubuntu']);
+      expect(backend.running, ['work']);
+      expect(outcome.succeeded, ['Ubuntu', 'alpine']);
+      expect(outcome.failed.keys, ['work']);
+    });
+
+    test('one that somebody stopped before its turn is backed up', () async {
+      backend
+        ..running = ['Ubuntu', 'alpine']
+        ..goesOff = {'Ubuntu': 'alpine'};
+      final outcome = await service.backup(
+          directory: backupDir.path, instances: ['Ubuntu', 'alpine']);
+      expect(backend.stopped, ['Ubuntu']);
+      expect(outcome.succeeded, ['Ubuntu', 'alpine']);
     });
 
     test('one that does not stop keeps its older archive', () async {

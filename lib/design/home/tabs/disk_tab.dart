@@ -70,7 +70,7 @@ class _DiskTabState extends State<DiskTab> {
   void _work(String action, Future<bool> Function() job,
       {VoidCallback? changed}) {
     changed ??= widget.actions.onChanged;
-    actionGuard.run(_disk.item, action, () async {
+    actionGuard.run(widget.actions.api.host.key(_disk.item), action, () async {
       final done = await job();
       // It is stopped now, and stays so.
       if (done && mounted) await _disk.load(inside: () => false);

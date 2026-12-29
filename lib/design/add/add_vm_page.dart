@@ -78,8 +78,7 @@ class _AddVmPageState extends State<AddVmPage> {
 
   Iterable<String> get _taken => [
         ...?_controller.names,
-        for (final job in longJobs.all)
-          if (!job.failed) job.item,
+        ...longJobs.itemsHere,
       ];
 
   /// Takes a changed answer; what was wrong before may be right now.

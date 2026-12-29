@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/settings/save_wsl_config.dart';
 import 'package:wsl2distromanager/components/settings/settings_actions.dart';
 import 'package:wsl2distromanager/components/settings/wsl_config_settings.dart';
 import 'package:wsl2distromanager/components/settings/wsl_version_settings.dart';
@@ -83,21 +85,39 @@ class _WslPageState extends State<WslPage> {
   @override
   void initState() {
     super.initState();
+    WslHost.changed.addListener(_followHost);
     unawaited(_wsl.load());
     unawaited(_load());
   }
 
   Future<void> _load() async {
-    await _draft.load(SettingsHost.wsl());
-    if (!mounted) return;
+    // Else another PC was chosen meanwhile, and is being read.
+    if (!await _draft.load(SettingsHost.wsl()) || !mounted) return;
     for (final field in [...kWslGlobalFields, ...kWslExperimentalFields]) {
-      _draft.controller(field.name).addListener(_changed);
+      _draft.controller(field.name)
+        ..removeListener(_changed)
+        ..addListener(_changed);
     }
-    setState(() => _loaded = true);
+    _loaded = true;
+    _changed();
+  }
+
+  /// Another PC was chosen. What is typed for the one before can still be
+  /// saved there; after that, or without it, this page is about the new one.
+  void _followHost() {
+    unawaited(_wsl.reload());
+    _showChosen();
+  }
+
+  void _showChosen() {
+    if (_loaded && _draft.host == WslHost.chosen || _draft.isDirty) return;
+    setState(() => _loaded = false);
+    unawaited(_load());
   }
 
   @override
   void dispose() {
+    WslHost.changed.removeListener(_followHost);
     UnsavedChangesGuard.release(_leave);
     _wsl.dispose();
     _draft.dispose();
@@ -117,6 +137,7 @@ class _WslPageState extends State<WslPage> {
   void _discard() {
     _draft.revert();
     _changed();
+    _showChosen();
   }
 
   Future<bool> _leave() async {
@@ -129,34 +150,34 @@ class _WslPageState extends State<WslPage> {
         _discard();
         return true;
       case UnsavedChangesChoice.save:
-        if (!await _write()) return false;
-        Notify.message('configsaved-text'.i18n(),
-            severity: InfoBarSeverity.success);
+        final saved = await _write();
+        if (saved == WslConfigSaved.no) return false;
+        if (saved == WslConfigSaved.yes) {
+          Notify.message('configsaved-text'.i18n(),
+              severity: InfoBarSeverity.success);
+        }
         return true;
     }
   }
 
-  /// False when nothing was written; then it has been said why.
-  Future<bool> _write() async {
+  Future<WslConfigSaved> _write() async {
     final complaint = _draft.complaint;
     if (complaint != null) {
       Notify.message(complaint, severity: InfoBarSeverity.warning);
-      return false;
+      return WslConfigSaved.no;
     }
     plausible.event(name: 'global_settings_saved');
-    final written = await _draft.save(SettingsHost.wsl());
-    if (!written) {
-      Notify.message('wslconfigwritefailed-text'.i18n(),
-          severity: InfoBarSeverity.error);
-    }
-    _changed();
-    return written;
+    final saved = await saveWslConfig(context, _draft);
+    if (mounted) _changed();
+    return saved;
   }
 
   Future<void> _save() async {
-    if (!await _write() || !mounted) return;
+    if (await _write() != WslConfigSaved.yes || !mounted) return;
     Notify.message('settingssaved-text'.i18n(),
         severity: InfoBarSeverity.success);
+    // The question below is about the WSL of the chosen PC.
+    if (_draft.host != WslHost.chosen) return _showChosen();
     final stop = await showDialog<bool>(
       context: context,
       builder: (context) => ContentDialog(

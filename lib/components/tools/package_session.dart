@@ -250,8 +250,7 @@ class PackageSession extends ToolSession {
   }
 
   /// A job stops the distribution, and two would write into each other.
-  static bool _isAtWork(String distro) =>
-      longJobs.all.any((job) => job.item == distro && !job.failed);
+  static bool _isAtWork(String distro) => longJobs.itemsHere.contains(distro);
 
   Future<void> pack() async {
     final distro = selected;

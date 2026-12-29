@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/tools/cloud_session.dart';
@@ -13,7 +14,12 @@ Future<bool> confirmQuit(BuildContext context) async {
   final transfer = CloudSession.progress.value;
   final atWork = [
     for (final job in longJobs.unfinished)
-      '${distroLabel(job.item)}: ${jobWords(job)}',
+      [
+        // Another PC can have one of the same name.
+        if (job.host != WslHost.chosen) job.host.label,
+        job.host.run(() => distroLabel(job.item)),
+        jobWords(job),
+      ].join(': '),
     for (final run in PlaybookRunSession.allAtWork)
       '${distroLabel(run.instance ?? '')}: ${run.playbook.name}',
     if (transfer != null) transfer,

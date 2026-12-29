@@ -66,12 +66,15 @@ class InstanceActions {
   /// the failure goes to the status bar.
   final ValueChanged<InstanceFailure?>? onFailure;
 
+  /// Its name in the guard: two PCs can have one of the same name.
+  String get _guarded => api.host.key(item);
+
   /// Which action is in flight, or null; see [ActionGuard].
-  String? get busyAction => actionGuard.actionOn(item, running: running);
+  String? get busyAction => actionGuard.actionOn(_guarded, running: running);
 
   bool _blocked(String action) =>
-      longJobs.isAtWork(item) ||
-      actionGuard.isBlocked(item, action, running: running);
+      longJobs.isAtWork(item, api.host) ||
+      actionGuard.isBlocked(_guarded, action, running: running);
 
   /// The buttons that start or open the instance.
   bool get isBusy => _blocked('start');
@@ -79,11 +82,11 @@ class InstanceActions {
 
   /// A copy, export, deletion or compaction is under way.
   bool get isDiskBusy =>
-      longJobs.isAtWork(item) || ActionGuard.diskActions.contains(busyAction);
+      longJobs.isAtWork(item, api.host) || ActionGuard.diskActions.contains(busyAction);
 
   /// A second click on a button that opens something opens it once.
   void once(String name, FutureOr<void> Function() body) =>
-      actionGuard.once('$item/$name', body);
+      actionGuard.once('$_guarded/$name', body);
 
   /// What the row's first button does: start a stopped instance, or open
   /// another terminal on a running one. Enter and a double-click on the name.
@@ -119,7 +122,7 @@ class InstanceActions {
 
   void duplicate() {
     if (isDiskBusy) return;
-    actionGuard.once('$item/copy',
+    actionGuard.once('$_guarded/copy',
         () async => await copyDialog(item, hostContext: hostContext()));
   }
 
@@ -133,7 +136,7 @@ class InstanceActions {
   /// the list has to show before the action counts as done; an instance that
   /// is there already only has the double click to ignore.
   ActionHold? _begin(String action, {bool? until}) {
-    final hold = actionGuard.begin(item, action,
+    final hold = actionGuard.begin(_guarded, action,
         until: until == running ? null : until, running: running);
     if (hold != null) onFailure?.call(null);
     return hold;
@@ -362,7 +365,7 @@ class InstanceActions {
             foregroundColor: WidgetStateProperty.all(Colors.white),
           ),
           onSubmit: (inputText) => actionGuard.run(
-              item, 'template', () => Templates().saveTemplate(item))));
+              _guarded, 'template', () => Templates().saveTemplate(item))));
 
   /// The user's own snippets, in the order they are kept.
   static List<QuickActionItem> snippets() {
@@ -398,11 +401,12 @@ class InstanceActions {
         ),
         submitInput: false,
         cancelText: 'cancel-text'.i18n(),
-        onSubmit: (inputText) => actionGuard.run(item, 'cleanup', () async {
+        onSubmit: (inputText) => actionGuard.run(_guarded, 'cleanup', () async {
               onCleaning?.call(true);
               final title = 'cleaningupinstance-text'.i18n([distroLabel(item)]);
               final job = LongJob(
                   item: item,
+                  host: api.host,
                   kind: JobKind.cleanup,
                   label: title,
                   steps: const [JobStep.stop, JobStep.compact]);
@@ -513,7 +517,7 @@ void deleteInstanceDialog(VmBackend api, String item,
         backgroundColor: WidgetStateProperty.all(Colors.red),
         foregroundColor: WidgetStateProperty.all(Colors.white),
       ),
-      onSubmit: (inputText) => actionGuard.run(item, 'delete', () async {
+      onSubmit: (inputText) => actionGuard.run(api.host.key(item), 'delete', () async {
             try {
               Notify.message('deletinginstance-text'.i18n([distroLabel(item)]),
                   loading: true);
