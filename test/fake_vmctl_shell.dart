@@ -73,9 +73,14 @@ class FakeVmctlShell implements Shell {
     environments.add(environment);
     final command = _commandOf(arguments);
     onCommand?.call(command);
+    final exitCode = _exitCodeFor(command);
+    if (command == 'export' && exitCode == 0) {
+      File(arguments[arguments.indexOf('--output') + 1])
+          .writeAsStringSync('disk image');
+    }
     return ProcessResult(
       0,
-      _exitCodeFor(command),
+      exitCode,
       _responseFor(command),
       errors[command] ?? '',
     );
