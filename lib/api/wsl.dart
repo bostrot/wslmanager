@@ -2207,19 +2207,21 @@ exit 0''';
       for (final name in _listed[host] ?? const <String>[])
         if (showDocker || !name.startsWith('docker-desktop')) name,
     }.difference(names.toSet());
-    if (missing.isEmpty) return names;
+    if (missing.isEmpty) return _listed[host] = names;
+    final kept = {...names, ...missing};
+    // Until there is an answer, the next look asks for them again.
+    _listed[host] = [...kept];
     try {
       final result = await _runWsl(['--list', '--all', '--quiet'],
               stdoutEncoding: null)
           .timeout(_remoteListTimeout);
       if (result.exitCode != 0) return names;
-      final kept = {...names, ...missing};
       final all = [
         for (final line in utf8Convert(result.stdout).split('\n'))
           if (kept.contains(_sanitizeDistroName(line)))
             _sanitizeDistroName(line),
       ];
-      return names.every(all.contains) ? all : names;
+      return _listed[host] = names.every(all.contains) ? all : names;
     } catch (_) {
       return names;
     }
@@ -2303,7 +2305,6 @@ exit 0''';
         }
       });
       list = await _withBusy(list, showDocker);
-      _listed[host] = list;
       List<String> running;
       try {
         running = await listRunning();

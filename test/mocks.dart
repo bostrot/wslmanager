@@ -56,6 +56,9 @@ class MockShell implements Shell {
 
   /// Of [distros], the ones WSL is exporting: only `--list --all` names them.
   final Set<String> exporting = {};
+
+  /// `--list --all` ends with an error, or with [Exception] when null.
+  bool? listAllWorks = true;
   List<String> lastStartArguments = [];
 
   /// Every child [start] handed back, in order, so a test can read what was
@@ -378,6 +381,10 @@ class MockShell implements Shell {
           stdout = wslListVerboseOutput ?? distros.join('\n');
         }
       } else {
+        if (arguments.contains('--all') && listAllWorks != true) {
+          if (listAllWorks == null) throw Exception('no answer');
+          return const _MockOutcome(1, '', 'no answer');
+        }
         stdout = [
           for (final name in distros)
             if (arguments.contains('--all') || !exporting.contains(name)) name,

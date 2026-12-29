@@ -36,6 +36,20 @@ void main() {
     expect(await names(), ['notes', 'shop']);
   });
 
+  for (final (how, works) in const [('fails', false), ('throws', null)]) {
+    test('one look that $how does not lose it', () async {
+      await names();
+      shell.exporting.add('notes');
+      shell.listAllWorks = works;
+      await names();
+      await names();
+      shell.listAllWorks = true;
+      expect(await names(), ['notes', 'shop']);
+      shell.distros.remove('notes');
+      expect(await names(), ['shop']);
+    });
+  }
+
   test('one that is deleted goes', () async {
     await names();
     shell.distros.remove('notes');
