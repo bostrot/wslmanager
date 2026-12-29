@@ -12,14 +12,18 @@ class Stopping {
 
   static const Duration settled = Duration(seconds: 6);
 
-  /// Until when; null while the call is under way. Everything on a PC has no
-  /// name. Static, because every page has its own backend.
-  static final Map<(WslHost, String?), DateTime?> _until = {};
+  /// A stop that never comes back must not keep the readings off for good.
+  /// Only the mark ends then, not the command.
+  static const Duration longest = Duration(minutes: 2);
+
+  /// Until when. Everything on a PC has no name. Static, because every page
+  /// has its own backend.
+  static final Map<(WslHost, String?), DateTime> _until = {};
 
   /// Runs [stop], which stops [name] or, without one, everything on [host].
   static Future<T> during<T>(
       WslHost host, String? name, Future<T> Function() stop) async {
-    _until[(host, name)] = null;
+    _until[(host, name)] = clock.now().add(longest);
     try {
       return await stop();
     } finally {
@@ -31,12 +35,11 @@ class Stopping {
       _isOn((host, name)) || _isOn((host, null));
 
   static bool _isOn((WslHost, String?) key) {
-    if (!_until.containsKey(key)) return false;
     final until = _until[key];
-    if (until == null) return true;
+    if (until == null) return false;
     final left = until.difference(clock.now());
     // Longer than it can be: the clock of the computer was set back.
-    if (left > Duration.zero && left <= settled) return true;
+    if (left > Duration.zero && left <= longest) return true;
     _until.remove(key);
     return false;
   }

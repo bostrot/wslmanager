@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
 import 'package:wsl2distromanager/api/shell.dart';
+import 'package:wsl2distromanager/api/stopping.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -282,6 +283,8 @@ class HostsFileService {
     final entries = <HostsEntry>[];
     final taken = <String>{};
     for (final instance in instances) {
+      // Asking would start it again, and the ones before it take a while.
+      if (Stopping.contains(backend.host, instance)) continue;
       try {
         final out = await backend.runInInstance(instance, probeCommand,
             timeout: const Duration(seconds: 20));

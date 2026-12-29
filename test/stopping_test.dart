@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wsl2distromanager/api/hosts_file_service.dart';
 import 'package:wsl2distromanager/api/instance_address.dart';
 import 'package:wsl2distromanager/api/stopping.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
+import 'package:wsl2distromanager/api/vm_stats.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_capabilities.dart';
 import 'package:wsl2distromanager/api/wsl_host.dart';
@@ -17,9 +21,16 @@ class _Api extends WSLApi {
   _Api() : super(shell: MockShell());
 
   final List<String> inside = [];
+  int lists = 0;
+  Duration listTakes = Duration.zero;
+  Duration answerTakes = Duration.zero;
 
   @override
-  Future<List<String>> listRunning() async => ['work', 'other'];
+  Future<List<String>> listRunning() async {
+    lists++;
+    if (listTakes > Duration.zero) await Future<void>.delayed(listTakes);
+    return ['work', 'other'];
+  }
 
   @override
   Future<WslDiskUsage?> diskUsage(String distribution) async {
@@ -33,6 +44,7 @@ class _Api extends WSLApi {
       String cwd = '',
       Duration timeout = const Duration(minutes: 2)}) async {
     inside.add('run $instance');
+    if (answerTakes > Duration.zero) await Future<void>.delayed(answerTakes);
     return const VmCommandOutput(0, '', '');
   }
 }
@@ -96,5 +108,53 @@ void main() {
     expect(api.inside.where((e) => e == 'run work').length,
         greaterThanOrEqualTo(2));
     readings.dispose();
+  });
+
+  testWidgets('Stop pressed while the list of running ones is read counts',
+      (tester) async {
+    final api = _Api()..listTakes = const Duration(seconds: 2);
+    final readings = InstanceReadings(api, 'work');
+    await tester.pump(const Duration(seconds: 1));
+    expect(api.lists, 2, reason: 'memory and disk both asked for the list');
+    api.stop('work');
+    await tester.pump(const Duration(seconds: 2));
+    expect(api.inside, isEmpty);
+    readings.dispose();
+    await tester.pump(const Duration(seconds: 10));
+
+    final sample = VmStatsService(api).sample('work');
+    final refused =
+        expectLater(sample, throwsA(isA<VmStatsNotRunningException>()));
+    await tester.pump(const Duration(seconds: 1));
+    api.stop('work');
+    await tester.pump(const Duration(seconds: 2));
+    await refused;
+    expect(api.inside, isEmpty);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('the hosts file sync leaves out one that is stopped meanwhile',
+      (tester) async {
+    final api = _Api()..answerTakes = const Duration(seconds: 2);
+    var done = false;
+    unawaited(HostsFileService(backend: api)
+        .collect(['other', 'work', 'third']).then((_) => done = true));
+    await tester.pump(const Duration(seconds: 1));
+    api.stop('work');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 2));
+    expect(done, isTrue);
+    expect(api.inside, ['run other', 'run third']);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a stop that never comes back is forgotten after two minutes',
+      (tester) async {
+    final host = WslHost.current;
+    unawaited(Stopping.during(host, 'work', () => Completer<void>().future));
+    await tester.pump(const Duration(seconds: 119));
+    expect(Stopping.contains(host, 'work'), isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    expect(Stopping.contains(host, 'work'), isFalse);
   });
 }
