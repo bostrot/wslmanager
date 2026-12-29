@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:localization/localization.dart';
 import 'package:path/path.dart' as p;
-import 'package:wsl2distromanager/api/remote_target.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/execution/broker.dart';
 import 'package:wsl2distromanager/api/execution/models.dart';
 import 'package:wsl2distromanager/api/shell.dart';
@@ -64,19 +64,17 @@ class MountService {
   final Shell shell;
   final ExecutionBroker? _broker;
 
-  MountService({Shell? shell, ExecutionBroker? broker})
+  /// The PC whose disks these are, for good; see [WslHost].
+  final WslHost host;
+
+  MountService({Shell? shell, ExecutionBroker? broker, WslHost? host})
       : shell = shell ?? ProcessShell(),
-        _broker = broker;
+        _broker = broker,
+        host = host ?? WslHost.current;
 
-  bool get _useRemoteWsl {
-    final enabled = prefs.getBool('UseRemoteWSL') ?? false;
-    final target = prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-    return enabled && isValidRemoteTarget(target);
-  }
+  bool get _useRemoteWsl => host.isRemote;
 
-  String get _remoteTarget {
-    return prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-  }
+  String get _remoteTarget => host.target;
 
   /// Same contract as `WSLApi._buildRemoteArgs`: the command goes through
   /// [sshRemoteCommand] so the host's login shell — cmd.exe, PowerShell or

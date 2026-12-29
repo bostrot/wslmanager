@@ -13,8 +13,8 @@ import 'package:wsl2distromanager/api/app.dart';
 import 'package:wsl2distromanager/api/archive_file.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/default_instance.dart';
+import 'package:wsl2distromanager/api/move_note.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
-import 'package:wsl2distromanager/api/remote_target.dart';
 import 'package:wsl2distromanager/api/package_paths.dart';
 import 'package:wsl2distromanager/api/process_output.dart';
 import 'package:wsl2distromanager/api/rootfs_architecture.dart';
@@ -156,7 +156,8 @@ class WSLApi extends VmBackend {
       ExecutionBroker? broker,
       WslCapabilityService? capabilities,
       ChunkedDownloaderFactory? downloaderFactory,
-      WindowsTerminalLauncher? terminalLauncher})
+      WindowsTerminalLauncher? terminalLauncher,
+      super.host})
       : shell = shell ?? ProcessShell(),
         _broker = broker,
         _hasInjectedShell = shell != null,
@@ -231,34 +232,13 @@ class WSLApi extends VmBackend {
   ExecutionBroker get executionBroker =>
       _broker ?? (_lazyBroker ??= ExecutionBroker(shell: shell));
 
-  bool get _useRemoteWsl {
-    final enabled = prefs.getBool('UseRemoteWSL') ?? false;
-    final target = prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-    return enabled && _isValidRemoteTarget(target);
-  }
+  bool get _useRemoteWsl => host.isRemote;
 
   bool get useRemoteWsl => _useRemoteWsl;
 
-  @override
-  bool get isRemote => _useRemoteWsl;
+  String get remoteTargetLabel => host.target;
 
-  @override
-  String get remoteLabel => remoteTargetLabel;
-
-  String get remoteTargetLabel {
-    final target = prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-    return target;
-  }
-
-  bool _isValidRemoteTarget(String target) => isValidRemoteTarget(target);
-
-  String get _remoteTarget {
-    final target = prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-    if (!_isValidRemoteTarget(target)) {
-      throw StateError('Invalid remote WSL target configured.');
-    }
-    return target;
-  }
+  String get _remoteTarget => host.target;
 
   List<String> get _sshClientOptions => getSshClientOptions();
 
@@ -277,7 +257,7 @@ class WSLApi extends VmBackend {
   }
 
   String _remoteInstallPathFor(String distribution) {
-    final saved = prefs.getString('Path_$distribution')?.trim() ?? '';
+    final saved = prefs.getString(host.key('Path_$distribution'))?.trim() ?? '';
     if (saved.isNotEmpty) {
       return saved;
     }
@@ -507,7 +487,11 @@ class WSLApi extends VmBackend {
     if (result.error != null) {
       logDebug('wsl ${args.join(' ')} failed: ${result.error}', null, null);
     }
-    return WslOutput(result.exitCode, result.stdout, result.stderr);
+    return WslOutput(result.exitCode, result.stdout, result.stderr,
+        ran: result.error == null &&
+            !(_useRemoteWsl &&
+                result.exitCode == 255 &&
+                !remoteCommandAnswered(args, result.stdout, result.stderr)));
   }
 
   Future<Process> _startWsl(
@@ -1264,7 +1248,7 @@ class WSLApi extends VmBackend {
       {void Function(TransferProgress)? onProgress,
       CancelSignal? cancelSignal}) async {
     if (_useRemoteWsl) {
-      String vhdPath = '${_remoteDefaultInstallPath(name)}\\ext4.vhdx';
+      String vhdPath = '${_remoteInstallPathFor(name)}\\ext4.vhdx';
       String copyPath = _remoteStagingPath(name, 'ext4.vhdx');
 
       await _ensureRemoteDirectory(_remoteParentPath(copyPath));
@@ -1487,7 +1471,7 @@ class WSLApi extends VmBackend {
 
     // Settings keyed by distro name would otherwise be inherited by the next
     // instance created under the same name.
-    await clearDistroPrefs(distribution);
+    await clearDistroPrefs(distribution, host);
     // So would a cloud-init user-data file the create flow left behind (a
     // crash mid-create, a first boot that never confirmed it finished).
     if (!_useRemoteWsl) await CloudInitFiles.remove(distribution);
@@ -1920,6 +1904,12 @@ class WSLApi extends VmBackend {
                 onProgress: onProgress,
                 total: total,
                 totalIsEstimate: totalIsEstimate);
+    // Outside the try: cancelled before the import began, there is nothing of
+    // ours to unregister.
+    cancelSignal?.throwIfCancelled();
+    final undoable =
+        cancelSignal != null && await _nameIsFree(distribution);
+    cancelSignal?.throwIfCancelled();
     ProcessResult results;
     try {
       results = await _runWatched([
@@ -1930,12 +1920,7 @@ class WSLApi extends VmBackend {
         if (isVhd) '--vhd',
       ], watcher: watcher, cancelSignal: cancelSignal);
     } on CancelledException {
-      try {
-        await _runWsl(['--unregister', distribution]);
-      } catch (_) {
-        // Never registered, or WSL is unreachable; nothing more to undo.
-      }
-      rethrow;
+      throw await _undoImport(distribution, undoable: undoable);
     }
     if (results.exitCode != 0) {
       String errorMsg = utf8Convert(results.stderr ?? []);
@@ -1943,6 +1928,46 @@ class WSLApi extends VmBackend {
           'WSL import failed with exit code ${results.exitCode}: $errorMsg');
     }
     return utf8Convert(results.stdout);
+  }
+
+  /// Whether an import that is cancelled may be undone by unregistering
+  /// [distribution]: only when nothing had that name before it began.
+  ///
+  /// Throws when the name is taken. False when WSL could not be asked; the
+  /// import may go on, but a name nobody checked is not removed.
+  Future<bool> _nameIsFree(String distribution) async {
+    final Instances registered;
+    final before = lastDistroList;
+    try {
+      registered = await list(true);
+    } catch (_) {
+      return false;
+    } finally {
+      lastDistroList = before;
+    }
+    final name = distribution.toLowerCase();
+    if (registered.all.any((other) => other.toLowerCase() == name)) {
+      throw InstanceExists(distribution);
+    }
+    return true;
+  }
+
+  /// Unregisters what a cancelled import may have made, when that is known to
+  /// be its own. The exception to throw says whether something may be left.
+  Future<CancelledException> _undoImport(String distribution,
+      {required bool undoable}) async {
+    if (undoable) {
+      try {
+        final result = await _runWsl(['--unregister', distribution]);
+        // Any other failure means that the name was never registered.
+        if (!_useRemoteWsl || result.exitCode != 255) {
+          return const CancelledException();
+        }
+      } catch (error, stack) {
+        logDebug(error, stack, null);
+      }
+    }
+    return CancelledException(mayRemain: distribution);
   }
 
   /// Runs `wsl <args>` while [watcher] samples its output and [cancelSignal]
@@ -2014,6 +2039,10 @@ class WSLApi extends VmBackend {
       return _runWsl(args, stdoutEncoding: null);
     }
 
+    cancelSignal?.throwIfCancelled();
+    final undoable =
+        cancelSignal != null && await _nameIsFree(distribution);
+    cancelSignal?.throwIfCancelled();
     final stopwatch = Stopwatch()..start();
     void report() => onProgress?.call(CreateProgress(
           phase: CreatePhase.importing,
@@ -2049,13 +2078,7 @@ class WSLApi extends VmBackend {
         // The import got as far as registering the name on some paths, and a
         // half-imported distro is worse than none: it lists, it will not
         // start, and the same name cannot be used again.
-        try {
-          await _runWsl(['--unregister', distribution]);
-        } catch (_) {
-          // Never registered, or WSL is unreachable — either way the create
-          // is over and this is the last thing it does.
-        }
-        throw const CancelledException();
+        throw await _undoImport(distribution, undoable: undoable);
       }
       return ProcessResult(process.pid, exitCode, stdoutBytes, stderrBytes);
     } finally {
@@ -2472,7 +2495,7 @@ try {
           '${vhdxPathCandidates(distribution).join('\n')}');
     }
     // Keep the stored path in step with where the disk actually is.
-    prefs.setString('Path_$distribution', SafePath(vhdxPath).parent);
+    prefs.setString(host.key('Path_$distribution'), SafePath(vhdxPath).parent);
 
     // diskpart writes the compacted image alongside the original, so a drive
     // with less free space than the disk is large runs full mid-compact and
@@ -2652,7 +2675,7 @@ try {
   /// missing distro; naming the destructive path before starting it is exactly
   /// what that report asked for.
   Future<bool> supportsNativeMove() async =>
-      (await capabilities.load()).supportsManage;
+      (await capabilities.load(host: host)).supportsManage;
 
   /// Move WSL distro to another location by [distro] and [newPath].
   ///
@@ -2679,9 +2702,31 @@ try {
   @visibleForTesting
   static Duration moveDiskReleasePoll = const Duration(seconds: 5);
 
+  /// What a move exports to before it unregisters anything. A name of its own
+  /// each time: a file that is there afterwards is this move's, and never the
+  /// backup an earlier, failed one told the user to keep.
+  static String _moveExportName() =>
+      '${DateTime.now().microsecondsSinceEpoch}-export.ext4';
+
+  /// Unregisters what a move just exported. When that fails or takes too long
+  /// the instance may be gone all the same, so the archive has to be named.
+  Future<void> _removeForMove(String distro, MoveNote note) async {
+    try {
+      await remove(distro);
+    } catch (e) {
+      throw MoveArchiveKept(note, '$e');
+    }
+  }
+
   Future<String> move(String distro, String newPath,
       {void Function(TransferProgress)? onProgress}) async {
-    if (await supportsNativeMove()) {
+    final installed = await capabilities.load(host: host);
+    // Not known is not old: the way below is only for a WSL that said so.
+    if (!installed.answered) {
+      throw WslVersionUnknown(host.label,
+          details: installed.warnings.join('\n'));
+    }
+    if (installed.supportsManage) {
       // Only the remote branch has a documented default location to fall back
       // to. Locally, an empty target would canonicalize to the process's
       // working directory, which is not where anyone means to put a distro.
@@ -2734,7 +2779,7 @@ try {
         watcher?.stop();
       }
       if (result.ok) {
-        await prefs.setString('Path_$distro', targetPath);
+        await prefs.setString(host.key('Path_$distro'), targetPath);
         return result.text;
       }
       throw Exception('WSL move failed: ${result.text}');
@@ -2753,7 +2798,7 @@ try {
             "Cannot move '$distro': new path must be different from current path ($currentPath).");
       }
 
-      String exportFilePath = _remoteStagingPath(distro, 'export.ext4');
+      String exportFilePath = _remoteStagingPath(distro, _moveExportName());
       await _ensureRemoteDirectory(_remoteParentPath(exportFilePath));
 
       await export(distro, exportFilePath, onProgress: onProgress);
@@ -2774,11 +2819,10 @@ try {
       // Recovery marker — same mechanism the local branch uses (surfaced by
       // the startup recovery dialog in lib/nav/init.dart) so an interrupted
       // remote move is recoverable too.
-      await prefs.setString('MoveOp_Distro', distro);
-      await prefs.setString(
-          'MoveOp_BackupPath', '$remoteTargetLabel:$exportFilePath');
+      final note = MoveNote(distro, '$remoteTargetLabel:$exportFilePath');
+      await note.save();
 
-      await remove(distro);
+      await _removeForMove(distro, note);
 
       try {
         var res = await _importWatched(distro, newPath, exportFilePath,
@@ -2798,18 +2842,16 @@ try {
           );
         }
 
-        prefs.setString('Path_$distro', targetPath);
-        await prefs.remove('MoveOp_Distro');
-        await prefs.remove('MoveOp_BackupPath');
+        prefs.setString(host.key('Path_$distro'), targetPath);
+        await note.clear();
         return res;
       } catch (e) {
-        throw Exception(
-            "Import failed: $e. Your data is safe in: $exportFilePath. Please do not delete this file.");
+        throw MoveArchiveKept(note, 'Import failed: $e');
       }
     }
 
     SafePath path = SafePath(newPath);
-    String exportFilePath = path.file('export.ext4');
+    String exportFilePath = path.file(_moveExportName());
 
     // Check if new path is same as old path (normalize + absolute paths, compare case-insensitive on Windows)
     String currentPath = currentDistroPath(distro);
@@ -2845,11 +2887,11 @@ try {
     }
 
     // Set recovery marker
-    await prefs.setString('MoveOp_Distro', distro);
-    await prefs.setString('MoveOp_BackupPath', exportFilePath);
+    final note = MoveNote(distro, exportFilePath);
+    await note.save();
 
     // Remove old
-    await remove(distro);
+    await _removeForMove(distro, note);
 
     // Import new
     try {
@@ -2862,16 +2904,14 @@ try {
       await exportFile.delete();
 
       // Update preference
-      prefs.setString('Path_$distro', newPath);
+      prefs.setString(host.key('Path_$distro'), newPath);
 
       // Clear recovery marker
-      await prefs.remove('MoveOp_Distro');
-      await prefs.remove('MoveOp_BackupPath');
+      await note.clear();
 
       return res;
     } catch (e) {
-      throw Exception(
-          "Import failed: $e. Your data is safe in: $exportFilePath. Please do not delete this file.");
+      throw MoveArchiveKept(note, 'Import failed: $e');
     }
   }
 

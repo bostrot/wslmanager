@@ -5,6 +5,7 @@ import 'package:fluent_ui/fluent_ui.dart' hide Page;
 import 'package:flutter/gestures.dart';
 import 'package:localization/localization.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:wsl2distromanager/api/move_note.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
 import 'package:wsl2distromanager/api/app.dart';
 import 'package:wsl2distromanager/api/updater.dart';
@@ -98,9 +99,8 @@ initRoot(NotifyMessage statusMsg) async {
   unawaited(startupPrompts());
 
   // Check for interrupted move operation
-  String? moveOpDistro = prefs.getString('MoveOp_Distro');
-  String? moveOpBackupPath = prefs.getString('MoveOp_BackupPath');
-  if (moveOpDistro != null && moveOpBackupPath != null) {
+  final unfinishedMoves = MoveNote.all();
+  if (unfinishedMoves.isNotEmpty) {
     while (GlobalVariable.infobox.currentContext == null) {
       await Future.delayed(const Duration(milliseconds: 100));
     }
@@ -109,16 +109,21 @@ initRoot(NotifyMessage statusMsg) async {
       context: GlobalVariable.infobox.currentContext!,
       builder: (context) => ContentDialog(
         title: Text('moverecovery-title'.i18n()),
-        content: Text(
-            'moverecovery-text'.i18n([moveOpDistro, moveOpBackupPath])),
+        content: SingleChildScrollView(
+            child: Text([
+          for (final note in unfinishedMoves)
+            'moverecovery-text'.i18n([note.distro, note.archive])
+        ].join('\n\n'))),
         actions: [
           Button(
             child: Text('ok-text'.i18n()),
-            onPressed: () {
-              // Clear the marker so we don't show this again
-              prefs.remove('MoveOp_Distro');
-              prefs.remove('MoveOp_BackupPath');
+            onPressed: () async {
               Navigator.pop(context);
+              // Clear the notes so we don't show them again; one a move has
+              // written meanwhile stays.
+              for (final note in unfinishedMoves) {
+                await note.clear();
+              }
             },
           ),
         ],

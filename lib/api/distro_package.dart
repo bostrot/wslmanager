@@ -322,7 +322,7 @@ class DistroPackager {
   /// deliberately nothing more.
   Future<PackageResult> package(String distro, String outputPath,
       {String format = 'tar.gz'}) async {
-    if (!(await api.capabilities.load()).supportsWslPackages) {
+    if (!(await api.capabilities.load(host: api.host)).supportsWslPackages) {
       return const PackageResult.failure('requires WSL 2.4.4');
     }
 
@@ -355,7 +355,7 @@ class DistroPackager {
   /// where the VHD goes, defaulting to this app's instance path so a
   /// `--from-file` install lands beside everything else it manages.
   Future<WslOutput> install(String path, {String? name, String? location}) {
-    final target = (name != null && name.trim().isNotEmpty)
+    final target = (name != null && name.trim().isNotEmpty && !api.isRemote)
         ? getInstancePath(name.trim()).path
         : null;
     return api.installFromFile(path,

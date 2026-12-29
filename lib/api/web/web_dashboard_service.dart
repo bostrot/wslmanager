@@ -26,6 +26,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as io;
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
 import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
@@ -97,6 +98,7 @@ class WebDashboardService {
   /// [_server].
   static List<McpTool>? _tools;
   static int _toolsGeneration = 0;
+  static WslHost? _toolsHost;
 
   /// The assistant run the dashboard started, while it is in flight. Static
   /// for the same reason as [_server]. A run the desktop panel started shows
@@ -116,7 +118,8 @@ class WebDashboardService {
   /// every second or two does not need all of it.
   static const int maxChatMessages = 200;
 
-  final VmBackend backend;
+  final FollowingBackend _backend;
+  VmBackend get backend => _backend.value;
   final DashboardServerFactory serverFactory;
   final CloudflareTunnelService tunnel;
   final NetworkInterfaceLister interfaceLister;
@@ -128,7 +131,7 @@ class WebDashboardService {
     CloudflareTunnelService? tunnel,
     NetworkInterfaceLister? interfaceLister,
     AiService? ai,
-  })  : backend = backend ?? vmBackend(),
+  })  : _backend = FollowingBackend(backend),
         serverFactory = serverFactory ?? _defaultServerFactory,
         tunnel = tunnel ?? CloudflareTunnelService(localPort: port),
         interfaceLister = interfaceLister ?? _defaultInterfaceLister,
@@ -245,11 +248,13 @@ class WebDashboardService {
   Future<void> start() async {
     if (isRunning) return;
 
-    _terminalManager = WslTerminalManager(wslApi: backend);
+    _terminalManager = WslTerminalManager(wslApi: _backend.fixed);
     _tools = _buildTools();
     final handler = const Pipeline()
         .addMiddleware(_authMiddleware(() => token))
-        .addHandler((request) => _route(request, _currentTools()));
+        // One request ends on the PC it began on.
+        .addHandler((request) =>
+            WslHost.current.run(() => _route(request, _currentTools())));
 
     try {
       // Every interface on purpose — see the file comment.
@@ -274,14 +279,16 @@ class WebDashboardService {
 
   List<McpTool> _buildTools() {
     _toolsGeneration = ExperimentalFeatures.generation.value;
+    _toolsHost = WslHost.current;
     return buildWslMcpTools(backend, _terminalManager!);
   }
 
   /// The tools for this request: the list built at start, or a fresh one
-  /// when an experimental switch has moved since. The terminal manager is
-  /// kept, so open shells survive the rebuild.
+  /// when an experimental switch or the chosen PC has moved since. The
+  /// terminal manager is kept, so open shells survive the rebuild.
   List<McpTool> _currentTools() {
-    if (_toolsGeneration != ExperimentalFeatures.generation.value) {
+    if (_toolsGeneration != ExperimentalFeatures.generation.value ||
+        _toolsHost != WslHost.current) {
       _tools = _buildTools();
     }
     return _tools!;

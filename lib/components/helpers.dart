@@ -6,6 +6,7 @@ import 'package:ffi/ffi.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:win32/win32.dart' show MEMORYSTATUSEX, GlobalMemoryStatusEx;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/safe_paths.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_registry.dart';
@@ -36,7 +37,7 @@ String _getAppStateBaseDir() {
 
 /// Get distro label from [item].
 String distroLabel(String item) {
-  String? distroName = prefs.getString('DistroName_$item');
+  String? distroName = prefs.getString(WslHost.current.key('DistroName_$item'));
   if (distroName == null || distroName == '') {
     distroName = item;
   }
@@ -316,7 +317,18 @@ Future initPrefs() async {
 class GlobalVariable {
   static final GlobalKey<RootPageState> root = GlobalKey<RootPageState>();
   static GlobalKey<NavigatorState> infobox = GlobalKey<NavigatorState>();
-  static Instances? initialSnapshot;
+
+  /// The last list, shown until a new one is in; none after a switch to
+  /// another PC, whose instances it does not name.
+  static Instances? get initialSnapshot =>
+      _snapshotHost == WslHost.chosen ? _snapshot : null;
+  static set initialSnapshot(Instances? value) {
+    _snapshot = value;
+    _snapshotHost = WslHost.chosen;
+  }
+
+  static Instances? _snapshot;
+  static WslHost? _snapshotHost;
 
   /// Whether the AI chat dock is open. A notifier, not a plain bool, because
   /// the dock now lives in the shell (so a notification bar can sit beside it
@@ -354,17 +366,12 @@ SafePath getTmpPath() {
 /// Get the instance path for the [name] instance.
 /// It will be created if it does not exist.
 ///
+/// Always a folder of this PC, whichever one is chosen. What WSL itself says
+/// comes first: a stored folder may be out of date, or from the time when the
+/// folders of all PCs were stored under the same name.
+///
 /// e.g. C:\WSL2-Distros\ubuntu
 SafePath getInstancePath(String name) {
-  String? instanceLocation = prefs.getString('Path_$name');
-  if (instanceLocation != null && instanceLocation.isNotEmpty) {
-    // Fix path for older versions
-    var safePath = SafePath(instanceLocation);
-    prefs.setString('Path_$name', safePath.path);
-    return safePath;
-  }
-
-  // Try getting from Registry
   String? regPath = WslRegistry.getDistributionPath(name);
   if (regPath != null && regPath.isNotEmpty) {
     // Handle Windows path prefixes mainly \\?\
@@ -373,6 +380,14 @@ SafePath getInstancePath(String name) {
     }
     prefs.setString('Path_$name', regPath);
     return SafePath(regPath);
+  }
+
+  String? instanceLocation = prefs.getString('Path_$name');
+  if (instanceLocation != null && instanceLocation.isNotEmpty) {
+    // Fix path for older versions
+    var safePath = SafePath(instanceLocation);
+    prefs.setString('Path_$name', safePath.path);
+    return safePath;
   }
 
   return getDistroPath()
@@ -399,14 +414,15 @@ const List<String> distroPrefKeyPrefixes = [
   'InstanceMeta_',
 ];
 
-/// Drop every stored setting for [name].
+/// Drop every stored setting for [name] on [host].
 ///
 /// Without this, recreating an instance under a name that existed before
 /// inherits the old start user, start path and mount registration, which makes
 /// the new instance fail to start.
-Future<void> clearDistroPrefs(String name) async {
+Future<void> clearDistroPrefs(String name, [WslHost? host]) async {
+  final pc = host ?? WslHost.current;
   for (final prefix in distroPrefKeyPrefixes) {
-    await prefs.remove('$prefix$name');
+    await prefs.remove(pc.key('$prefix$name'));
   }
 }
 
@@ -503,7 +519,7 @@ Future<List<String>> clearAllDistroPrefs() async {
   // Remove all Path_* entries
   final keys = prefs.getKeys();
   for (final key in keys) {
-    if (key.startsWith('Path_')) {
+    if (key.startsWith('Path_') || key.contains('/Path_')) {
       await prefs.remove(key);
       removed.add(key);
     }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
 import 'package:wsl2distromanager/api/instance_meta.dart';
 import 'package:wsl2distromanager/api/quick_actions.dart';
@@ -695,14 +696,14 @@ class ListItemState extends State<ListItem> {
     final hold = _begin('start', until: true);
     if (hold == null) return;
     plausible.event(name: "wsl_started");
-    String? startPath = prefs.getString('StartPath_${widget.item}') ?? '';
-    String? startName = prefs.getString('StartUser_${widget.item}') ?? '';
+    String? startPath = prefs.getString(api.host.key('StartPath_${widget.item}')) ?? '';
+    String? startName = prefs.getString(api.host.key('StartUser_${widget.item}')) ?? '';
     String startCmd = '';
-    if (prefs.getBool('TurnkeyFirstStart_${widget.item}') ?? false) {
+    if (prefs.getBool(api.host.key('TurnkeyFirstStart_${widget.item}')) ?? false) {
       startCmd = 'turnkey-init';
-      prefs.setBool('TurnkeyFirstStart_${widget.item}', false);
+      prefs.setBool(api.host.key('TurnkeyFirstStart_${widget.item}'), false);
     } else {
-      startCmd = prefs.getString('StartCmd_${widget.item}') ?? '';
+      startCmd = prefs.getString(api.host.key('StartCmd_${widget.item}')) ?? '';
       // Replace faulty semicolons (e.g. "; ;" or ";;")
       startCmd = startCmd.replaceAll(RegExp(r';[ ]*;'), ';');
     }
@@ -803,7 +804,7 @@ class Bar extends StatelessWidget {
                 prefs.getStringList("quickSettingsTitles");
             List<String>? quickSettingsContents =
                 prefs.getStringList("quickSettingsContents");
-            String? user = prefs.getString('StartUser_${widget.item}');
+            String? user = prefs.getString(api.host.key('StartUser_${widget.item}'));
             if (quickSettingsContents != null && quickSettingsTitles != null) {
               for (int i = 0; i < quickSettingsTitles.length; i++) {
                 actions.add(MenuFlyoutItem(
@@ -1009,7 +1010,7 @@ class Bar extends StatelessWidget {
                         plausible.event(name: "wsl_vscode");
                         // Get path
                         String? path =
-                            prefs.getString('StartPath_${widget.item}') ?? '';
+                            prefs.getString(api.host.key('StartPath_${widget.item}')) ?? '';
                         return WSLApi().startVSCode(widget.item, path: path);
                       }),
                     ),
@@ -1284,6 +1285,7 @@ class Bar extends StatelessWidget {
 /// Rename [item]: the row's pencil and F2.
 void renameInstanceDialog(String item,
     {BuildContext? hostContext, VoidCallback? onDone}) {
+  final host = WslHost.current;
   dialog(
       item: item,
       hostContext: hostContext,
@@ -1295,7 +1297,7 @@ void renameInstanceDialog(String item,
         Notify.message(
             'renaminginstance-text'.i18n([distroLabel(item), inputText]),
             loading: true);
-        prefs.setString('DistroName_$item', inputText);
+        prefs.setString(host.key('DistroName_$item'), inputText);
         Notify.message(
             'renamedinstance-text'.i18n([distroLabel(item), inputText]),
             severity: InfoBarSeverity.success);

@@ -11,11 +11,16 @@
 
 import 'package:wsl2distromanager/api/default_user_service.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
 /// Where an imported image's numeric default user waits until the new
 /// instance's `/etc/passwd` can name it.
-String startUidPrefKey(String instance) => 'StartUid_$instance';
+String startUidPrefKey(String instance) =>
+    WslHost.current.key('StartUid_$instance');
+
+String _startUserKey(String instance) =>
+    WslHost.current.key('StartUser_$instance');
 
 String? _userPart(String? raw) {
   if (raw == null) return null;
@@ -53,8 +58,8 @@ Future<void> rememberImageUser(String instance, String? raw) async {
   // that cannot await still reads a consistent pair.
   await Future.wait([
     name != null
-        ? prefs.setString('StartUser_$instance', name)
-        : prefs.remove('StartUser_$instance'),
+        ? prefs.setString(_startUserKey(instance), name)
+        : prefs.remove(_startUserKey(instance)),
     uid != null
         ? prefs.setInt(startUidPrefKey(instance), uid)
         : prefs.remove(startUidPrefKey(instance)),
@@ -101,6 +106,6 @@ Future<ImageUidOutcome> resolveImageUid(WSLApi api, String instance) async {
       !canLogIn(account)) {
     return ImageUidOutcome.unresolved;
   }
-  await prefs.setString('StartUser_$instance', account.name);
+  await prefs.setString(_startUserKey(instance), account.name);
   return ImageUidOutcome.named;
 }

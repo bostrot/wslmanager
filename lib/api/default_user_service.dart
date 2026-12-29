@@ -202,7 +202,7 @@ class DefaultUserService {
         : await _api.setSetting(distro, 'user', 'default', user);
 
     bool viaManage = false;
-    final capabilities = await _api.capabilities.load();
+    final capabilities = await _api.capabilities.load(host: _api.host);
     if (capabilities.supportsManage) {
       // `--set-default-user` wants a name, and root is the name of uid 0 on
       // every distro this app can create.

@@ -11,6 +11,7 @@ import 'package:wsl2distromanager/api/safe_paths.dart';
 import 'package:wsl2distromanager/api/shell.dart';
 import 'package:wsl2distromanager/api/snippet_env.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/wsl_args.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/logging.dart';
@@ -305,7 +306,8 @@ class AppleVmApi extends VmBackend {
         guestReadyPollInterval =
             guestReadyPollInterval ?? const Duration(seconds: 5),
         macosTerminalTimeout =
-            macosTerminalTimeout ?? const Duration(seconds: 90);
+            macosTerminalTimeout ?? const Duration(seconds: 90),
+        super(host: WslHost.thisPc);
 
   @override
   String get backendId => 'applevirt';
@@ -567,7 +569,7 @@ class AppleVmApi extends VmBackend {
   @override
   Future<String> remove(String distribution) async {
     final out = await _runChecked(['delete', '--name', distribution]);
-    await clearDistroPrefs(distribution);
+    await clearDistroPrefs(distribution, host);
     return out;
   }
 

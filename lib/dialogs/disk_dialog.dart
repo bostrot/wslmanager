@@ -125,7 +125,7 @@ class DiskDialogContentState extends State<DiskDialogContent> {
     // Through the API instance rather than the app-wide singleton, so a test's
     // fake wsl.exe is the one that decides whether `--manage` is offered.
     final api = diskApiBuilder();
-    final capabilities = await api.capabilities.load();
+    final capabilities = await api.capabilities.load(host: api.host);
     final usage = await api.diskUsage(widget.item);
 
     if (!mounted) return;

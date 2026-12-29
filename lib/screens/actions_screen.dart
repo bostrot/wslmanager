@@ -56,7 +56,7 @@ class QuickPageState extends State<QuickPage> {
             onPressed: () async {
               plausible.event(name: "wsl_quickaction_run");
               final api = widget.api ?? vmBackend();
-              final user = prefs.getString('StartUser_$instance');
+              final user = prefs.getString(api.host.key('StartUser_$instance'));
               // Apple VMs installed from an ISO get the app's SSH key
               // installed here, once, before the snippet runs.
               if (!await ensureGuestAccess(context, api, instance,

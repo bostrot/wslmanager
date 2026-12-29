@@ -91,8 +91,11 @@ class Templates {
     Notify.message('creatinginstance-text'.i18n([targetName]), loading: true);
 
     try {
-      final result = await wslApi.import(targetName,
-          getInstancePath(targetName).path, getTemplateFilePath(templateName));
+      final result = await wslApi.import(
+          targetName,
+          // Another PC has a default folder of its own.
+          wslApi.isRemote ? '' : getInstancePath(targetName).path,
+          getTemplateFilePath(templateName));
       final output = result.trim();
       Notify.message(output.isNotEmpty ? output : 'createdinstance-text'.i18n(),
           severity: InfoBarSeverity.success);

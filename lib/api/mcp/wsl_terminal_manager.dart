@@ -92,11 +92,13 @@ class WslTerminalSession {
 }
 
 class WslTerminalManager {
-  final VmBackend wslApi;
+  final FollowingBackend _backend;
+  VmBackend get wslApi => _backend.value;
   final Map<String, WslTerminalSession> _sessions = {};
   int _nextId = 1;
 
-  WslTerminalManager({VmBackend? wslApi}) : wslApi = wslApi ?? vmBackend();
+  WslTerminalManager({VmBackend? wslApi})
+      : _backend = FollowingBackend(wslApi);
 
   List<WslTerminalSession> get sessions => _sessions.values.toList();
 
