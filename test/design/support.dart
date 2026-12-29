@@ -625,7 +625,7 @@ Future<PretendWsl> pumpDesign(
   await settle(tester);
   addTearDown(() {
     longJobs.reset();
-    data.deleteSync(recursive: true);
+    removeFolder(data);
     vmBackendBuilder = defaultVmBackendBuilder;
     ProcessShell.testShell = null;
     SettingsHost.current = const SettingsHost();
@@ -704,5 +704,19 @@ class _Forgiving extends LocalFileComparator {
         imageBytes, await getGoldenBytes(golden));
     if (result.passed || result.diffPercent <= 0.01) return true;
     throw FlutterError(await generateFailureOutput(result, golden, basedir));
+  }
+}
+
+/// Removes the [folder] of a test. Something the app does in the background
+/// may take a file away at the same moment, and Windows then fails the whole
+/// deletion, so it is tried a few times.
+void removeFolder(Directory folder) {
+  for (var tries = 0; folder.existsSync(); tries++) {
+    try {
+      folder.deleteSync(recursive: true);
+    } on FileSystemException {
+      if (tries == 20) rethrow;
+      sleep(const Duration(milliseconds: 50));
+    }
   }
 }

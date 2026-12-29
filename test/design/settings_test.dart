@@ -15,6 +15,7 @@ import 'package:wsl2distromanager/design/settings/settings_group.dart';
 import 'package:wsl2distromanager/design/settings/settings_host.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
+import 'contrast.dart';
 import 'support.dart';
 
 /// The settings of the new design.
@@ -565,7 +566,7 @@ void main() {
       for (final page in ['', 'wsl', 'ai', 'look']) {
         await open(tester, '?page=$page');
         expect(takeProblems(tester), isEmpty);
-        await expectLater(tester, meetsGuideline(textContrastGuideline),
+        await expectLater(tester, meetsGuideline(const ReadableText()),
             reason: '$page dark: $dark');
       }
       await closeDesign(tester);

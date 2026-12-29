@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wsl2distromanager/api/cloud/cloud_models.dart';
@@ -252,14 +253,13 @@ void pretendTools(
 /// Two saved ones; after [pumpDesign], which makes their folder.
 Future<void> pretendTemplates() async {
   for (final (name, megabytes, about) in const [
-    ('node-base', 1240, 'Node.js and the tools for the shop'),
-    ('plain', 310, ''),
+    ('node-base', 12, 'Node.js and the tools for the shop'),
+    ('plain', 3, ''),
   ]) {
     final file = File(Templates().getTemplateFilePath(name))
       ..parent.createSync(recursive: true);
-    final opened = file.openSync(mode: FileMode.write);
-    opened.truncateSync(megabytes * 1024 * 1024);
-    opened.closeSync();
+    // Windows keeps the whole size on the disk, so it stays small.
+    file.writeAsBytesSync(Uint8List(megabytes * 1024 * 1024));
     await Templates().setTemplateDescription(name, about);
   }
 }

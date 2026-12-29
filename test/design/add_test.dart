@@ -537,7 +537,7 @@ void main() {
       vmImageCatalogBuilder = () => _Catalog(folder);
     });
     tearDown(() {
-      folder.deleteSync(recursive: true);
+      removeFolder(folder);
       vmImageCatalogBuilder = () => VmImageCatalog();
     });
 

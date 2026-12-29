@@ -326,7 +326,7 @@ void main() {
         {AppDesign design = AppDesign.next}) async {
       final api = _SlowExport();
       folder = Directory.systemTemp.createTempSync('backup_test');
-      addTearDown(() => folder.deleteSync(recursive: true));
+      addTearDown(() => removeFolder(folder));
       backupServiceBuilder = () => BackupService(backend: api);
       addTearDown(() => backupServiceBuilder = null);
       await pumpDesign(tester, backend: api, design: design);

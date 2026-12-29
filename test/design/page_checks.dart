@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wsl2distromanager/api/ai_workspace/service.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
+import 'contrast.dart';
 import 'support.dart';
 
 /// What every page of the new design has to pass.
@@ -138,7 +139,7 @@ void readableInHighContrast({
       await visit(tester, (what) async {
         await settle(tester, 2);
         expect(takeProblems(tester), isEmpty);
-        await expectLater(tester, meetsGuideline(textContrastGuideline),
+        await expectLater(tester, meetsGuideline(const ReadableText()),
             reason: '$what dark: $dark');
       });
       await closeDesign(tester);
