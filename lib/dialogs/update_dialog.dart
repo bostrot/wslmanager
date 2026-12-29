@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/updater.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
+import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
 /// How the app goes away once the installer has been started.
@@ -35,6 +36,35 @@ Future<void> showUpdateDialog(
   await showDialog(
     context: context,
     builder: (context) => _UpdateDialog(info: info, updater: updater),
+  );
+}
+
+/// Says that the update to [version] was started and did not go through.
+Future<void> showUpdateFailedDialog(String version,
+    {BuildContext? hostContext}) async {
+  final context = hostContext ?? GlobalVariable.infobox.currentContext;
+  if (context == null) return;
+  await showDialog(
+    context: context,
+    builder: (context) => ContentDialog(
+      key: const ValueKey('test-update-failed'),
+      title: Text('updatenotinstalled-title'.i18n()),
+      content:
+          Text('updatenotinstalled-text'.i18n([version, currentVersion])),
+      actions: [
+        Button(
+          onPressed: () {
+            launchUrlString(releasesPageUrl);
+            Navigator.pop(context);
+          },
+          child: Text('update-open-page-text'.i18n()),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text('ok-text'.i18n()),
+        ),
+      ],
+    ),
   );
 }
 
@@ -76,7 +106,9 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       if (!mounted) return;
       setState(() => _installing = true);
 
+      await widget.updater.markPending(widget.info.version, file);
       if (!await widget.updater.install(file)) {
+        await UpdateService.clearPending();
         // No installer for this host after all — the release page is still a
         // working answer.
         launchUrlString(widget.info.releaseUrl);
@@ -88,6 +120,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       await Future.delayed(const Duration(seconds: 1));
       quitForUpdate();
     } on UpdateException catch (e) {
+      await UpdateService.clearPending();
       if (mounted) {
         setState(() {
           _error = e.messageKey.i18n();
@@ -96,6 +129,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         });
       }
     } catch (e) {
+      await UpdateService.clearPending();
       if (!mounted) return;
       setState(() {
         // A cancel is the user's own doing, not a failure to report.

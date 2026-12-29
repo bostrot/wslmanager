@@ -78,6 +78,16 @@ initRoot(NotifyMessage statusMsg) async {
     }
   }
 
+  // An update that was started and did not arrive. The app had quit for it, so
+  // this start is the first chance to say so.
+  final failedUpdate = await UpdateService.takeFailedUpdate();
+  if (failedUpdate != null) {
+    while (GlobalVariable.infobox.currentContext == null) {
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    greeting = showUpdateFailedDialog(failedUpdate);
+  }
+
   // The prompts a start can raise, one after another rather than on top of
   // each other: the release that introduces the AI question is the one where
   // every existing install answers it. The rating sheet never shares a start

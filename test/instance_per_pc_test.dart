@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
+import 'package:wsl2distromanager/api/docker_local_image.dart';
 import 'package:wsl2distromanager/api/instance_meta.dart';
+import 'package:wsl2distromanager/api/mount_service.dart';
 import 'package:wsl2distromanager/api/move_note.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
@@ -122,7 +124,11 @@ void main() {
       final shell = SwitchingShell('nothing')..distros.add('Demo');
       await WSLApi(shell: shell).cleanup('Demo');
       final script = shell.log.firstWhere((l) => l.contains('compact vdisk'));
-      expect(script, isNot(contains(r'D:\here\Demo')));
+      // The script carries the path encoded.
+      String disk(String folder) =>
+          powerShellStringExpression('$folder\\ext4.vhdx');
+      expect(script, contains(disk(r'C:\wsl2dm\instances\Demo')));
+      expect(script, isNot(contains(disk(r'D:\here\Demo'))));
     });
 
     test('a move on another PC keeps the folder known for this one', () async {
@@ -159,6 +165,37 @@ void main() {
       expect(InstanceMeta.read('Demo').note, isEmpty);
       expect(distroLabel('Demo'), 'Demo');
     });
+  });
+
+  test('attached disks are listed for the PC they are attached to', () async {
+    await begin(remote: false, more: {
+      'mount_vhd_here': r'D:\here.vhdx',
+      'me@other-pc/mount_vhd_there': r'D:\there.vhdx',
+    });
+    final here = MountService(shell: MockShell(), onWindows: true);
+    WslHost.choose(enabled: true, target: 'me@other-pc');
+    final there = MountService(shell: MockShell());
+    WslHost.choose(enabled: false);
+    expect(await here.getMountedDisks(), [r'D:\here.vhdx']);
+    expect(await there.getMountedDisks(), [r'D:\there.vhdx']);
+
+    await there.mountVhd(r'D:\here.vhdx');
+    await there.unmount(r'D:\there.vhdx');
+    expect(await there.getMountedDisks(), [r'D:\here.vhdx']);
+    await there.unmount(r'D:\here.vhdx');
+    expect(await there.getMountedDisks(), isEmpty);
+    expect(await here.getMountedDisks(), [r'D:\here.vhdx']);
+  });
+
+  test('a start command of an image belongs to the PC of its instance',
+      () async {
+    await begin(remote: true, more: {'StartCmd_Demo': 'mine'});
+    await const DockerImageConfig(startCmd: 'theirs', user: 'app')
+        .applyTo('Demo', 'image');
+    expect(prefs.getString('StartCmd_Demo'), 'mine');
+    expect(prefs.getString('StartUser_Demo'), isNull);
+    expect(prefs.getString(WslHost.current.key('StartCmd_Demo')), 'theirs');
+    expect(prefs.getString(WslHost.current.key('StartUser_Demo')), 'app');
   });
 
   group('a cancelled import removes only what it made', () {

@@ -195,6 +195,26 @@ List<String> splitWindowsCommandLine(String commandLine) {
 String powerShellStringExpression(String value) =>
     "[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${encodePowerShellScript(value)}'))";
 
+/// [value] as a PowerShell literal, for a text too long to be encoded twice.
+///
+/// PowerShell takes the typographic quotes for `'` as well, so each of them is
+/// doubled, as its own `EscapeSingleQuotedStringContent` does.
+String powerShellLiteral(String value) =>
+    "'${value.replaceAllMapped(RegExp('[\'\u2018-\u201B]'), (m) => '${m[0]}${m[0]}')}'";
+
+/// PowerShell that renames the file [from] to [to] and exits with the result.
+///
+/// `move` replaces an older file in one step, which PowerShell's own does not.
+/// It reads both paths from variables, so they stay as they are. Given a folder
+/// it would put the file into it, so that counts as a target that is taken.
+String moveFileScript(String from, String to) =>
+    '\$env:WSLM_FROM = ${powerShellStringExpression(from)}; '
+    '\$env:WSLM_TO = ${powerShellStringExpression(to)}; '
+    r'if ([IO.Directory]::Exists($env:WSLM_TO)) { exit 1 }; '
+    r'& "$env:SystemRoot\System32\cmd.exe" /d /v:on /c '
+    r''''move /Y "!WSLM_FROM!" "!WSLM_TO!"'; '''
+    r'exit $LASTEXITCODE';
+
 /// [script] in the form `powershell -EncodedCommand` takes: base64 of the
 /// UTF-16LE text. Also the encoding [powerShellStringExpression] uses for a
 /// literal inside a script.

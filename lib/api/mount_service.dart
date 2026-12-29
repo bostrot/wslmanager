@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:localization/localization.dart';
 import 'package:path/path.dart' as p;
+import 'package:wsl2distromanager/api/remote_command.dart';
 import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/execution/broker.dart';
 import 'package:wsl2distromanager/api/execution/models.dart';
@@ -67,10 +69,15 @@ class MountService {
   /// The PC whose disks these are, for good; see [WslHost].
   final WslHost host;
 
-  MountService({Shell? shell, ExecutionBroker? broker, WslHost? host})
+  /// Whether this computer runs `wsl` itself; tests say so on any.
+  final bool _onWindows;
+
+  MountService(
+      {Shell? shell, ExecutionBroker? broker, WslHost? host, bool? onWindows})
       : shell = shell ?? ProcessShell(),
         _broker = broker,
-        host = host ?? WslHost.current;
+        host = host ?? WslHost.current,
+        _onWindows = onWindows ?? Platform.isWindows;
 
   bool get _useRemoteWsl => host.isRemote;
 
@@ -106,7 +113,7 @@ class MountService {
       }
     }
 
-    if (!Platform.isWindows) {
+    if (!_onWindows) {
       throw Exception(
           'Physical disk operations require Windows host or remote WSL mode.');
     }
@@ -145,12 +152,14 @@ class MountService {
           'ssh',
           _buildRemoteArgs('wsl', args),
           runInShell: false,
+          stdoutEncoding: null,
+          stderrEncoding: null,
         );
         return _ShellResult.fromProcess(result);
       }
     }
 
-    if (!Platform.isWindows) {
+    if (!_onWindows) {
       throw Exception('WSL mount operations require Windows host or remote WSL mode.');
     }
 
@@ -161,15 +170,21 @@ class MountService {
       ));
       return _ShellResult.fromExecution(result);
     } else {
-      final result = await shell.run('wsl', args);
+      // As bytes: wsl.exe writes its own messages in UTF-16, which the
+      // system encoding turns into boxes ([WslFailure] decodes them).
+      final result = await shell.run('wsl', args,
+          stdoutEncoding: null, stderrEncoding: null);
       return _ShellResult.fromProcess(result);
     }
   }
 
   Future<List<PhysicalDisk>> getPhysicalDisks() async {
     try {
+      // PowerShell prints in the console's code page, which is not the one the
+      // app reads with ("Datentr„ger"), so anything but ASCII goes as \u....
       var result = await _runHostPowershell(
-          'Get-CimInstance -ClassName Win32_DiskDrive | Select-Object DeviceID, Model, Size, Index, InterfaceType, MediaType | ConvertTo-Json');
+          r"$json = Get-CimInstance -ClassName Win32_DiskDrive | Select-Object DeviceID, Model, Size, Index, InterfaceType, MediaType | ConvertTo-Json; "
+          r"[regex]::Replace($json, '[^\x00-\x7F]', { param($m) '\u{0:x4}' -f [int][char]$m.Value })");
 
       if (result.exitCode != 0) {
         throw Exception(
@@ -205,51 +220,29 @@ class MountService {
       String? options,
       String? name,
       bool bare = false}) async {
-    String args = '--mount $diskPath';
-
+    final args = ['--mount', diskPath];
     if (bare) {
-      args += ' --bare';
+      args.add('--bare');
     } else {
-      if (name != null && name.isNotEmpty) {
-        args += ' --name "$name"';
-      }
-      if (partition != null && partition.isNotEmpty) {
-        args += ' --partition $partition';
-      }
-      if (type != null && type.isNotEmpty) {
-        args += ' --type $type';
-      }
-      if (options != null && options.isNotEmpty) {
-        args += ' --options "$options"';
+      for (final (flag, value) in [
+        ('--name', name),
+        ('--partition', partition),
+        ('--type', type),
+        ('--options', options),
+      ]) {
+        if (value != null && value.isNotEmpty) args.addAll([flag, value]);
       }
     }
 
     if (_useRemoteWsl) {
-      final wslArgs = ['--mount', diskPath];
-      if (bare) {
-        wslArgs.add('--bare');
-      } else {
-        if (name != null && name.isNotEmpty) {
-          wslArgs.addAll(['--name', name]);
-        }
-        if (partition != null && partition.isNotEmpty) {
-          wslArgs.addAll(['--partition', partition]);
-        }
-        if (type != null && type.isNotEmpty) {
-          wslArgs.addAll(['--type', type]);
-        }
-        if (options != null && options.isNotEmpty) {
-          wslArgs.addAll(['--options', options]);
-        }
-      }
-      final result = await _runWslHost(wslArgs);
+      final result = await _runWslHost(args);
       if (result.exitCode != 0) {
         throw WslFailure.fromStreams(result.stdout, result.stderr);
       }
       return;
     }
 
-    await _runAsAdmin('wsl', args);
+    await _runAsAdmin('wsl.exe', args);
   }
 
   String _getSafeName(String path) {
@@ -270,12 +263,14 @@ class MountService {
     String safeName =
         name != null && name.isNotEmpty ? name : _getSafeName(windowsPath);
 
-    List<String> args = ['--mount', '"$windowsPath"', '--vhd'];
+    // No quotes of our own: dart:io adds them where they are needed, and
+    // these arrived as part of the value (`/mnt/wsl/"name"`).
+    List<String> args = ['--mount', windowsPath, '--vhd'];
 
     if (bare) {
       args.add('--bare');
     } else {
-      args.addAll(['--name', '"$safeName"']);
+      args.addAll(['--name', safeName]);
       if (partition != null && partition.isNotEmpty) {
         args.addAll(['--partition', partition]);
       }
@@ -295,135 +290,200 @@ class MountService {
 
     final result = await _runWslHost(args);
     if (result.exitCode != 0) {
-      throw WslFailure.fromStreams(result.stdout, result.stderr);
+      final failure = WslFailure.fromStreams(result.stdout, result.stderr);
+      // Attached all the same, so it has to be in the list to get rid of it.
+      if (isAttachedOnly(failure)) await _remember(safeName, windowsPath);
+      throw failure;
     }
-    await prefs.setString('mount_vhd_$safeName', windowsPath);
+    await _remember(safeName, windowsPath);
+  }
+
+  /// Whether a mount failed only after WSL had attached the disk, typically
+  /// for want of a filesystem. It says how to detach the disk then, in every
+  /// language with this flag.
+  static bool isAttachedOnly(WslFailure failure) =>
+      failure.details.contains('--unmount');
+
+  /// Whether an unmount failed because something on the disk is in use.
+  ///
+  /// WSL has no code for it, only the Linux error 16 in a translated
+  /// sentence: as a number, or before 3.1 as the C runtime's untranslated
+  /// words for it.
+  static bool isDiskBusy(WslFailure failure) =>
+      RegExp(r'Resource device|resource busy|Linux[^\d\n]{0,20}\b16\b')
+          .hasMatch(failure.details);
+
+  /// Whether an unmount failed because WSL does not have the disk (any more).
+  static bool isNotMounted(WslFailure failure) =>
+      RegExp('ERROR_(FILE|PATH)_NOT_FOUND').hasMatch(failure.code ?? '');
+
+  /// The key by which two spellings of a Windows path are the same file.
+  static String _pathKey(String path) {
+    var key = path.trim().replaceAll('/', r'\').toLowerCase();
+    if (key.startsWith(r'\\?\')) key = key.substring(4);
+    return key;
+  }
+
+  /// Another PC has other disks, also at the same path.
+  String get _mountKey => host.key('mount_vhd_');
+
+  Iterable<String> _mountKeys() =>
+      prefs.getKeys().where((key) => key.startsWith(_mountKey));
+
+  /// One entry per file: unmounting works by file and takes all of its
+  /// partitions and names along.
+  Future<void> _remember(String name, String path) async {
+    await _forget(path);
+    var key = '$_mountKey$name';
+    for (var i = 2; prefs.containsKey(key); i++) {
+      key = '$_mountKey${name}_$i';
+    }
+    await prefs.setString(key, path);
+  }
+
+  Future<void> _forget(String path) async {
+    for (final key in _mountKeys().toList()) {
+      if (_pathKey(prefs.getString(key) ?? '') == _pathKey(path)) {
+        await prefs.remove(key);
+      }
+    }
   }
 
   Future<void> unmount(String disk) async {
-    String windowsPath = disk.replaceAll('/', '\\');
+    String windowsPath = disk.trim().replaceAll('/', '\\');
     // Strip \\?\ prefix if present (often returned by WSL error messages)
     if (windowsPath.startsWith('\\\\?\\')) {
       windowsPath = windowsPath.substring(4);
     }
+    // `wsl --unmount` without a disk detaches all of them.
+    if (windowsPath.isEmpty) throw ArgumentError.value(disk, 'disk');
 
     var result = await _runWslHost(['--unmount', windowsPath]);
 
     if (result.exitCode != 0) {
-      throw WslFailure.fromStreams(result.stdout, result.stderr);
-    }
-
-    // If successful, clean up prefs just in case
-    try {
-      String name = _getSafeName(windowsPath);
-      await prefs.remove('mount_vhd_$name');
-    } catch (_) {}
-  }
-
-  Future<List<String>> getMountedDisks() async {
-    // Get all prefs that start with 'mount_vhd_'
-    List<String> mounted = [];
-    for (String key in prefs.getKeys()) {
-      if (key.startsWith('mount_vhd_')) {
-        String? path = prefs.getString(key);
-        if (path != null && path.isNotEmpty) {
-          mounted.add(path);
-        }
+      final failure = WslFailure.fromStreams(result.stdout, result.stderr);
+      if (isDiskBusy(failure)) {
+        throw WslFailure(code: 'DISK_BUSY', details: failure.details);
       }
+      if (isNotMounted(failure)) {
+        // Unmounted by something else, or gone with the last WSL shutdown.
+        await _forget(windowsPath);
+        throw WslFailure(code: 'DISK_NOT_MOUNTED', details: failure.details);
+      }
+      throw failure;
     }
-    return mounted;
+    await _forget(windowsPath);
   }
 
-  Future<void> _runAsAdmin(String exe, String args) async {
-    if (!Platform.isWindows) {
+  /// The VHD files this app mounted and has not unmounted, each once.
+  Future<List<String>> getMountedDisks() async {
+    final mounted = <String, String>{};
+    for (final key in _mountKeys()) {
+      final path = prefs.getString(key) ?? '';
+      if (path.isNotEmpty) mounted.putIfAbsent(_pathKey(path), () => path);
+    }
+    return mounted.values.toList();
+  }
+
+  /// Runs [exe] with [args] as administrator and throws a [WslFailure] with
+  /// its output when it fails.
+  ///
+  /// The name, the options and the rest travel as values ([adminScript]), so
+  /// they arrive as they were typed.
+  Future<void> _runAsAdmin(String exe, List<String> args) async {
+    if (!_onWindows) {
       throw Exception('Admin mount operations are only available on Windows hosts.');
     }
 
-    final tempDir = Directory.systemTemp;
-    final logFile = File('${tempDir.path}\\wsl_mount_log.txt');
-    final exitCodeFile = File('${tempDir.path}\\wsl_mount_exit.txt');
-    final batFile = File('${tempDir.path}\\wsl_mount_wrapper.bat');
+    final dir = await Directory.systemTemp.createTemp('wslm_mount_');
+    try {
+      final output = File(p.join(dir.path, 'output'));
+      final command = [
+        '-NoProfile',
+        '-NonInteractive',
+        '-EncodedCommand',
+        encodePowerShellScript(adminScript(exe, args, output.path)),
+      ];
 
-    // Clean up previous runs
-    if (await logFile.exists()) await logFile.delete();
-    if (await exitCodeFile.exists()) await exitCodeFile.delete();
-    if (await batFile.exists()) await batFile.delete();
-
-    // Create a batch file to run the command and capture output/exit code
-    // We use a batch file to avoid complex quoting issues with PowerShell/Start-Process
-    // chcp 65001 ensures UTF-8 encoding for output
-    final batContent = '''
-@echo off
-chcp 65001 > nul
-$exe $args > "${logFile.path}" 2>&1
-if %errorlevel% neq 0 (
-  echo 1 > "${exitCodeFile.path}"
-) else (
-  echo 0 > "${exitCodeFile.path}"
-)
-''';
-    await batFile.writeAsString(batContent);
-
-    if (_broker != null) {
-      final result = await _broker!.run(ExecutionRequest(
-        command: 'powershell',
-        arguments: [
-          'Start-Process',
-          '"${batFile.path}"',
-          '-Verb',
-          'RunAs',
-          '-WindowStyle',
-          'Hidden',
-          '-Wait'
-        ],
-      ));
-      if (result.exitCode != 0) {
-        throw Exception('failedtolaunchadmin-text'.i18n([result.stderr]));
+      // Windows would refuse to start it with "file name too long".
+      if (windowsCommandLine(['powershell', ...command]).length >
+          _maxCommandLine) {
+        throw const WslFailure(code: 'OPTIONS_TOO_LONG');
       }
-    } else {
-      final result = await shell.run('powershell', [
-        'Start-Process',
-        '"${batFile.path}"',
-        '-Verb',
-        'RunAs',
-        '-WindowStyle',
-        'Hidden',
-        '-Wait'
-      ]);
-      if (result.exitCode != 0) {
-        throw Exception('failedtolaunchadmin-text'.i18n([result.stderr.toString()]));
+
+      final _ShellResult result;
+      if (_broker != null) {
+        result = _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
+          command: 'powershell',
+          arguments: command,
+        )));
+      } else {
+        result = _ShellResult.fromProcess(await shell.run(
+            'powershell', command,
+            stdoutEncoding: null, stderrEncoding: null));
       }
-    }
+      if (result.exitCode == 0) return;
+      if (result.exitCode == elevationDeclinedExitCode) {
+        throw const WslFailure(code: 'ERROR_CANCELLED');
+      }
 
-    // Check exit code file
-    bool success = false;
-    if (await exitCodeFile.exists()) {
-      final content = (await exitCodeFile.readAsString()).trim();
-      success = content == '0';
-    }
-
-    // Read log for output/error
-    String output = '';
-    if (await logFile.exists()) {
+      final failure = WslFailure.fromStreams(
+          await output.exists() ? await output.readAsBytes() : null,
+          result.stderr);
+      throw failure.hasDetails
+          ? failure
+          : WslFailure.fromText('unknownmounterror-text'.i18n());
+    } finally {
       try {
-        var bytes = await logFile.readAsBytes();
-        output = WSLApi().utf8Convert(bytes);
-      } catch (e) {
-        output = 'errorreadinglog-text'.i18n([e.toString()]);
+        await dir.delete(recursive: true);
+      } on FileSystemException catch (e, stack) {
+        logDebug(e, stack, null);
       }
     }
+  }
 
-    // Cleanup
-    if (await batFile.exists()) await batFile.delete();
-    if (await logFile.exists()) await logFile.delete();
-    if (await exitCodeFile.exists()) await exitCodeFile.delete();
+  /// What CreateProcess takes is 32767 characters, with the program's path.
+  static const int _maxCommandLine = 32000;
 
-    if (!success) {
-      // If output is empty but failed, provide a generic error
-      if (output.isEmpty) {
-        output = 'unknownmounterror-text'.i18n();
-      }
-      throw WslFailure.fromText(output);
-    }
+  /// Windows' ERROR_CANCELLED: the administrator prompt was answered No.
+  static const int elevationDeclinedExitCode = 1223;
+
+  /// The PowerShell that runs [exe] of the Windows system folder as
+  /// administrator, with everything it prints in the file [outputPath], and
+  /// exits with its exit code.
+  ///
+  /// One PowerShell starts a second, elevated one, because only the latter can
+  /// catch the output. Its script is passed along rather than put in a file,
+  /// and both programs are named by their full path. The elevated script uses
+  /// no cmdlets, so it loads no modules.
+  @visibleForTesting
+  static String adminScript(String exe, List<String> args, String outputPath) {
+    String text(String value) => powerShellStringExpression(value);
+    const system = r"$si.FileName = [Environment]::SystemDirectory + '\'";
+    final elevated = '\$si = [Diagnostics.ProcessStartInfo]::new(); '
+        '$system + ${text(exe)}; '
+        '\$si.Arguments = ${text(windowsCommandLine(args))}; '
+        r'$si.UseShellExecute = $false; $si.CreateNoWindow = $true; '
+        r'$si.RedirectStandardOutput = $true; $si.RedirectStandardError = $true; '
+        r'$p = [Diagnostics.Process]::Start($si); '
+        // wsl.exe writes its failures to stdout, and next to nothing to stderr.
+        r'$e = $p.StandardError.BaseStream.CopyToAsync(($err = [IO.MemoryStream]::new())); '
+        '\$f = [IO.File]::Create(${text(outputPath)}); '
+        r'$p.StandardOutput.BaseStream.CopyTo($f); $e.Wait(); $err.WriteTo($f); '
+        r'$f.Close(); $p.WaitForExit(); exit $p.ExitCode';
+    return '${remotePowerShellPreamble}try {\n'
+        r'$si = [Diagnostics.ProcessStartInfo]::new(); '
+        "$system + 'WindowsPowerShell\\v1.0\\powershell.exe'; "
+        "\$si.Arguments = '-NoProfile -NonInteractive -EncodedCommand "
+        "${encodePowerShellScript(elevated)}'; "
+        r"$si.Verb = 'runas'; $si.UseShellExecute = $true; "
+        r"$si.WindowStyle = 'Hidden'; "
+        r'$p = [Diagnostics.Process]::Start($si); $p.WaitForExit(); '
+        'exit \$p.ExitCode\n'
+        r'} catch { $x = $_.Exception; while ($x) { '
+        'if (\$x.NativeErrorCode -eq $elevationDeclinedExitCode) '
+        '{ exit $elevationDeclinedExitCode }; '
+        r'$x = $x.InnerException }; '
+        r'[Console]::Error.WriteLine($_.Exception.Message); exit 1 }';
   }
 }
