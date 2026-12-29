@@ -8,7 +8,7 @@ Future<String> wslSummary(WSLApi api) async {
   final settings = await api.readConfig();
   final memory = parseWslSize(settings['memory'] ?? '', unit: 'GB');
   final processors = parseWslCount(settings['processors'] ?? '');
-  final version = (await api.capabilities.load()).version;
+  final version = (await api.capabilities.load(host: api.host)).version;
   return [
     if (memory != null) 'memoryvalue-text'.i18n(['${_short(memory)} GB']),
     if (processors != null) 'coresvalue-text'.i18n(['$processors']),

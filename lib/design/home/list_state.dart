@@ -7,7 +7,7 @@ import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
-import 'package:wsl2distromanager/components/settings/remote_wsl.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/design/add/add_draft.dart';
 import 'package:wsl2distromanager/design/add/add_parts.dart';
 import 'package:wsl2distromanager/design/add/start_add.dart';
@@ -35,7 +35,7 @@ class ListState extends StatelessWidget {
 
     final useLocal = Button(
       key: const ValueKey('test-list-use-local'),
-      onPressed: () => RemoteWsl.save(enabled: false, target: RemoteWsl.target),
+      onPressed: () => WslHost.choose(enabled: false),
       child: Text('uselocalwsl-text'.i18n()),
     );
 

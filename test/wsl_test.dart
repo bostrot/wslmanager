@@ -410,6 +410,8 @@ void main() {
     setUp(() {
       prefs.setBool('UseRemoteWSL', true);
       prefs.setString('RemoteWSLTarget', 'user@192.168.1.20');
+      // An API keeps the PC it was built for.
+      wslApi = WSLApi(shell: mockShell);
     });
 
     tearDown(() {
@@ -419,12 +421,12 @@ void main() {
 
     test('useRemoteWsl is false with a malformed target', () async {
       prefs.setString('RemoteWSLTarget', '-not-a-valid-target');
-      expect(wslApi.useRemoteWsl, false);
+      expect(WSLApi(shell: mockShell).useRemoteWsl, false);
     });
 
     test('useRemoteWsl is false when the toggle is off', () async {
       prefs.setBool('UseRemoteWSL', false);
-      expect(wslApi.useRemoteWsl, false);
+      expect(WSLApi(shell: mockShell).useRemoteWsl, false);
     });
 
     test('useRemoteWsl is true with a valid target and toggle on', () async {
@@ -913,10 +915,6 @@ systemd = true
     SharedPreferences.setMockInitialValues({'DistroPath': defaultPath});
     prefs = await SharedPreferences.getInstance();
 
-    // Manually set markers to ensure they get cleared
-    await prefs.setString('MoveOp_Distro', 'test-success');
-    await prefs.setString('MoveOp_BackupPath', 'dummy/path');
-
     await wslApi.move('test-success', 'C:/WSL2-Distros/test-moved-success');
 
     // Verify markers are CLEARED
@@ -1080,6 +1078,17 @@ systemd = true
 
       expect(mockShell.lastStartArguments, contains(';/bin/sh'));
       expect(mockShell.lastStartArguments, isNot(contains('--exec')));
+    });
+
+    test('start() hands the start command to the instance as it is', () async {
+      wslApi.start('Ubuntu', startCmd: 'run&that; nginx -g daemon off;');
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      expect(
+          mockShell.lastStartArguments
+              .skipWhile((arg) => !arg.startsWith('run'))
+              .join(' '),
+          'run^&that; nginx -g daemon off ;/bin/sh');
     });
   });
 
@@ -1361,6 +1370,9 @@ systemd = true
         'RemoteWSLTarget': 'user@host',
       });
       prefs = await SharedPreferences.getInstance();
+      wslApi = WSLApi(shell: mockShell);
+      expect(wslApi.isRemote, isTrue,
+          reason: "these write; it must not be this machine's own file");
       mockShell.remoteWslConfigContents = '';
     });
 
@@ -1444,16 +1456,14 @@ systemd = true
           contains(r'kernel = C:\\Program Files\\WSL\\my kernel'));
     });
 
-    test('a single quote is escaped for PowerShell, not passed through',
+    test('quotes of every kind reach the file as typed',
         () async {
-      const value = "init='/bin/sh -c id'";
+      const value = "init='/bin/sh -c id' ’x’";
       expect(await wslApi.setConfig('kernelCommandLine', value), true);
 
-      // Unescaped, the quote closes the string literal the file is being
-      // carried in and the remainder is parsed as PowerShell code. The script
-      // crosses the wire base64-encoded (remote_command.dart), so look inside.
+      // PowerShell ends a literal at `’` as well as at `'`.
       expect(decodePowerShellScript(mockShell.runCalls.last.last),
-          contains("init=''/bin/sh -c id''"));
+          contains("init=''/bin/sh -c id'' ’’x’’"));
       expect((await wslApi.readConfig())['kernelCommandLine'], value);
     });
 

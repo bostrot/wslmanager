@@ -11,11 +11,16 @@
 
 import 'package:wsl2distromanager/api/default_user_service.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
 /// Where an imported image's numeric default user waits until the new
 /// instance's `/etc/passwd` can name it.
-String startUidPrefKey(String instance) => 'StartUid_$instance';
+String startUidPrefKey(String instance) =>
+    WslHost.current.key('StartUid_$instance');
+
+String _startUserKey(String instance) =>
+    WslHost.current.key('StartUser_$instance');
 
 String? _userPart(String? raw) {
   if (raw == null) return null;
@@ -32,12 +37,29 @@ int? dockerUserUid(String? raw) {
   return uid != null && uid >= 0 ? uid : null;
 }
 
+/// Stored instead of a uid when an image names its user in a way no account
+/// is named. There is nothing to look up then, but the user is told.
+const int unusableUid = -1;
+
+/// What to keep as the uid of an image's `User`: the uid it names, or
+/// [unusableUid] when it is neither a uid nor an account name.
+int? imageUid(String? raw) =>
+    dockerUserUid(raw) ??
+    (_userPart(raw) != null && dockerUserName(raw) == null
+        ? unusableUid
+        : null);
+
+final RegExp _accountName = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9_.-]*$');
+
 /// The account a Docker `User` value names (`app`, `app:app`), or null when
 /// it is a uid or empty.
+///
+/// The image decides this text and it ends up on a command line, so anything
+/// that is not an account name is left out, see [unusableUid].
 String? dockerUserName(String? raw) {
   final user = _userPart(raw);
   if (user == null || int.tryParse(user) != null) return null;
-  return user;
+  return _accountName.hasMatch(user) ? user : null;
 }
 
 /// Remember an image's `User` for [instance]: a name as its start user, a uid
@@ -48,13 +70,13 @@ String? dockerUserName(String? raw) {
 /// name must not inherit it.
 Future<void> rememberImageUser(String instance, String? raw) async {
   final name = dockerUserName(raw);
-  final uid = dockerUserUid(raw);
+  final uid = imageUid(raw);
   // Both changes reach the prefs cache before the first await, so a caller
   // that cannot await still reads a consistent pair.
   await Future.wait([
     name != null
-        ? prefs.setString('StartUser_$instance', name)
-        : prefs.remove('StartUser_$instance'),
+        ? prefs.setString(_startUserKey(instance), name)
+        : prefs.remove(_startUserKey(instance)),
     uid != null
         ? prefs.setInt(startUidPrefKey(instance), uid)
         : prefs.remove(startUidPrefKey(instance)),
@@ -81,7 +103,7 @@ enum ImageUidOutcome {
   named,
 
   /// The instance's `/etc/passwd` has no such uid, gives it no login shell,
-  /// or could not be read.
+  /// or could not be read, or the image names no usable user.
   unresolved,
 }
 
@@ -95,12 +117,14 @@ Future<ImageUidOutcome> resolveImageUid(WSLApi api, String instance) async {
   if (uid == null) return ImageUidOutcome.none;
   await prefs.remove(key);
 
-  final account = await DefaultUserService(api).accountForUid(instance, uid);
+  final account = uid < 0
+      ? null
+      : await DefaultUserService(api).accountForUid(instance, uid);
   if (account == null ||
       !WSLApi.isPlainUserName(account.name) ||
       !canLogIn(account)) {
     return ImageUidOutcome.unresolved;
   }
-  await prefs.setString('StartUser_$instance', account.name);
+  await prefs.setString(_startUserKey(instance), account.name);
   return ImageUidOutcome.named;
 }

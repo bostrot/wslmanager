@@ -70,6 +70,21 @@ void main() {
       expect(decodeProcessOutput(bytes), '错误代码: 5\r');
     });
 
+    test('nor does one that stopped inside a surrogate pair', () {
+      final bytes = utf16le('Datei x 😀');
+      expect(decodeProcessOutput(bytes.sublist(0, 18)), 'Datei x ');
+      expect(decodeProcessOutput(bytes.sublist(0, 19)), 'Datei x ');
+    });
+
+    test('Chinese and Japanese without a space or a letter', () {
+      for (final text in ['磁盘已附加但装载失败。', '一个错误！', '“磁盘”已分离', 'ディスクが見つかりません。']) {
+        expect(decodeProcessOutput(utf16le(text)), text);
+        expect(decodeProcessOutput(utf8.encode(text)), text);
+      }
+      // Not UTF-8 and not UTF-16 either: Latin-1.
+      expect(looksLikeUtf16Le([0x47, 0x72, 0xFC, 0xDF, 0x65, 0x20]), isFalse);
+    });
+
     test('malformed input degrades instead of throwing', () {
       expect(decodeProcessOutput([]), '');
       expect(decodeProcessOutput([0x41]), 'A');

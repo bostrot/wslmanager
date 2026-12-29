@@ -22,6 +22,9 @@ class MockWSLApi implements WSLApi {
   String get templateExtension => 'ext4';
 
   @override
+  bool get isRemote => false;
+
+  @override
   Future<String> export(String distroName, String path,
       {String? format,
       void Function(TransferProgress)? onProgress,
@@ -113,6 +116,15 @@ void main() {
 
     // Check prefs
     expect(prefs.getStringList('templates'), ['test']);
+  });
+
+  test('an archive still being written is not a template yet', () {
+    File('${tempDir.path}/templates/.unfinished-half.ext4')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('half');
+    File('${tempDir.path}/templates/whole.ext4').writeAsStringSync('whole');
+
+    expect(templates.getTemplates(), ['whole']);
   });
 
   test('saveTemplate handles duplicate names', () async {

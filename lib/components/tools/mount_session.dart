@@ -49,10 +49,13 @@ class MountSession extends ToolSession {
   List<PhysicalDisk> disks = [];
   PhysicalDisk? disk;
 
-  /// What is mounted through this app, by name.
+  /// The disk files that are mounted through this app.
   List<String> mounted = [];
 
   bool loading = false;
+
+  /// A mount or unmount is under way: [mode] stays as it is until it ends.
+  bool running = false;
 
   /// What the current mode is waiting for before it can run.
   ///
@@ -121,14 +124,6 @@ class MountSession extends ToolSession {
     if (missing != null) change(() => missing = null);
   }
 
-  /// What `wsl --unmount` takes for [name] of [mounted].
-  static String unmountPathOf(String name) =>
-      name.startsWith('PHYSICALDRIVE') ? '\\\\.\\$name' : name;
-
-  static String labelOf(String name) => name.startsWith('PHYSICALDRIVE')
-      ? '${'physicaldrive-text'.i18n()} ${name.substring(13)}'
-      : name;
-
   /// The message for the field the current mode needs, or null when it can
   /// run.
   String? _missingField() => switch (mode) {
@@ -151,13 +146,20 @@ class MountSession extends ToolSession {
     }
     change(() {
       missing = null;
-      loading = true;
+      loading = running = true;
     });
+    // What a failure is about, however the page looks by then.
+    final mode = _mode;
+    final target = switch (mode) {
+      MountMode.disk => disk!.deviceId,
+      MountMode.file => file.text,
+      MountMode.unmount => unmountPath.text,
+    };
     try {
       switch (mode) {
         case MountMode.disk:
           await _service.mountDisk(
-            disk!.deviceId,
+            target,
             partition: diskOptions.partition.text,
             type: diskOptions.type.text,
             options: diskOptions.options.text,
@@ -167,7 +169,7 @@ class MountSession extends ToolSession {
           _done('diskmounted-text');
         case MountMode.file:
           await _service.mountVhd(
-            file.text,
+            target,
             partition: fileOptions.partition.text,
             type: fileOptions.type.text,
             options: fileOptions.options.text,
@@ -176,87 +178,67 @@ class MountSession extends ToolSession {
           );
           _done('vhdmounted-text');
         case MountMode.unmount:
-          await _service.unmount(unmountPath.text);
+          await _service.unmount(target);
           _done('diskunmounted-text');
       }
       return true;
     } catch (e) {
       final failure = WslFailure.from(e);
+      final unmounting = mode == MountMode.unmount;
+      // A failure may add a disk to the list (attached only) or take one off.
+      await loadMounted();
       if (!context.mounted) {
         // The page was left meanwhile, but the disk is still not there.
-        final what = mode == MountMode.unmount
-            ? 'unmountfailed-text'
-            : 'mountfailed-text';
+        final what = unmounting ? 'unmountfailed-text' : 'mountfailed-text';
         Notify.message('${what.i18n()}: ${failure.shortReason}',
             severity: InfoBarSeverity.error);
         return false;
       }
-      return await _explain(context, failure);
-    } finally {
       change(() => loading = false);
+      if (unmounting || !MountService.isAttachedOnly(failure)) {
+        await _tell(context, failure, unmounting: unmounting);
+      } else if (await _offerDetach(context, target) && context.mounted) {
+        await _detach(context, target);
+      }
+      return false;
+    } finally {
+      change(() => loading = running = false);
     }
   }
 
   void _done(String key) =>
       Notify.message(key.i18n(), severity: InfoBarSeverity.success);
 
-  /// Unmounts [path] as the way out of a failure.
-  Future<bool> _unmount(BuildContext context, String path) async {
+  /// Detaches [target], which WSL attached and could not mount.
+  Future<void> _detach(BuildContext context, String target) async {
     change(() => loading = true);
+    WslFailure? failure;
     try {
-      await _service.unmount(path);
+      await _service.unmount(target);
       _done('diskunmounted-text');
-      return true;
     } catch (e) {
-      if (context.mounted) {
-        await _tell(context, 'error-text', WslFailure.from(e));
-      }
-      return false;
-    } finally {
-      change(() => loading = false);
+      failure = WslFailure.from(e);
+    }
+    await loadMounted();
+    change(() => loading = false);
+    if (failure != null && context.mounted) {
+      await _tell(context, failure, unmounting: true);
     }
   }
 
-  Future<bool> _explain(BuildContext context, WslFailure failure) async {
-    // By name WSL cannot unmount what was mounted without one.
-    if (mode == MountMode.unmount && mounted.contains(unmountPath.text)) {
-      final pick = await _offer(context, 'unmountfailed-text',
-          'unmountfailed-msg', 'selectfile-text');
-      if (!pick) return false;
-      final path = await pickFilePath(extensions: ['vhdx', 'vhd']);
-      if (path == null || !context.mounted) return false;
-      return _unmount(context, path);
-    }
-    // "Attached but not mounted": WSL names the command that detaches it.
-    final path = RegExp(r'wsl\.exe --unmount (.*?)["\n]')
-            .firstMatch(failure.details)
-            ?.group(1)
-            ?.trim() ??
-        '';
-    if (path.isNotEmpty) {
-      final detach = await _offer(
-          context, 'mountfailed-text', 'mountfailed-msg', 'detach-text');
-      if (detach && context.mounted) await _unmount(context, path);
-      return false;
-    }
-    // The remedy is attached by error code, not by matching English
-    // Windows prose: on a localized host the old substring test could
-    // never fire, so the user got the raw output and no hint (IA-19).
-    await _tell(context, 'mountfailedtitle-text', failure,
-        hint: failure.isResourceInUse ? 'diskofflinehint-text'.i18n() : null);
-    return false;
-  }
-
-  Future<bool> _offer(BuildContext context, String title, String body,
-          String action) async =>
+  /// [target] is the one just asked for: WSL names it too, but in a sentence
+  /// that puts it between different characters in every language.
+  Future<bool> _offerDetach(BuildContext context, String target) async =>
       await showDialog<bool>(
         context: context,
         builder: (context) => ContentDialog(
-          title: Text(title.i18n()),
-          content: SingleChildScrollView(child: Text(body.i18n())),
+          title: Text('mountfailed-text'.i18n()),
+          content: SingleChildScrollView(
+              child: Text('$target\n\n${'mountfailed-msg'.i18n()}')),
           actions: [
             FilledButton(
-              child: Text(action.i18n()),
+              key: const ValueKey('test-mount-detach'),
+              child: Text('detach-text'.i18n()),
               onPressed: () => Navigator.pop(context, true),
             ),
             Button(
@@ -268,13 +250,23 @@ class MountSession extends ToolSession {
       ) ??
       false;
 
-  Future<void> _tell(BuildContext context, String title, WslFailure failure,
-          {String? hint}) =>
+  Future<void> _tell(BuildContext context, WslFailure failure,
+          {required bool unmounting}) =>
       showDialog<void>(
         context: context,
         builder: (context) => ContentDialog(
-          title: Text(title.i18n()),
-          content: ErrorBody(failure: failure, hint: hint),
+          title: Text(
+              (unmounting ? 'unmountfailed-text' : 'mountfailedtitle-text')
+                  .i18n()),
+          // The remedy is attached by error code, not by matching English
+          // Windows prose: on a localized host the old substring test could
+          // never fire, so the user got the raw output and no hint (IA-19).
+          content: ErrorBody(
+            failure: failure,
+            hint: !unmounting && failure.isResourceInUse
+                ? 'diskofflinehint-text'.i18n()
+                : null,
+          ),
           actions: [
             Button(
               child: Text('ok-text'.i18n()),

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/archive_file.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/safe_paths.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
@@ -120,7 +121,10 @@ class Templates {
   /// The new instance itself, for [useTemplate] and the page that adds one.
   /// Throws when it did not work.
   Future<String> importTemplate(String templateName, String newName) async =>
-      (await wslApi.import(newName, getInstancePath(newName).path,
+      (await wslApi.import(
+              newName,
+              // Another PC has a default folder of its own.
+              wslApi.isRemote ? '' : getInstancePath(newName).path,
               getTemplateFilePath(templateName)))
           .trim();
 
@@ -173,7 +177,9 @@ class Templates {
           .listSync()
           .whereType<File>()
           .map((file) => file.uri.pathSegments.last)
-          .where((file) => file.endsWith('.$extension'))
+          .where((file) =>
+              file.endsWith('.$extension') &&
+              !file.startsWith(kUnfinishedArchivePrefix))
           .map((file) =>
               file.substring(0, file.length - '.$extension'.length))
           .toList()

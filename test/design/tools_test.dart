@@ -232,9 +232,6 @@ void main() {
       await typeInto(tester, 'test-mount-options', 'ro');
       await pressKey(tester, 'test-mount-submit');
       expect(disks.calls, [r'disk \\.\PHYSICALDRIVE2 backup/1/ext4/ro']);
-      await pressKey(tester, 'test-detach-PHYSICALDRIVE2');
-      expect(disks.calls.last, r'unmount \\.\PHYSICALDRIVE2');
-      expect(keyed('test-detach-PHYSICALDRIVE2'), findsNothing);
       await closeDesign(tester);
     });
 
@@ -345,7 +342,8 @@ void main() {
       await pressKey(tester, 'test-container-delete');
       expect(asked(shell), isNot(contains(contains('docker rm'))));
       await answer(tester, 'Delete');
-      expect(asked(shell), contains(allOf(contains('rm'), contains('shop-web'))));
+      expect(
+          asked(shell), contains(allOf(contains('rm'), contains('shop-web'))));
       await closeDesign(tester);
     });
 
@@ -366,8 +364,8 @@ void main() {
             findsOneWidget);
       }
       // Not a seventh, no database, and nothing of a paused one.
-      expect(keyed('test-container-open-docker-shop-preview-3006'),
-          findsNothing);
+      expect(
+          keyed('test-container-open-docker-shop-preview-3006'), findsNothing);
       expect(keyed('test-container-open-docker-shop-db-5432'), findsNothing);
       expect(keyed('test-container-open-docker-mail-8025'), findsNothing);
 
@@ -397,8 +395,7 @@ void main() {
       // The engine says no: the words stay.
       shell.exitCodes['podman run'] = 125;
       shell.errors['podman run'] = 'port is already allocated';
-      await choose(
-          tester, 'test-create-engine', 'test-create-engine-podman');
+      await choose(tester, 'test-create-engine', 'test-create-engine-podman');
       await pressKey(tester, 'test-create-container-submit');
       expect(find.textContaining('already allocated'), findsOneWidget);
       expect(find.text('alpine'), findsWidgets);
@@ -432,8 +429,7 @@ void main() {
     });
 
     testWidgets('says why there is nothing', (tester) async {
-      for (final (key, change)
-          in <(String, void Function(FakeContainerShell))>[
+      for (final (key, change) in <(String, void Function(FakeContainerShell))>[
         ('no-engine', (shell) => shell.missing.addAll(['docker', 'podman'])),
         ('empty', (shell) => shell.responses.clear()),
         (

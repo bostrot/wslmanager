@@ -103,6 +103,9 @@ class _SettingsTabState extends State<SettingsTab> {
     super.dispose();
   }
 
+  /// Two PCs can have a distribution of the same name.
+  String _key(String name) => widget.actions.api.host.key(name);
+
   void _changed() {
     if (mounted) setState(() {});
   }
@@ -166,7 +169,7 @@ class _SettingsTabState extends State<SettingsTab> {
             icon: FluentIcons.person_20_regular,
             title: 'user-text'.i18n(),
             subtitle: 'tabsuserinfo-text'.i18n(),
-            prefKey: 'StartUser_$_item',
+            prefKey: _key('StartUser_$_item'),
             about: 'tabsuserabout-text'.i18n(),
             placeholder: 'root',
             unset: _conf[userDefaultSetting],
@@ -175,7 +178,7 @@ class _SettingsTabState extends State<SettingsTab> {
             id: 'startin',
             icon: FluentIcons.folder_20_regular,
             title: 'tabsstartin-text'.i18n(),
-            prefKey: 'StartPath_$_item',
+            prefKey: _key('StartPath_$_item'),
             about: 'tabsempty-text'.i18n(),
             placeholder: '/home/user/project',
           ),
@@ -283,7 +286,7 @@ class _SettingsTabState extends State<SettingsTab> {
     final command = _pref(
       id: 'startcommand',
       title: 'startcommand-text'.i18n(),
-      prefKey: 'StartCmd_$_item',
+      prefKey: _key('StartCmd_$_item'),
       about: 'tabsempty-text'.i18n(),
       placeholder: '/bin/bash',
     );

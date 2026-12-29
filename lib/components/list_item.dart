@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
 import 'package:wsl2distromanager/api/instance_meta.dart';
@@ -183,7 +184,7 @@ class ListItemState extends State<ListItem> {
   DateTime? _lastNameDown;
 
   void _onNameDown(PointerDownEvent event) {
-    final now = DateTime.now();
+    final now = clock.now();
     final last = _lastNameDown;
     if (last != null && now.difference(last) <= kDoubleTapTimeout) {
       _lastNameDown = null;

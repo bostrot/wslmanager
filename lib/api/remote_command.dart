@@ -195,6 +195,26 @@ List<String> splitWindowsCommandLine(String commandLine) {
 String powerShellStringExpression(String value) =>
     "[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${encodePowerShellScript(value)}'))";
 
+/// [value] as a PowerShell literal, for a text too long to be encoded twice.
+///
+/// PowerShell takes the typographic quotes for `'` as well, so each of them is
+/// doubled, as its own `EscapeSingleQuotedStringContent` does.
+String powerShellLiteral(String value) =>
+    "'${value.replaceAllMapped(RegExp('[\'\u2018-\u201B]'), (m) => '${m[0]}${m[0]}')}'";
+
+/// PowerShell that renames the file [from] to [to] and exits with the result.
+///
+/// `move` replaces an older file in one step, which PowerShell's own does not.
+/// It reads both paths from variables, so they stay as they are. Given a folder
+/// it would put the file into it, so that counts as a target that is taken.
+String moveFileScript(String from, String to) =>
+    '\$env:WSLM_FROM = ${powerShellStringExpression(from)}; '
+    '\$env:WSLM_TO = ${powerShellStringExpression(to)}; '
+    r'if ([IO.Directory]::Exists($env:WSLM_TO)) { exit 1 }; '
+    r'& "$env:SystemRoot\System32\cmd.exe" /d /v:on /c '
+    r''''move /Y "!WSLM_FROM!" "!WSLM_TO!"'; '''
+    r'exit $LASTEXITCODE';
+
 /// [script] in the form `powershell -EncodedCommand` takes: base64 of the
 /// UTF-16LE text. Also the encoding [powerShellStringExpression] uses for a
 /// literal inside a script.
@@ -329,4 +349,29 @@ List<String> decodeRemoteCommand(List<String> tokens) {
     '-Command',
     script.substring(start + tryOpen.length, end),
   ];
+}
+
+/// What ssh itself writes when it does not reach the other PC or loses it.
+final RegExp _sshFailure = RegExp(
+    r'^(ssh|kex_exchange_identification|client_loop|banner exchange|'
+    r'mux_client\w*|ControlSocket|Bad (configuration|owner)|Connection to|'
+    r'Connection (closed|reset|timed out)|Host key verification failed|'
+    r'Permission denied|No route to host|Timeout, server|Received disconnect|'
+    r'Disconnected from|Read from remote host|Write failed|Unable to negotiate|'
+    r'Too many authentication failures|@@@@|\S+@\S+: Permission denied)',
+    caseSensitive: false,
+    multiLine: true);
+
+/// Whether an ssh that ended with 255 had reached the program it was to run.
+///
+/// ssh ends with 255 for its own failures, and hands on the same number when
+/// the program ended with -1, as an old wsl.exe does for an option it does not
+/// know. False when the output does not tell the two apart.
+bool remoteCommandAnswered(
+    List<String> arguments, String stdout, String stderr) {
+  if (_sshFailure.hasMatch(stderr)) return false;
+  // ssh writes nothing of its own there.
+  if (stdout.trim().isNotEmpty) return true;
+  // WSL names the option it refuses, whatever its language.
+  return arguments.isNotEmpty && stderr.contains(arguments.first);
 }

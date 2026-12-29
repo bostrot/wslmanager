@@ -23,6 +23,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:tar/tar.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/docker_images.dart'
     show TotalProgressCallback;
 import 'package:wsl2distromanager/api/docker_image_user.dart';
@@ -123,6 +124,23 @@ class DockerImageRef {
   String toString() => reference;
 }
 
+/// Which image the download [stem] holds. Different references can lead to the
+/// same stem; the later one gets a stem of its own, see [DockerImage.filename].
+String imageRefPrefKey(String stem) => 'ImageRef_${stem.toLowerCase()}';
+
+/// Where the settings of the downloaded image [stem] are kept, so the next
+/// instance made from the same download gets them too.
+String imageConfigPrefKey(String stem) => 'ImageConfig_$stem';
+
+/// One word of an image's command, for the start command line. Only a word
+/// with a space in it needs the quotes: without them nginx is started with
+/// `daemon` and `off;` instead of `daemon off;`.
+String _commandWord(Object? word) {
+  final text = word.toString();
+  if (!text.contains(RegExp(r'\s'))) return text;
+  return '"${text.replaceAllMapped(RegExp(r'[\\"]'), (m) => '\\${m[0]}')}"';
+}
+
 /// The parts of a Docker image config blob a WSL instance can act on.
 ///
 /// Mirrors what the registry path reads out of `config.json`, so an image
@@ -164,7 +182,7 @@ class DockerImageConfig {
       final rawUser = config['User'] ?? config['user'];
       if (rawUser is String) {
         user = dockerUserName(rawUser);
-        uid = dockerUserUid(rawUser);
+        uid = imageUid(rawUser);
       }
 
       final env = config['Env'] ?? config['env'];
@@ -179,7 +197,7 @@ class DockerImageConfig {
       final cmd = config['Cmd'] ?? config['cmd'];
       if (cmd is List) {
         startCmd =
-            '$exportEnv $entrypointCmd; ${cmd.map((e) => e.toString()).join(' ')}';
+            '$exportEnv $entrypointCmd; ${cmd.map(_commandWord).join(' ')}';
       } else if (entrypointCmd.isNotEmpty) {
         startCmd = '$exportEnv $entrypointCmd';
       }
@@ -208,6 +226,48 @@ class DockerImageConfig {
         startCmd: startCmd,
         userCmds: userCmds,
         groupCmds: groupCmds);
+  }
+
+  /// The settings kept for the downloaded image [stem], or null when it was
+  /// downloaded before they were kept.
+  static DockerImageConfig? saved(String stem) {
+    final text = prefs.getString(imageConfigPrefKey(stem));
+    if (text == null) return null;
+    try {
+      final map = json.decode(text) as Map<String, dynamic>;
+      return DockerImageConfig(
+          user: map['user'] as String?,
+          uid: map['uid'] as int?,
+          startCmd: map['startCmd'] as String?,
+          userCmds: List<String>.from(map['userCmds'] as List),
+          groupCmds: List<String>.from(map['groupCmds'] as List));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> save(String stem) => prefs.setString(
+      imageConfigPrefKey(stem),
+      json.encode({
+        'user': user,
+        'uid': uid,
+        'startCmd': startCmd,
+        'userCmds': userCmds,
+        'groupCmds': groupCmds,
+      }));
+
+  /// Hands the settings to [instance], made from the image [stem]. Replaces
+  /// what a failed create under the same name may have left behind.
+  Future<void> applyTo(String instance, String stem) async {
+    final key = WslHost.current.key('StartCmd_$instance');
+    await rememberImageUser(instance, user ?? uid?.toString());
+    if (startCmd != null) {
+      await prefs.setString(key, startCmd!);
+    } else {
+      await prefs.remove(key);
+    }
+    await prefs.setStringList('UserCmds_$stem', userCmds);
+    await prefs.setStringList('GroupCmds_$stem', groupCmds);
   }
 }
 
@@ -438,13 +498,7 @@ class DockerLocalImages {
       return;
     }
 
-    await rememberImageUser(
-        instanceName, config.user ?? config.uid?.toString());
-    if (config.startCmd != null) {
-      await prefs.setString('StartCmd_$instanceName', config.startCmd!);
-    }
-    await prefs.setStringList('UserCmds_${ref.fileStem}', config.userCmds);
-    await prefs.setStringList('GroupCmds_${ref.fileStem}', config.groupCmds);
+    await config.applyTo(instanceName, ref.fileStem);
   }
 
   /// Tar entries are written with and without a `./` prefix depending on who

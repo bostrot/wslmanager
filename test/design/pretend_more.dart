@@ -67,7 +67,6 @@ class PretendDisks extends MountService {
       bool bare = false}) async {
     await wait?.future;
     _do('disk $diskPath ${_said(partition, type, options, name, bare)}');
-    mounted.add(diskPath.replaceAll(r'\\.\', ''));
   }
 
   @override
@@ -84,7 +83,7 @@ class PretendDisks extends MountService {
   @override
   Future<void> unmount(String disk) async {
     _do('unmount $disk');
-    mounted.remove(disk.replaceAll(r'\\.\', ''));
+    mounted.remove(disk);
   }
 }
 
@@ -103,7 +102,7 @@ PretendDisks pretendDisks() => PretendDisks(disks: [
       pretendDisk(1, 'Data disk', '931.5 GB'),
       pretendDisk(2, 'USB disk', '119.2 GB', usb: true),
     ])
-      ..mounted = [r'D:\disks\photos.vhdx', 'PHYSICALDRIVE3'];
+      ..mounted = [r'D:\disks\photos.vhdx', r'E:\backup\old.vhdx'];
 
 FakeKubectlShell pretendCluster() => FakeKubectlShell()
   ..responses.addAll({
@@ -148,15 +147,20 @@ FakeContainerShell pretendContainers() => FakeContainerShell()
     'docker ps': [
       psLine('a1', 'shop-web', 'nginx:1.27', 'running', 'Up 2 hours (healthy)',
           '0.0.0.0:8080->80/tcp, [::]:8080->80/tcp'),
-      psLine('a2', 'shop-preview', 'registry.example.com/shop/preview:main',
-          'running', 'Up 5 minutes (unhealthy)', '0.0.0.0:3000-3007->3000-3007/tcp'),
+      psLine(
+          'a2',
+          'shop-preview',
+          'registry.example.com/shop/preview:main',
+          'running',
+          'Up 5 minutes (unhealthy)',
+          '0.0.0.0:3000-3007->3000-3007/tcp'),
       psLine('a3', 'shop-db', 'postgres:17', 'running', 'Up 2 hours',
           '127.0.0.1:5432->5432/tcp'),
       psLine('a4', 'mail', 'mailpit', 'paused', 'Up 2 hours (Paused)',
           '0.0.0.0:8025->8025/tcp'),
     ].join('\n'),
-    'podman ps':
-        psLine('b1', 'old-import', 'python:3.13', 'exited', 'Exited (0) 3 days ago'),
+    'podman ps': psLine(
+        'b1', 'old-import', 'python:3.13', 'exited', 'Exited (0) 3 days ago'),
     'docker logs': 'ready on port 80',
   });
 

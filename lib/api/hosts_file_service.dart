@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/remote_command.dart';
 import 'package:wsl2distromanager/api/shell.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
@@ -371,8 +372,12 @@ class HostsFileService {
   /// the resolver cache so a name that used to point somewhere else stops
   /// doing so. `copy` rather than `move`, because the hosts file's own ACL
   /// has to survive the write.
+  ///
+  /// The file is written as UTF-8, which cmd.exe reads as such only when told:
+  /// a user name with an umlaut is part of the path.
   static String windowsBatch(String stagedPath, String hostsPath) => '''
 @echo off
+chcp 65001 > nul
 copy /y "$stagedPath" "$hostsPath" > nul
 if %errorlevel% neq 0 exit /b 1
 ipconfig /flushdns > nul
@@ -422,7 +427,7 @@ exit /b 0
   /// successful write.
   static String windowsElevationScript(String batPath) =>
       "\$ErrorActionPreference = 'Stop'; "
-      '\$p = Start-Process "$batPath" -Verb RunAs -WindowStyle Hidden '
+      '\$p = Start-Process -FilePath (${powerShellStringExpression(batPath)}) -Verb RunAs -WindowStyle Hidden '
       '-Wait -PassThru; exit \$p.ExitCode';
 
   Future<void> _writeElevatedWindows(String stagedPath) async {

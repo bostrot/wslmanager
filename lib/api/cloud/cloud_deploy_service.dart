@@ -210,14 +210,10 @@ String posixCommandLine(List<String> args) => args.map(posixQuote).join(' ');
 /// every single time. `accept-new` still refuses a host whose key *changed*,
 /// which is the case worth refusing.
 ///
-/// And no connection multiplexing: the shared options pin one fixed
-/// `ControlPath` for the whole app, and a socket with no `%h` in it is a
-/// master for whichever host reached it first. Sharing that with the remote
-/// *Windows* target the rest of the app talks to would send these commands to
-/// the wrong machine. OpenSSH takes the first value it is given for an
-/// option, so this cannot be undone by appending an override — the shared
-/// list simply must not be used here. A deploy opens a handful of connections
-/// over several minutes, so there is nothing to multiplex anyway.
+/// And no connection multiplexing: a deploy opens a handful of connections
+/// over several minutes, so there is nothing to multiplex, and a server
+/// created later may get the address of a deleted one whose socket is still
+/// open.
 List<String> cloudSshOptions() => <String>[
       '-o',
       'BatchMode=yes',

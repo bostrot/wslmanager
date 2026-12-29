@@ -7,19 +7,50 @@
 // ignore_for_file: dangling_library_doc_comments
 
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/cloud_init.dart';
 import 'package:wsl2distromanager/api/docker_image_user.dart';
 import 'package:wsl2distromanager/api/docker_images.dart';
+import 'package:wsl2distromanager/api/docker_local_image.dart';
+import 'package:wsl2distromanager/api/move_note.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/create_dialog.dart';
 
 import 'mocks.dart';
+
+/// The name is taken by the time the import begins.
+class _TakenApi extends WSLApi {
+  _TakenApi() : super(shell: MockShell());
+
+  @override
+  Future<dynamic> create(String distribution, String filename,
+          String installPath, Function(String) status,
+          {bool image = false,
+          bool isVhd = false,
+          void Function(CreateProgress)? onProgress,
+          CancelSignal? cancelSignal}) async =>
+      throw InstanceExists(distribution);
+}
+
+/// Stopped while nobody could say whether the name was free.
+class _StoppedApi extends _TakenApi {
+  @override
+  Future<dynamic> create(String distribution, String filename,
+          String installPath, Function(String) status,
+          {bool image = false,
+          bool isVhd = false,
+          void Function(CreateProgress)? onProgress,
+          CancelSignal? cancelSignal}) async =>
+      throw CancelledException(mayRemain: distribution);
+}
 
 void main() {
   late List<String> messages;
@@ -99,6 +130,30 @@ void main() {
       expect(messages.last, '');
       expect(spinners, everyElement(isFalse));
       error.dispose();
+    });
+
+    Future<bool> createWith(WSLApi api, ValueNotifier<CreateFailure?> error) =>
+        createInstance(
+          TextEditingController(text: 'Ubuntu-Test'),
+          TextEditingController(),
+          api,
+          TextEditingController(text: 'Ubuntu'),
+          TextEditingController(),
+          onError: error,
+        );
+
+    test('says why when the name is taken during the create', () async {
+      final error = ValueNotifier<CreateFailure?>(null);
+      expect(await createWith(_TakenApi(), error), isFalse);
+      expect(error.value?.message, contains('distroexists-text'));
+      expect(spinners.last, isFalse);
+    });
+
+    test('says when a stopped create may have left something', () async {
+      final error = ValueNotifier<CreateFailure?>(null);
+      expect(await createWith(_StoppedApi(), error), isFalse);
+      expect(messages.last, contains('cancelmayremain-text'));
+      expect(spinners.last, isFalse);
     });
 
     test('reports an empty name before it touches WSL', () async {
@@ -320,7 +375,68 @@ void main() {
       expect(prefs.getString('StartUser_web'), isNull);
       expect(messages.last, 'dockeruidnoaccount-text');
     });
+
+    // The second instance made from one download.
+    group('and is already downloaded', () {
+      Future<bool> second() => createInstance(
+            TextEditingController(text: 'web2'),
+            TextEditingController(text: '${dir.path}/instances'),
+            api,
+            TextEditingController(text: 'dockerhub:bitnami/nginx:latest'),
+            TextEditingController(),
+            dockerImage: _DownloadedImage(),
+          );
+
+      setUp(() => const DockerImageConfig(uid: 1001, startCmd: 'run.sh')
+          .save('bitnami_nginx_latest'));
+
+      test('opens as the image\'s account, with its start command', () async {
+        shell.writtenDistroFiles['/etc/passwd'] =
+            'root:x:0:0:root:/root:/bin/bash\napp:x:1001:0::/app:/bin/sh\n';
+
+        expect(await second(), isTrue, reason: messages.join('\n'));
+        expect(prefs.getString('StartUser_web2'), 'app');
+        expect(prefs.getString('StartCmd_web2'), 'run.sh');
+        expect(messages.last, 'createdinstance-text');
+      });
+
+      test('says it opens as root when the uid has no account', () async {
+        shell.writtenDistroFiles['/etc/passwd'] =
+            'root:x:0:0:root:/root:/bin/bash\n';
+
+        expect(await second(), isTrue, reason: messages.join('\n'));
+        expect(messages.last, 'dockeruidnoaccount-text');
+      });
+
+      test('says so when the image\'s settings are gone', () async {
+        await prefs.remove(imageConfigPrefKey('bitnami_nginx_latest'));
+
+        expect(await second(), isTrue, reason: messages.join('\n'));
+        expect(messages.last, 'dockersettingsunknown-text');
+      });
+    });
   });
+}
+
+/// An image downloaded before, on a machine that is offline now.
+class _DownloadedImage extends DockerImage {
+  _DownloadedImage()
+      : super(dio: Dio()..httpClientAdapter = _OfflineAdapter());
+
+  @override
+  Future<bool> isDownloaded(String image, {String? tag = 'latest'}) async =>
+      true;
+}
+
+class _OfflineAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(RequestOptions options,
+          Stream<Uint8List>? requestStream, Future<void>? cancelFuture) =>
+      throw DioException.connectionError(
+          requestOptions: options, reason: 'offline');
+
+  @override
+  void close({bool force = false}) {}
 }
 
 /// A registry image that is always there and whose download only records the

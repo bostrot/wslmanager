@@ -114,12 +114,7 @@ class AiKeySettings extends SettingsController {
     keyTakenOut = false;
     final now = AiWorkspaceSharedSettings.fromAssistant();
     if (workspace != null && now != before) {
-      unawaited(workspace.applyCurrentAndNotify(
-        // Otherwise a tool would go on with the old key at the new address.
-        dropKey: now.apiKey.isEmpty &&
-            before.apiKey.isNotEmpty &&
-            _server(now.endpoint) != _server(before.endpoint),
-      ));
+      unawaited(workspace.applyCurrentAndNotify());
     }
   }
 

@@ -16,7 +16,8 @@ class WslVersionSettings extends SettingsController {
   bool updating = false;
 
   Future<void> load() async {
-    final loaded = await _api().capabilities.load();
+    final api = _api();
+    final loaded = await api.capabilities.load(host: api.host);
     if (isGone) return;
     capabilities = loaded;
     changed();
@@ -33,15 +34,16 @@ class WslVersionSettings extends SettingsController {
     updating = true;
     changed();
     Notify.message('updatingwsl-text'.i18n(), loading: true);
-    final result = await _api().updateWsl(webDownload: webDownload);
+    final api = _api();
+    final result = await api.updateWsl(webDownload: webDownload);
     // `--update` prints its progress and its "already up to date" answer on
     // stdout, so the text is worth showing either way rather than a bare
     // success/failure.
     Notify.message(result.ok
         ? '${'wslupdated-text'.i18n()} ${result.text}'.trim()
         : 'wslupdatefailed-text'.i18n([result.text]));
-    _api().capabilities.reset();
-    final loaded = await _api().capabilities.load();
+    api.capabilities.reset();
+    final loaded = await api.capabilities.load(host: api.host);
     updating = false;
     capabilities = loaded;
     changed();

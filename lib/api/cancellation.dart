@@ -71,7 +71,11 @@ class CancelSignal {
 /// what they asked for, so the UI reports it as such instead of raising it as
 /// an error the way it does a failed download.
 class CancelledException implements Exception {
-  const CancelledException();
+  const CancelledException({this.mayRemain});
+
+  /// The instance whose import was stopped when nobody could tell whether it
+  /// left something behind; null when nothing did.
+  final String? mayRemain;
 
   @override
   String toString() => 'CancelledException';

@@ -5,6 +5,7 @@
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/instance_meta.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -34,8 +35,10 @@ class InstanceNoteDialog extends StatefulWidget {
 }
 
 class _InstanceNoteDialogState extends State<InstanceNoteDialog> {
+  /// The PC of the instance, also if another one is chosen before Save.
+  final WslHost _host = WslHost.current;
   late final TextEditingController _controller =
-      TextEditingController(text: InstanceMeta.read(widget.instance).note);
+      TextEditingController(text: InstanceMeta.read(widget.instance, _host).note);
   late final bool _hadNote = _controller.text.trim().isNotEmpty;
 
   @override
@@ -45,7 +48,7 @@ class _InstanceNoteDialogState extends State<InstanceNoteDialog> {
   }
 
   Future<void> _save(String note) async {
-    await InstanceMeta.writeNote(widget.instance, note);
+    await InstanceMeta.writeNote(widget.instance, note, _host);
     if (mounted) Navigator.pop(context, note.trim());
   }
 

@@ -24,7 +24,7 @@ import 'dart:convert';
 import 'package:wsl2distromanager/api/execution/broker.dart';
 import 'package:wsl2distromanager/api/execution/models.dart';
 import 'package:wsl2distromanager/api/kubernetes/kube_models.dart';
-import 'package:wsl2distromanager/api/remote_target.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/shell.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
@@ -82,6 +82,9 @@ class KubeService {
   /// would leave that child behind when this side stops waiting.
   final ExecutionBroker _broker;
 
+  /// The PC these commands run on, for good; see [WslHost].
+  final WslHost host = WslHost.current;
+
   /// How long any single `kubectl` may take. Higher than the container
   /// default: these commands cross a network to an API server that may be on
   /// another continent.
@@ -100,24 +103,9 @@ class KubeService {
 
   /// Same remote rule as the rest of the app: with a remote Windows host
   /// configured, the kubectl that matters is the one over there.
-  bool get _useRemote {
-    try {
-      final enabled = prefs.getBool('UseRemoteWSL') ?? false;
-      final target = prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-      return enabled && isValidRemoteTarget(target);
-    } catch (_) {
-      // Preferences not initialised (tests, early startup) — stay local.
-      return false;
-    }
-  }
+  bool get _useRemote => host.isRemote;
 
-  String get _remoteTarget {
-    try {
-      return prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-    } catch (_) {
-      return '';
-    }
-  }
+  String get _remoteTarget => host.target;
 
   /// The kubeconfig the user pinned in settings, or empty for kubectl's own
   /// lookup (`KUBECONFIG`, then `~/.kube/config`).

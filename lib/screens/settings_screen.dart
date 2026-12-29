@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/background_settings_section.dart';
 import 'package:wsl2distromanager/components/backup_settings_section.dart';
@@ -462,7 +463,7 @@ class SettingsPageState extends State<SettingsPage> {
           keepWhenEmpty: preference == TextPreference.syncIp);
     });
 
-    RemoteWsl.save(
+    WslHost.choose(
         enabled: _useRemoteWsl, target: _remoteWslTargetController.text);
     _ai.save(workspaceSettings);
 

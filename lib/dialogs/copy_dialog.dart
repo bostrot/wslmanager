@@ -57,13 +57,14 @@ copyDialog(item, {BuildContext? hostContext}) async {
       onSubmit: (inputText) => actionGuard.run(item, 'copy', () async {
         // The same sanitiser Create uses (audit CI-05).
         inputText = sanitizeDistroName(inputText);
-        final useRemoteWsl = prefs.getBool('UseRemoteWSL') ?? false;
+        final useRemoteWsl = api.isRemote;
+        final key = api.host.key;
 
         // A copy writes a staging file and a distro nobody had before, so it
         // can be undone at any point; the bar offers Cancel throughout.
         final cancelSignal = CancelSignal();
         final title = 'copyingto-text'.i18n([distroLabel(item), inputText]);
-        final hasDisk = (prefs.getString('Path_$item') ?? '').isNotEmpty;
+        final hasDisk = (prefs.getString(key('Path_$item')) ?? '').isNotEmpty;
         final job = LongJob(
           item: item,
           kind: JobKind.copy,
@@ -86,7 +87,7 @@ copyDialog(item, {BuildContext? hostContext}) async {
         try {
           if (api is WSLApi) {
             // Check if old distro has path
-            String? oldDistroPath = prefs.getString('Path_$item');
+            String? oldDistroPath = prefs.getString(key('Path_$item'));
             if (oldDistroPath != null && oldDistroPath.isNotEmpty) {
               // Stop distro
               await api.stop(item);
@@ -105,9 +106,13 @@ copyDialog(item, {BuildContext? hostContext}) async {
             job.at(JobStep.copyDisk);
             await api.copy(item, inputText);
           }
-        } on CancelledException {
+        } on CancelledException catch (e) {
           longJobs.end(job);
-          Notify.message('copycancelled-text'.i18n([distroLabel(item)]),
+          final rest = e.mayRemain;
+          Notify.message(
+              rest == null
+                  ? 'copycancelled-text'.i18n([distroLabel(item)])
+                  : 'cancelmayremain-text'.i18n([rest, rest]),
               severity: InfoBarSeverity.warning);
           return;
         } catch (e) {
@@ -123,17 +128,18 @@ copyDialog(item, {BuildContext? hostContext}) async {
         // that is caught above. Matching 'Error' in the output as well only
         // risked calling a finished copy a failure.
         // Copy settings
-        String? startPath = prefs.getString('StartPath_$item') ?? '';
-        String? startName = prefs.getString('StartUser_$item') ?? '';
-        prefs.setString('DistroName_$inputText', inputText);
-        prefs.setString('StartPath_$inputText', startPath);
-        prefs.setString('StartUser_$inputText', startName);
+        String? startPath = prefs.getString(key('StartPath_$item')) ?? '';
+        String? startName = prefs.getString(key('StartUser_$item')) ?? '';
+        prefs.setString(key('DistroName_$inputText'), inputText);
+        prefs.setString(key('StartPath_$inputText'), startPath);
+        prefs.setString(key('StartUser_$inputText'), startName);
         // The note describes the disk the copy starts from.
-        await InstanceMeta.write(inputText, InstanceMeta.read(item));
+        await InstanceMeta.write(
+            inputText, InstanceMeta.read(item, api.host), api.host);
         // Save distro path
         if (api is WSLApi) {
           prefs.setString(
-              'Path_$inputText',
+              key('Path_$inputText'),
               useRemoteWsl
                   ? api.remoteInstallPath(inputText)
                   : getInstancePath(inputText).path);

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout, kSecondaryButton;
 import 'package:flutter/services.dart';
@@ -602,7 +603,7 @@ class _InstanceRowState extends State<InstanceRow> {
   }
 
   void _onPointerDown(PointerDownEvent event) {
-    final now = DateTime.now();
+    final now = clock.now();
     final last = _lastDown;
     _lastDown = now;
     if (last == null || now.difference(last) > kDoubleTapTimeout) return;

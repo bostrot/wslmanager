@@ -9,9 +9,10 @@ import 'package:wsl2distromanager/api/backup_service.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/transfer_progress.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
+import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/quit_question.dart';
-import 'package:wsl2distromanager/components/settings/remote_wsl.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/tools/cloud_session.dart';
 import 'package:wsl2distromanager/design/add/start_add.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
@@ -25,6 +26,10 @@ import 'support.dart';
 /// Answers like two PCs, by the setting, as the real one does.
 class _TwoPcs extends PretendWsl {
   _TwoPcs() : super(all: ['Ubuntu-24.04', 'Debian'], on: ['Debian']);
+
+  /// One object for both; a real one stays with its PC.
+  @override
+  WslHost get host => WslHost.chosen;
 
   bool otherDown = false;
 
@@ -88,7 +93,7 @@ Finder _row(String name) => keyed('instance-row-$name');
 
 /// Without the page of the settings, which looks at the other PC too.
 Future<void> _usePc(WidgetTester tester, String? target) async {
-  RemoteWsl.save(enabled: target != null, target: target ?? 'me@far');
+  WslHost.choose(enabled: target != null, target: target ?? 'me@far');
   await tester.pump();
 }
 
@@ -130,7 +135,7 @@ void main() {
 
       await pressKey(tester, 'test-list-use-local');
       await settle(tester);
-      expect(RemoteWsl.enabled, isFalse);
+      expect(WslHost.chosen, WslHost.thisPc);
       expect(_row('Ubuntu-24.04'), findsOneWidget);
       await closeDesign(tester);
     });
@@ -163,6 +168,23 @@ void main() {
       expect(ConfSession.of('Debian'), same(here));
       await closeDesign(tester);
     });
+  });
+
+  testWidgets('the start user is kept per PC', (tester) async {
+    await pumpDesign(tester,
+        backend: _TwoPcs(), extra: {'StartUser_Debian': 'here'});
+    await _usePc(tester, 'me@far');
+    await settle(tester);
+    await tester.tap(find.text('Debian').first);
+    await settle(tester);
+    await pressKey(tester, 'test-tab-settings');
+    expect(find.text('here'), findsNothing);
+    await pressKey(tester, 'test-setting-user');
+    await typeInto(tester, 'test-text-field', 'there');
+    await pressKey(tester, 'test-text-save');
+    expect(prefs.getString('me@far/StartUser_Debian'), 'there');
+    expect(prefs.getString('StartUser_Debian'), 'here');
+    await closeDesign(tester);
   });
 
   testWidgets('the settings of a deleted one are not those of the next',
@@ -247,8 +269,7 @@ void main() {
       await closeDesign(tester);
     });
 
-    testWidgets('asks during a transfer to or from the cloud',
-        (tester) async {
+    testWidgets('asks during a transfer to or from the cloud', (tester) async {
       await pumpDesign(tester);
       addTearDown(() => CloudSession.progress.value = null);
       CloudSession.progress.value = 'Uploading Debian';

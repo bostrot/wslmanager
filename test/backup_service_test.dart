@@ -249,20 +249,44 @@ void main() {
       expect(names.length, 2);
     });
 
-    test('a failed export leaves nothing behind to restore later', () async {
-      // The export that wrote a byte and then died: wsl.exe truncates the
-      // target on open, so what is left is a broken archive under a name a
-      // restore would happily import.
-      backend.failExport = {'Ubuntu'};
+    for (final manifest in [true, false]) {
+      test(
+          'a failed backup keeps the older archive and lists it '
+          '${manifest ? 'as before' : 'without an older manifest'}', () async {
+        await service.backup(
+            directory: backupDir.path, instances: ['Ubuntu']);
+        final archive = File('${backupDir.path}/Ubuntu.ext4')
+          ..writeAsStringSync('older');
+        if (!manifest) {
+          File('${backupDir.path}/${BackupService.manifestFileName}')
+              .deleteSync();
+        }
+        backend.failExport = {'Ubuntu'};
+
+        final outcome = await service
+            .backup(directory: backupDir.path, instances: ['Ubuntu', 'alpine']);
+
+        expect(outcome.failed.keys, ['Ubuntu']);
+        expect(archive.readAsStringSync(), 'older');
+        expect((readManifest()['instances'] as List).map((e) => e['name']),
+            unorderedEquals(['Ubuntu', 'alpine']));
+      });
+    }
+
+    test('a failed stop keeps the older archive too', () async {
       backupDir.createSync(recursive: true);
-      File('${backupDir.path}/Ubuntu.ext4').writeAsStringSync('half');
+      final archive = File('${backupDir.path}/Ubuntu.ext4')
+        ..writeAsStringSync('older');
+      backend
+        ..running = ['Ubuntu']
+        ..failStop = {'Ubuntu'};
 
       final outcome = await service
           .backup(directory: backupDir.path, instances: ['Ubuntu']);
 
       expect(outcome.failed.keys, ['Ubuntu']);
-      expect(File('${backupDir.path}/Ubuntu.ext4').existsSync(), false);
-      expect(readManifest()['instances'], isEmpty);
+      expect(archive.readAsStringSync(), 'older');
+      expect((readManifest()['instances'] as List).single['name'], 'Ubuntu');
     });
 
     test('cancelling stops before the next instance starts', () async {
@@ -322,6 +346,7 @@ void main() {
       backupDir.createSync(recursive: true);
       File('${backupDir.path}/ubuntu.tar').writeAsStringSync('x');
       File('${backupDir.path}/notes.txt').writeAsStringSync('x');
+      File('${backupDir.path}/.unfinished-debian.tar').writeAsStringSync('x');
 
       final manifest = await service.inspect(backupDir.path);
 

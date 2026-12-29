@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:wsl2distromanager/components/settings/remote_wsl.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/wsl_conf_settings.dart';
 import 'package:wsl2distromanager/design/instances_controller.dart';
 
@@ -11,19 +11,19 @@ class ConfSession extends ChangeNotifier {
   ConfSession._(this._host, this.item);
 
   /// Two PCs can have a distribution of the same name.
-  final String? _host;
+  final WslHost _host;
   final String item;
 
-  static final Map<(String?, String), ConfSession> _all = {};
+  static final Map<(WslHost, String), ConfSession> _all = {};
 
   static ConfSession of(String item) {
-    final host = RemoteWsl.host;
+    final host = WslHost.chosen;
     return _all.putIfAbsent((host, item), () => ConfSession._(host, item));
   }
 
   /// [item] was deleted; the next one of that name has a file of its own.
   static void gone(String item) =>
-      _all.remove((RemoteWsl.host, item))?._stopWatching();
+      _all.remove((WslHost.chosen, item))?._stopWatching();
 
   @visibleForTesting
   static void reset() => _all.clear();
@@ -66,7 +66,7 @@ class ConfSession extends ChangeNotifier {
       await _writes;
       found = null;
       try {
-        final conf = await wslApiBuilder().readWSLConf(item);
+        final conf = await _host.run(wslApiBuilder).readWSLConf(item);
         found = conf == null
             ? null
             : {
@@ -94,7 +94,8 @@ class ConfSession extends ChangeNotifier {
     final edit = ++_edits;
     _latest[key] = edit;
     _show(key, value);
-    final write = writeWslConfSetting(item, setting, value)
+    final write = _host
+        .run(() => writeWslConfSetting(item, setting, value))
         .catchError((_) => WslConfWrite.failed);
     final before = _writes;
     _writes = before.then((_) => write).then((_) {});
@@ -144,7 +145,7 @@ class ConfSession extends ChangeNotifier {
   }
 
   void _look() {
-    if (!needsRestart || _host != RemoteWsl.host) return;
+    if (!needsRestart || _host != WslHost.chosen) return;
     if (_list!.isRunning(item)) {
       _ran = true;
     } else if (_ran) {

@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
@@ -26,7 +27,8 @@ class _HomePageState extends State<HomePage> {
   late final Listenable _chatButtonListenable =
       Listenable.merge([GlobalVariable.aiPanel, AiService.featuresChanged]);
 
-  final VmBackend api = vmBackend();
+  final FollowingBackend _backend = FollowingBackend();
+  VmBackend get api => _backend.value;
   List<String> distroNames = [];
 
   /// One key for the life of the page. Re-created inline on every build, it
@@ -50,6 +52,15 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     reportDevice();
+    WslHost.changed.addListener(_onHostChanged);
+  }
+
+  void _onHostChanged() => setState(() => distroNames = []);
+
+  @override
+  void dispose() {
+    WslHost.changed.removeListener(_onHostChanged);
+    super.dispose();
   }
 
   @override
@@ -75,6 +86,7 @@ class _HomePageState extends State<HomePage> {
             children: <Widget>[
               if (!isPro) const SaleBanner(),
               FutureBuilder<List<String>>(
+                key: ValueKey(api.host),
                 future: _fetchDistroNames(),
                 builder: (context, snapshot) {
                   final names = snapshot.data ?? [];
@@ -87,7 +99,8 @@ class _HomePageState extends State<HomePage> {
                   );
                 },
               ),
-              DistroList(api: api),
+              // A list of its own per PC: no row of the last one is left.
+              DistroList(key: ValueKey((DistroList, api.host)), api: api),
             ],
           ),
         ),

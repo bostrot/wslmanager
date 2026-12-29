@@ -12,7 +12,7 @@ import 'package:wsl2distromanager/dialogs/snippet_env_dialog.dart';
 Future<void> runSnippetIn(BuildContext context, VmBackend api, String instance,
     QuickActionItem snippet) async {
   plausible.event(name: "wsl_quickaction_run");
-  final user = prefs.getString('StartUser_$instance');
+  final user = prefs.getString(api.host.key('StartUser_$instance'));
   // An Apple VM installed from an ISO has no key for the app yet; this
   // installs it once instead of letting the Terminal window show
   // "Permission denied".

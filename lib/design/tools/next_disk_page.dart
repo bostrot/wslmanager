@@ -92,16 +92,13 @@ class _NextDiskPageState extends State<NextDiskPage> {
         for (final name in _session.mounted)
           DesignRow(
             icon: FluentIcons.hard_drive_20_regular,
-            title: MountSession.labelOf(name),
+            title: name,
             merge: false,
             trailing: Button(
               key: ValueKey('test-detach-$name'),
-              onPressed: _session.loading
-                  ? null
-                  : () => _detach(MountSession.unmountPathOf(name)),
+              onPressed: _session.loading ? null : () => _detach(name),
               child: Text('detach-text'.i18n(),
-                  semanticsLabel:
-                      '${'detach-text'.i18n()}, ${MountSession.labelOf(name)}'),
+                  semanticsLabel: '${'detach-text'.i18n()}, ${name}'),
             ),
           ),
         DesignRow(
@@ -122,7 +119,7 @@ class _NextDiskPageState extends State<NextDiskPage> {
           alignment: AlignmentDirectional.centerStart,
           child: ChoiceChips<bool>(
             selected: file,
-            onSelected: _session.loading
+            onSelected: _session.loading || _session.running
                 ? null
                 : (file) =>
                     _session.mode = file ? MountMode.file : MountMode.disk,

@@ -50,6 +50,7 @@ import 'dart:io';
 
 import 'package:localization/localization.dart';
 import 'package:path/path.dart' as p;
+import 'package:wsl2distromanager/api/archive_file.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/instance_meta.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
@@ -281,6 +282,7 @@ class BackupService {
   }) async {
     final outcome = BackupOutcome();
     final entries = <BackupEntry>[];
+    final kept = <BackupEntry>[];
     final folder = Directory(directory);
     if (!folder.existsSync()) {
       folder.createSync(recursive: true);
@@ -326,20 +328,37 @@ class BackupService {
       }
 
       if (leaveOut?.call(name) ?? false) continue;
-      final stopError = notStopped[name];
-      if (stopError != null || timePassed && await _runs(name)) {
-        // Before the export, so an older archive of it stays.
-        final reason = stopError == null
-            ? 'backupinuse-text'.i18n()
-            : friendlyErrorReason(stopError);
+      final file = _archiveFileName(name, usedNames);
+      final target = p.join(directory, file);
+
+      void failed(String reason) {
+        // The backend only ever puts a complete archive at [target], so what
+        // is there now is the one an earlier run made: it stays, and stays
+        // listed. An empty file is no archive to anybody.
+        try {
+          final older = File(target);
+          final size = older.existsSync() ? older.lengthSync() : null;
+          if (size == 0) {
+            older.deleteSync();
+          } else if (size != null) {
+            kept.add(BackupEntry(name: name, file: file, bytes: size));
+          }
+        } on FileSystemException catch (_) {
+          // The failure being reported is the one that matters.
+        }
         outcome.failed[name] = reason;
         onStep?.call(step(name, BackupStage.failed, reason: reason));
+      }
+
+      final stopError = notStopped[name];
+      if (stopError != null || timePassed && await _runs(name)) {
+        failed(stopError == null
+            ? 'backupinuse-text'.i18n()
+            : friendlyErrorReason(stopError));
         continue;
       }
       timePassed = true;
 
-      final file = _archiveFileName(name, usedNames);
-      final target = p.join(directory, file);
       try {
         onStep?.call(step(name, BackupStage.exporting));
         await backend.export(name, target);
@@ -349,38 +368,23 @@ class BackupService {
         // other machine, months later.
         final written = File(target);
         final size = written.existsSync() ? written.lengthSync() : 0;
-        if (size <= 0) {
-          throw const WslFailure(details: 'The export produced no data.');
-        }
+        if (size <= 0) throw kEmptyArchive;
 
         entries.add(BackupEntry(
             name: name,
             file: file,
             bytes: size,
-            meta: InstanceMeta.read(name).toJson()));
+            meta: InstanceMeta.read(name, backend.host).toJson()));
         outcome.succeeded.add(name);
         onStep?.call(step(name, BackupStage.done));
       } catch (e) {
-        // Whatever the failed export left behind goes with it. A half-written
-        // archive is indistinguishable from a whole one at restore time, and
-        // an export into a folder that already held a good copy has already
-        // truncated that copy by the time it fails — keeping the remains only
-        // buys a restore that succeeds into a broken instance.
-        final partial = File(target);
-        if (partial.existsSync()) {
-          try {
-            partial.deleteSync();
-          } catch (_) {}
-        }
-        final reason = friendlyErrorReason(e);
-        outcome.failed[name] = reason;
-        onStep?.call(step(name, BackupStage.failed, reason: reason));
+        failed(friendlyErrorReason(e));
       }
     }
 
     // Written even for a partial or cancelled run: the archives that landed
     // are restorable, and only the manifest knows their real names.
-    _writeManifest(directory, entries);
+    _writeManifest(directory, entries, kept);
     return outcome;
   }
 
@@ -501,7 +505,7 @@ class BackupService {
         // folder that names one twice cannot import it over itself.
         existing = [...existing, entry.name];
         final meta = InstanceMeta.fromJson(entry.meta);
-        if (!meta.isEmpty) await InstanceMeta.write(entry.name, meta);
+        if (!meta.isEmpty) await InstanceMeta.write(entry.name, meta, backend.host);
         outcome.succeeded.add(entry.name);
         onStep?.call(step(BackupStage.done));
       } catch (e) {
@@ -520,7 +524,10 @@ class BackupService {
   bool isForeign(BackupManifest manifest) =>
       manifest.backend.isNotEmpty && manifest.backend != backend.backendId;
 
-  void _writeManifest(String directory, List<BackupEntry> entries) {
+  /// [kept] are older archives whose replacement failed; what an earlier
+  /// manifest says about them is better than what this run knows.
+  void _writeManifest(String directory, List<BackupEntry> entries,
+      List<BackupEntry> kept) {
     // Archives an earlier run put in this folder stay listed. Backing one
     // instance up into a folder that already holds seven must not leave the
     // other seven invisible to a restore, which reads the manifest and stops
@@ -540,6 +547,9 @@ class BackupService {
         // An unreadable manifest is replaced by this run's, which is the
         // best that can be said about the folder either way.
       }
+    }
+    for (final entry in kept) {
+      merged.putIfAbsent(entry.file.toLowerCase(), () => entry);
     }
     for (final entry in entries) {
       merged[entry.file.toLowerCase()] = entry;
@@ -588,6 +598,7 @@ class BackupService {
   /// `.DS_Store` a Mac leaves in every folder it touches).
   String? _instanceNameFor(String fileName) {
     if (fileName == manifestFileName) return null;
+    if (fileName.startsWith(kUnfinishedArchivePrefix)) return null;
     final lower = fileName.toLowerCase();
     final extensions = <String>{
       backend.templateExtension.toLowerCase(),

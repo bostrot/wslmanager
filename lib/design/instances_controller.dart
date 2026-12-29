@@ -4,13 +4,13 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:wsl2distromanager/api/vm/instance_changes.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/instance_actions.dart';
 import 'package:wsl2distromanager/components/instance_feed.dart';
 import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/notify.dart';
-import 'package:wsl2distromanager/components/settings/remote_wsl.dart';
 import 'package:wsl2distromanager/design/home/tabs/conf_session.dart';
 
 /// The distributions as the new design shows them: one list for the whole
@@ -20,7 +20,7 @@ class InstancesController extends ChangeNotifier {
     _show(GlobalVariable.initialSnapshot);
     actionGuard.addListener(_guardChanged);
     longJobs.addListener(_jobsChanged);
-    RemoteWsl.changed.addListener(refresh);
+    WslHost.changed.addListener(refresh);
     // It may all have been stopped while nobody looked.
     _life = AppLifecycleListener(onResume: refresh);
     _changes = InstanceChanges.stream.listen((_) => refreshAfterAction());
@@ -40,8 +40,8 @@ class InstancesController extends ChangeNotifier {
 
   VmBackend _api = vmBackend();
 
-  /// The PC the list is of, see [RemoteWsl.host].
-  String? _host = RemoteWsl.host;
+  /// The PC the list is of, see [WslHost.chosen].
+  WslHost _host = WslHost.chosen;
 
   /// The one asked for the list. Kept from one poll to the next, since it
   /// remembers addresses and the last good answer.
@@ -217,7 +217,7 @@ class InstancesController extends ChangeNotifier {
   /// Settings can point the app at another PC while it runs. Every command
   /// goes there from then on, so nothing of the PC before may stay on screen.
   void _followHost() {
-    final host = RemoteWsl.host;
+    final host = WslHost.chosen;
     if (host == _host) return;
     _host = host;
     _api = vmBackend()..lastDistroList = Instances([], []);
@@ -296,7 +296,7 @@ class InstancesController extends ChangeNotifier {
     _guardTimer?.cancel();
     actionGuard.removeListener(_guardChanged);
     longJobs.removeListener(_jobsChanged);
-    RemoteWsl.changed.removeListener(refresh);
+    WslHost.changed.removeListener(refresh);
     _life.dispose();
     _followUp?.cancel();
     _changes.cancel();

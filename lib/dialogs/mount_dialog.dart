@@ -52,11 +52,13 @@ class _MountDialogState extends State<MountDialog> {
     return Expanded(
       child: _session.mode == mode
           ? FilledButton(
-              onPressed: () => _session.mode = mode,
+              onPressed:
+                  _session.running ? null : () => _session.mode = mode,
               child: label,
             )
           : Button(
-              onPressed: () => _session.mode = mode,
+              onPressed:
+                  _session.running ? null : () => _session.mode = mode,
               child: label,
             ),
     );
@@ -378,12 +380,12 @@ class _MountDialogState extends State<MountDialog> {
               items: _session.mounted
                   .map((e) => ComboBoxItem(
                         value: e,
-                        child: Text(MountSession.labelOf(e)),
+                        child: Text(e),
                       ))
                   .toList(),
               onChanged: (v) {
                 if (v != null) {
-                  _session.unmountPath.text = MountSession.unmountPathOf(v);
+                  _session.unmountPath.text = v;
                   _session.clearMissing();
                 }
               },

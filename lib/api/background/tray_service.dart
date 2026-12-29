@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:localization/localization.dart';
 import 'package:tray_manager/legacy.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/app_window.dart';
 import 'package:wsl2distromanager/api/background/keep_alive.dart';
 import 'package:wsl2distromanager/api/vm/instance_changes.dart';
@@ -266,8 +267,8 @@ class TrayService with TrayListener {
           break;
         case TrayAction.openTerminal:
           await vmBackend().start(instance!,
-              startPath: prefs.getString('StartPath_$instance') ?? '',
-              startUser: prefs.getString('StartUser_$instance') ?? '');
+              startPath: prefs.getString(WslHost.current.key('StartPath_$instance')) ?? '',
+              startUser: prefs.getString(WslHost.current.key('StartUser_$instance')) ?? '');
           break;
         case TrayAction.start:
           // A WSL distro started without a session idles out within

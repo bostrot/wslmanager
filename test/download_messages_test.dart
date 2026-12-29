@@ -160,6 +160,10 @@ void main() {
           downloader.done = false;
           Future.delayed(const Duration(milliseconds: 50), () {
             onProgress?.call(1024 * 1024, 2 * 1024 * 1024, 1.0);
+            File(saveFilePath)
+                .openSync(mode: FileMode.write)
+              ..truncateSync(2 * 1024 * 1024)
+              ..closeSync();
             downloader.done = true;
           });
           return downloader;

@@ -444,25 +444,22 @@ class MockShell implements Shell {
     }
 
     // WSLApi._readRemoteWslConfigText / _writeRemoteWslConfigText. The whole
-    // file crosses the wire inside a PowerShell **single-quoted** string
-    // literal, so the doubled `''` is undone here on the way in: a writer that
-    // stopped escaping would land a truncated script rather than the value.
+    // file crosses the wire as a [powerShellLiteral].
     if (arguments.contains('-Command') &&
         arguments.isNotEmpty &&
         arguments.last.contains('.wslconfig')) {
       final String script = arguments.last;
-      const String writeMarker = "WriteAllText(\$p, '";
-      const String writeSuffix = "', [Text.UTF8Encoding]::new(\$false))";
+      final write =
+          RegExp(r"WriteAllText\(\$p, '(.*)', \[Text", dotAll: true)
+              .firstMatch(script);
 
-      if (script.contains(writeMarker)) {
+      if (write != null) {
         if (remoteWslConfigWriteFails) {
           stderr = 'Access to the path is denied.';
           exitCode = 1;
         } else {
-          final start = script.indexOf(writeMarker) + writeMarker.length;
-          final end = script.lastIndexOf(writeSuffix);
-          remoteWslConfigContents =
-              script.substring(start, end).replaceAll("''", "'");
+          remoteWslConfigContents = write[1]!.replaceAllMapped(
+              RegExp('([\'\u2018-\u201B])\\1'), (m) => m[1]!);
         }
       } else if (script.contains('Get-Content')) {
         // `Get-Content -Raw` on a file that is not there prints nothing, and
@@ -788,6 +785,15 @@ class TestShell implements Shell {
   List<String> lastCommand = [];
   List<List<String>> allCommands = [];
 
+  /// `wsl --export` leaves an archive behind, and the API looks for it.
+  void _writeExport(List<String> arguments) {
+    final verb = arguments.indexOf('--export');
+    if (verb < 0 || exitCode != 0) return;
+    File(arguments[verb + 2])
+      ..createSync(recursive: true)
+      ..writeAsStringSync('archive');
+  }
+
   @override
   Future<ProcessResult> run(String executable, List<String> arguments,
       {String? workingDirectory,
@@ -800,6 +806,7 @@ class TestShell implements Shell {
     lastCommand = [executable, ...arguments];
     allCommands.add([executable, ...arguments]);
     if (artificialDelay != null) await Future.delayed(artificialDelay!);
+    _writeExport(arguments);
     return ProcessResult(
       -1, // pid placeholder
       exitCode,
@@ -823,6 +830,7 @@ class TestShell implements Shell {
     allCommands.add([executable, ...arguments]);
     final factory = processFactory;
     if (factory != null) return factory();
+    _writeExport(arguments);
     // ExecutionBroker.run() goes through start() so it owns a killable handle;
     // startPersistent() uses the same entry point for keep-alive sessions.
     return MockProcess(

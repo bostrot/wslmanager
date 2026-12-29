@@ -168,7 +168,7 @@ final _functions = [
     _sees('test-attach-disk'),
     _sees('test-attach-file'),
     _sees('test-mount-submit'),
-    _sees('test-detach-PHYSICALDRIVE3'),
+    _sees(r'test-detach-E:\backup\old.vhdx'),
     _sees('test-detach-by-path'),
   ]),
   _Function('containers', tested: true, classic: [

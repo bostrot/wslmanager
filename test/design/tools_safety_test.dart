@@ -31,6 +31,13 @@ class _SlowTools extends PretendTools {
   @override
   Future<ExecutionResult> runInWorkspace(String shellCommand,
       {Duration? timeout}) async {
+    // Which server it is on now.
+    if (shellCommand.startsWith('awk')) {
+      return const ExecutionResult(
+          exitCode: 0,
+          stdout: 'https://old.example/v1',
+          duration: Duration.zero);
+    }
     said.add(shellCommand);
     final wait = Completer<void>();
     waits.add(wait);
@@ -121,14 +128,13 @@ void main() {
         await typeInto(tester, 'test-byok-model-input', 'model-$model');
         await pressKey(tester, 'test-settings-save');
       }
-      expect(tools.said, hasLength(1));
-      tools.waits.first.complete();
-      await settle(tester);
-      expect(tools.said, hasLength(2));
-      expect(tools.said.last, contains('model-c'));
-      tools.waits.last.complete();
-      await settle(tester);
-      expect(tools.said, hasLength(2));
+      for (final (index, model) in ['a', 'b', 'c'].indexed) {
+        expect(tools.said, hasLength(index + 1));
+        expect(tools.said.last, contains('model-$model'));
+        tools.waits.last.complete();
+        await settle(tester);
+      }
+      expect(tools.said, hasLength(3));
       await closeDesign(tester);
     });
 

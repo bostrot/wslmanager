@@ -310,7 +310,14 @@ defaultName = my-distro
     testWidgets('stops the distro, then exports as tar.gz', (tester) async {
       await pump(tester);
 
-      await tester.tap(find.byKey(const ValueKey('test-package-button')));
+      // The archive is a real file, written and closed in real time.
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('test-package-button')));
+        for (var i = 0; i < 100; i++) {
+          if (messages.any((m) => m.contains('packaged-text'))) break;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
       await tester.pumpAndSettle();
 
       final terminate =

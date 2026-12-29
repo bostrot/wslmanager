@@ -21,7 +21,10 @@
 // a version string invents an answer where WSL is already giving a real one, so
 // [WslCapabilities.warnings] carries WSL's own words through to the user.
 
+import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
+import 'package:wsl2distromanager/api/wsl_errors.dart';
 
 /// A `wsl.exe` invocation whose stderr matters as much as its exit code.
 class WslOutput {
@@ -29,7 +32,11 @@ class WslOutput {
   final String stdout;
   final String stderr;
 
-  const WslOutput(this.exitCode, this.stdout, this.stderr);
+  /// False when wsl.exe never got to answer: it could not be started, took
+  /// too long, or the other PC was not reached.
+  final bool ran;
+
+  const WslOutput(this.exitCode, this.stdout, this.stderr, {this.ran = true});
 
   bool get ok => exitCode == 0;
 
@@ -98,6 +105,10 @@ class WslCapabilities {
   /// True when `wsl.exe` could not be run at all.
   final bool wslMissing;
 
+  /// False when the question for the version was not answered. Then nothing is
+  /// known, which is not the same as an old WSL.
+  final bool answered;
+
   final String? defaultDistro;
   final int? defaultVersion;
 
@@ -112,6 +123,7 @@ class WslCapabilities {
     this.kernelVersion,
     this.isStoreWsl = false,
     this.wslMissing = false,
+    this.answered = true,
     this.defaultDistro,
     this.defaultVersion,
     this.warnings = const <String>[],
@@ -190,6 +202,7 @@ class WslCapabilities {
       kernelVersion: version.ok ? _kernelVersion(version.stdout) : null,
       isStoreWsl: version.ok,
       wslMissing: missing,
+      answered: version.ran,
       defaultDistro: _field(status.stdout, const <String>['default distri']),
       defaultVersion: int.tryParse(
           _field(status.stdout, const <String>['default version']) ?? ''),
@@ -236,6 +249,17 @@ class WslCapabilities {
   }
 }
 
+/// A move that did not begin, because WSL on [pc] did not say which version it
+/// is and the way to move depends on that.
+class WslVersionUnknown extends WslFailure {
+  const WslVersionUnknown(this.pc, {super.details});
+
+  final String pc;
+
+  @override
+  String get explanation => 'moveversionunknown-text'.i18n([pc]);
+}
+
 /// Runs the two probes once and remembers the answer.
 ///
 /// One instance for the app, replaceable in tests. The probes are cheap but not
@@ -253,22 +277,40 @@ class WslCapabilityService {
   WslCapabilities? _cached;
   Future<WslCapabilities>? _inFlight;
 
+  /// The PC the two above are about; see [_follow].
+  WslHost _host = WslHost.current;
+
+  /// Another PC has another WSL: its answer must not decide, say, whether a
+  /// move here takes the route that unregisters the instance.
+  void _follow(WslHost host) {
+    if (host == _host) return;
+    reset();
+    _host = host;
+  }
+
   /// The last answer, or null if nothing has asked yet. Synchronous, for
   /// `build()` methods that must not await.
-  WslCapabilities? get cached => _cached;
+  WslCapabilities? get cached {
+    _follow(WslHost.current);
+    return _cached;
+  }
 
   /// Ask, or hand back the cached answer. Concurrent callers share one probe.
-  Future<WslCapabilities> load({bool force = false}) {
+  Future<WslCapabilities> load({bool force = false, WslHost? host}) {
+    final asked = host ?? WslHost.current;
+    _follow(asked);
     if (!force && _cached != null) return Future.value(_cached);
     if (!force && _inFlight != null) return _inFlight!;
 
-    final api = _apiBuilder();
+    final api = asked.run(_apiBuilder);
     final future = () async {
       final version = await api.versionInfo();
       final status = await api.statusInfo();
       final capabilities = WslCapabilities.parse(version, status);
-      _cached = capabilities;
-      _inFlight = null;
+      if (asked == _host) {
+        if (capabilities.answered) _cached = capabilities;
+        _inFlight = null;
+      }
       return capabilities;
     }();
     _inFlight = future;

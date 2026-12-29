@@ -71,9 +71,10 @@ void startAdd(AddRequest request, WSLApi api, InstancesController controller) {
   _show(job, controller);
   _run(
       job,
-      () => template
+      // The other PC may be chosen in Settings meanwhile.
+      () => api.host.run(() => template
           ? _fromTemplate(request, api)
-          : _install(request, api, job, cancel));
+          : _install(request, api, job, cancel)));
 }
 
 /// The same for a virtual machine of the Mac.
@@ -186,7 +187,7 @@ Future<CreateFailure?> _fromTemplate(AddRequest request, WSLApi api) async {
     return CreateFailure('distroexists-text'.i18n(), diagnosable: false);
   }
   await Templates(wslApi: api).importTemplate(request.value, item);
-  await prefs.setString('DistroName_$item', request.name);
+  await prefs.setString(api.host.key('DistroName_$item'), request.name);
   recordSuccessfulAction();
   Notify.message('createdinstance-text'.i18n(),
       severity: InfoBarSeverity.success);

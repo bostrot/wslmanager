@@ -205,8 +205,9 @@ class CloudSession extends ToolSession {
     );
   }
 
+  /// With a backend of its own: the work ends on the PC it began on.
   CloudDeployService _deployService() =>
-      _service ?? CloudDeployService(provider: _provider!, backend: _backend);
+      _service ?? CloudDeployService(provider: _provider!, backend: backend);
 
   /// Ask for a local name, then bring the deployed instance back down.
   void askPull(BuildContext host, CloudServer server) {

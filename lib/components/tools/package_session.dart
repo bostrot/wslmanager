@@ -161,7 +161,8 @@ class PackageSession extends ToolSession {
   Future<void> load() async {
     change(() => loading = true);
     final packager = packagerBuilder();
-    final capabilities = await packager.api.capabilities.load();
+    final capabilities =
+        await packager.api.capabilities.load(host: packager.api.host);
     final instances = await packager.api.list(false);
     if (isDisposed) return;
     change(() {

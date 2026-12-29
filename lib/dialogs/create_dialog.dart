@@ -127,9 +127,18 @@ bool _failCreate(
 /// Not routed through [_failCreate]: a cancel is the user getting what they
 /// asked for, so it clears the error banner rather than filling it, and the
 /// status bar says so once instead of leaving the spinner turning.
-bool _cancelCreate(ValueNotifier<CreateFailure?>? onError) {
+///
+/// [mayRemain] is the instance to look at when it is not known whether the
+/// stopped import left something behind.
+bool _cancelCreate(ValueNotifier<CreateFailure?>? onError,
+    [String? mayRemain]) {
   onError?.value = null;
-  Notify.message('createcancelled-text'.i18n(),
+  Notify.message(
+      [
+        'createcancelled-text'.i18n(),
+        if (mayRemain != null)
+          'cancelmayremain-text'.i18n([mayRemain, mayRemain]),
+      ].join(' '),
       severity: InfoBarSeverity.warning);
   return false;
 }
@@ -267,7 +276,7 @@ Future<bool> _createInstance(
     _layerProgress(current, total, currentStep, totalStep, report, job);
   }
 
-  final useRemoteWsl = prefs.getBool('UseRemoteWSL') ?? false;
+  final useRemoteWsl = api.isRemote;
   String label = nameController.text;
   // Replace all special characters with _
   String name = sanitizeDistroName(label);
@@ -373,6 +382,7 @@ Future<bool> _createInstance(
       }
 
       if (isDownloaded) {
+        await docker.applySavedConfig(name, image, tag: tag);
         // Set distropath with distroName
         distroName = docker.filename(image, tag);
       }
@@ -455,8 +465,15 @@ Future<bool> _createInstance(
             isVhd: isVhdx,
             onProgress: onProgress == null ? null : report,
             cancelSignal: cancelSignal);
-      } on CancelledException {
-        return _cancelCreate(onError);
+      } on CancelledException catch (e) {
+        return _cancelCreate(onError, e.mayRemain);
+      } catch (e) {
+        final failure = WslFailure.from(e);
+        return _failCreate(
+            '${'createinstancefailed-text'.i18n([label])} ${failure.explanation}'.trim(),
+            onError,
+            diagnosable: true,
+            details: failure.details);
       }
 
       // Check if instance was created then handle postprocessing
@@ -568,8 +585,8 @@ Future<bool> _createInstance(
               await DefaultUserService(api).setDefaultUser(name, user);
           // `/home/$user` is the useradd default, not a fact: Alpine's
           // `adduser -D` and a reused system account both land elsewhere.
-          prefs.setString('StartPath_$name', applied.home ?? '/home/$user');
-          prefs.setString('StartUser_$name', user);
+          prefs.setString(api.host.key('StartPath_$name'), applied.home ?? '/home/$user');
+          prefs.setString(api.host.key('StartUser_$name'), user);
 
           if (noPassword) {
             Notify.message('createdinstancenopassword-text'.i18n([user]),
@@ -595,7 +612,7 @@ Future<bool> _createInstance(
         // but we no longer install fake systemd.
         if (distroName.contains('Turnkey')) {
           // Set first start variable
-          prefs.setBool('TurnkeyFirstStart_$name', true);
+          prefs.setBool(api.host.key('TurnkeyFirstStart_$name'), true);
           Notify.message('createdinstance-text'.i18n(),
               severity: InfoBarSeverity.success);
         } else if (imageUid == ImageUidOutcome.unresolved) {
@@ -603,15 +620,18 @@ Future<bool> _createInstance(
           // account the image was built to run as.
           Notify.message('dockeruidnoaccount-text'.i18n(),
               severity: InfoBarSeverity.warning);
+        } else if (isDockerImage && !docker.configKnown) {
+          Notify.message('dockersettingsunknown-text'.i18n(),
+              severity: InfoBarSeverity.warning);
         } else {
           Notify.message('createdinstance-text'.i18n(),
               severity: InfoBarSeverity.success);
         }
       }
       // Save distro label
-      prefs.setString('DistroName_$name', label);
+      prefs.setString(api.host.key('DistroName_$name'), label);
       // Save distro path
-      prefs.setString('Path_$name', effectiveLocation);
+      prefs.setString(api.host.key('Path_$name'), effectiveLocation);
       recordSuccessfulAction();
       return true;
     } finally {

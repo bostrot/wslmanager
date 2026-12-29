@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/move_note.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:fluent_ui/fluent_ui.dart';
@@ -44,6 +46,8 @@ String cmds = '';
 /// @param context: context
 /// @param item: distro name
 settingsDialog(item) {
+  // The settings are read from and written to the same PC.
+  final host = WslHost.current;
   // Get root context by Key
   final context = GlobalVariable.infobox.currentContext!;
 
@@ -52,11 +56,11 @@ settingsDialog(item) {
   // edits (audit ST-33).
   var title = '${'settings-text'.i18n()} \'${distroLabel(item)}\'';
   final pathController = TextEditingController();
-  pathController.text = prefs.getString('StartPath_$item') ?? '';
+  pathController.text = prefs.getString(host.key('StartPath_$item')) ?? '';
   final startCmdController = TextEditingController();
-  startCmdController.text = prefs.getString('StartCmd_$item') ?? '';
+  startCmdController.text = prefs.getString(host.key('StartCmd_$item')) ?? '';
   final userController = TextEditingController();
-  userController.text = prefs.getString('StartUser_$item') ?? '';
+  userController.text = prefs.getString(host.key('StartUser_$item')) ?? '';
   plausible.event(page: 'settings_dialog');
 
   // Every `wsl.conf` control writes here rather than straight to the distro,
@@ -111,10 +115,12 @@ settingsDialog(item) {
                         if (saving || closed) return;
                         saving = true;
                         final navigator = Navigator.of(childcontext);
-                        prefs.setString('StartPath_$item', pathController.text);
                         prefs.setString(
-                            'StartCmd_$item', startCmdController.text);
-                        prefs.setString('StartUser_$item', userController.text);
+                            host.key('StartPath_$item'), pathController.text);
+                        prefs.setString(host.key('StartCmd_$item'),
+                            startCmdController.text);
+                        prefs.setString(
+                            host.key('StartUser_$item'), userController.text);
                         for (final setting in await draft.flush(item)) {
                           _reportWrite(false, setting);
                         }
@@ -351,7 +357,7 @@ void moveInstance(String item) => actionGuard.once('$item/move', () async {
                               ?.contains('ERROR_SHARING_VIOLATION') ??
                           false;
                       Notify.message(
-                          inUse
+                          inUse && e is! MoveArchiveKept
                               ? 'moveinuse-text'.i18n([distroLabel(item)])
                               : 'move-error-text'.i18n([
                                   distroLabel(item),

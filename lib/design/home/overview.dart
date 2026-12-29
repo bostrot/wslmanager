@@ -295,7 +295,7 @@ class _AboutState extends State<_About> {
     final actions = widget.actions;
     final api = actions.api;
     final address = actions.running ? api.instanceAddress(actions.item) : null;
-    final note = InstanceMeta.read(actions.item).noteSummary;
+    final note = InstanceMeta.read(actions.item, actions.api.host).noteSummary;
     final size = api.instanceMetaLabel(actions.item);
     Widget value(String text, {bool quiet = false}) => Text(
           text,

@@ -10,6 +10,7 @@ import 'package:wsl2distromanager/api/templates.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/ai_diagnosis.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
@@ -113,8 +114,8 @@ class InstanceActions {
     stopInstance();
   }
 
-  void rename() => renameInstanceDialog(item,
-      hostContext: hostContext(), onDone: onChanged);
+  void rename() =>
+      renameInstanceDialog(item, hostContext: hostContext(), onDone: onChanged);
 
   void duplicate() {
     if (isDiskBusy) return;
@@ -174,15 +175,13 @@ class InstanceActions {
       } on GuestKeyRefusedException catch (refused) {
         final context = hostContext();
         if (context == null || !context.mounted) return;
-        if (!await ensureGuestAccess(context, api, item,
-            user: refused.user)) {
+        if (!await ensureGuestAccess(context, api, item, user: refused.user)) {
           return;
         }
         await vmApi.openTerminal(item);
       }
     } catch (error) {
-      _failed(
-          'console', 'startfailed-text'.i18n([distroLabel(item)]), error);
+      _failed('console', 'startfailed-text'.i18n([distroLabel(item)]), error);
     } finally {
       hold.done();
     }
@@ -197,8 +196,7 @@ class InstanceActions {
       await (api as AppleVmApi).openConsole(item);
     } catch (error) {
       hold.failed();
-      _failed(
-          'console', 'startfailed-text'.i18n([distroLabel(item)]), error);
+      _failed('console', 'startfailed-text'.i18n([distroLabel(item)]), error);
     } finally {
       _finish(hold);
     }
@@ -269,14 +267,14 @@ class InstanceActions {
 
   Future<void> _start(ActionHold hold) async {
     plausible.event(name: "wsl_started");
-    String? startPath = prefs.getString('StartPath_$item') ?? '';
-    String? startName = prefs.getString('StartUser_$item') ?? '';
+    String? startPath = prefs.getString(api.host.key('StartPath_$item')) ?? '';
+    String? startName = prefs.getString(api.host.key('StartUser_$item')) ?? '';
     String startCmd = '';
-    if (prefs.getBool('TurnkeyFirstStart_$item') ?? false) {
+    if (prefs.getBool(api.host.key('TurnkeyFirstStart_$item')) ?? false) {
       startCmd = 'turnkey-init';
-      prefs.setBool('TurnkeyFirstStart_$item', false);
+      prefs.setBool(api.host.key('TurnkeyFirstStart_$item'), false);
     } else {
-      startCmd = prefs.getString('StartCmd_$item') ?? '';
+      startCmd = prefs.getString(api.host.key('StartCmd_$item')) ?? '';
       // Replace faulty semicolons (e.g. "; ;" or ";;")
       startCmd = startCmd.replaceAll(RegExp(r';[ ]*;'), ';');
     }
@@ -321,7 +319,7 @@ class InstanceActions {
   void openVsCode() => once('vscode', () {
         plausible.event(name: "wsl_vscode");
         return WSLApi().startVSCode(item,
-            path: prefs.getString('StartPath_$item') ?? '');
+            path: prefs.getString(api.host.key('StartPath_$item')) ?? '');
       });
 
   void transferFiles(BuildContext context) => once('transfer', () {
@@ -342,8 +340,8 @@ class InstanceActions {
         }
       });
 
-  void makeDefault() => once(
-      'default', () => makeDefaultInstance(api, item, onDone: onChanged));
+  void makeDefault() =>
+      once('default', () => makeDefaultInstance(api, item, onDone: onChanged));
 
   /// Its disk to another folder or drive.
   void move() => moveInstance(item);
@@ -402,8 +400,7 @@ class InstanceActions {
         cancelText: 'cancel-text'.i18n(),
         onSubmit: (inputText) => actionGuard.run(item, 'cleanup', () async {
               onCleaning?.call(true);
-              final title =
-                  'cleaningupinstance-text'.i18n([distroLabel(item)]);
+              final title = 'cleaningupinstance-text'.i18n([distroLabel(item)]);
               final job = LongJob(
                   item: item,
                   kind: JobKind.cleanup,
@@ -427,11 +424,10 @@ class InstanceActions {
                     severity: InfoBarSeverity.success);
               } catch (error) {
                 final failure = WslFailure.from(error);
-                final message =
-                    '${'cleanupfailed-text'.i18n([
-                          distroLabel(item)
-                        ])} ${failure.shortReason}'
-                        .trim();
+                final message = '${'cleanupfailed-text'.i18n([
+                      distroLabel(item)
+                    ])} ${failure.shortReason}'
+                    .trim();
                 longJobs.fail(job, message, reason: failure);
                 Notify.message(message, severity: InfoBarSeverity.error);
                 diagnoseWithAi(failure.details);
@@ -483,6 +479,7 @@ bool runInstanceKey(LogicalKeyboardKey key, InstanceActions actions,
 /// Rename [item]: the row's pencil and F2.
 void renameInstanceDialog(String item,
     {BuildContext? hostContext, VoidCallback? onDone}) {
+  final host = WslHost.current;
   dialog(
       item: item,
       hostContext: hostContext,
@@ -494,7 +491,7 @@ void renameInstanceDialog(String item,
         Notify.message(
             'renaminginstance-text'.i18n([distroLabel(item), inputText]),
             loading: true);
-        prefs.setString('DistroName_$item', inputText);
+        prefs.setString(host.key('DistroName_$item'), inputText);
         Notify.message(
             'renamedinstance-text'.i18n([distroLabel(item), inputText]),
             severity: InfoBarSeverity.success);
@@ -517,22 +514,24 @@ void deleteInstanceDialog(VmBackend api, String item,
         foregroundColor: WidgetStateProperty.all(Colors.white),
       ),
       onSubmit: (inputText) => actionGuard.run(item, 'delete', () async {
-        try {
-          Notify.message('deletinginstance-text'.i18n([distroLabel(item)]),
-              loading: true);
-          await api.remove(item);
-          Notify.message('deletedinstance-text'.i18n([item]),
-              severity: InfoBarSeverity.success);
-        } catch (e) {
-          final failure = WslFailure.from(e);
-          Notify.message(
-              '${'deletefailed-text'.i18n([distroLabel(item)])} ${failure.shortReason}'
-                  .trim(),
-              severity: InfoBarSeverity.error);
-          diagnoseWithAi(failure.details);
-        }
-        onDone?.call();
-      }));
+            try {
+              Notify.message('deletinginstance-text'.i18n([distroLabel(item)]),
+                  loading: true);
+              await api.remove(item);
+              Notify.message('deletedinstance-text'.i18n([item]),
+                  severity: InfoBarSeverity.success);
+            } catch (e) {
+              final failure = WslFailure.from(e);
+              Notify.message(
+                  '${'deletefailed-text'.i18n([
+                        distroLabel(item)
+                      ])} ${failure.shortReason}'
+                      .trim(),
+                  severity: InfoBarSeverity.error);
+              diagnoseWithAi(failure.details);
+            }
+            onDone?.call();
+          }));
 }
 
 /// Make [item] the instance a bare `wsl` opens, and say how that went.
@@ -554,7 +553,9 @@ Future<void> makeDefaultInstance(VmBackend api, String item,
   }
   final failure = WslFailure.fromStreams(out.stdout, out.stderr);
   Notify.message(
-      '${'defaultinstancefailed-text'.i18n([distroLabel(item)])} ${failure.shortReason}'
+      '${'defaultinstancefailed-text'.i18n([
+            distroLabel(item)
+          ])} ${failure.shortReason}'
           .trim(),
       severity: InfoBarSeverity.error);
 }

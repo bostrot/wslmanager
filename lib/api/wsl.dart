@@ -10,10 +10,11 @@ import 'package:localization/localization.dart';
 
 import 'package:path/path.dart' as p;
 import 'package:wsl2distromanager/api/app.dart';
+import 'package:wsl2distromanager/api/archive_file.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/default_instance.dart';
+import 'package:wsl2distromanager/api/move_note.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
-import 'package:wsl2distromanager/api/remote_target.dart';
 import 'package:wsl2distromanager/api/package_paths.dart';
 import 'package:wsl2distromanager/api/process_output.dart';
 import 'package:wsl2distromanager/api/rootfs_architecture.dart';
@@ -58,7 +59,10 @@ class _ShellResult {
   factory _ShellResult.fromExecution(ExecutionResult r) =>
       _ShellResult(r.exitCode, r.stdout, r.stderr);
   factory _ShellResult.fromProcess(ProcessResult r) =>
-      _ShellResult(r.exitCode, (r.stdout as String?).toString(), (r.stderr as String?).toString());
+      _ShellResult(r.exitCode, _text(r.stdout), _text(r.stderr));
+  static String _text(dynamic output) => output is List<int>
+      ? decodeProcessOutput(output)
+      : (output as String?).toString();
 }
 
 /// Which part of a create is running.
@@ -159,7 +163,8 @@ class WSLApi extends VmBackend {
       ExecutionBroker? broker,
       WslCapabilityService? capabilities,
       ChunkedDownloaderFactory? downloaderFactory,
-      WindowsTerminalLauncher? terminalLauncher})
+      WindowsTerminalLauncher? terminalLauncher,
+      super.host})
       : shell = shell ?? ProcessShell(),
         _broker = broker,
         _hasInjectedShell = shell != null,
@@ -234,36 +239,15 @@ class WSLApi extends VmBackend {
   ExecutionBroker get executionBroker =>
       _broker ?? (_lazyBroker ??= ExecutionBroker(shell: shell));
 
-  bool get _useRemoteWsl {
-    final enabled = prefs.getBool('UseRemoteWSL') ?? false;
-    final target = prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-    return enabled && _isValidRemoteTarget(target);
-  }
+  bool get _useRemoteWsl => host.isRemote;
 
   bool get useRemoteWsl => _useRemoteWsl;
 
-  @override
-  bool get isRemote => _useRemoteWsl;
+  String get remoteTargetLabel => host.target;
 
-  @override
-  String get remoteLabel => remoteTargetLabel;
+  String get _remoteTarget => host.target;
 
-  String get remoteTargetLabel {
-    final target = prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-    return target;
-  }
-
-  bool _isValidRemoteTarget(String target) => isValidRemoteTarget(target);
-
-  String get _remoteTarget {
-    final target = prefs.getString('RemoteWSLTarget')?.trim() ?? '';
-    if (!_isValidRemoteTarget(target)) {
-      throw StateError('Invalid remote WSL target configured.');
-    }
-    return target;
-  }
-
-  List<String> get _sshClientOptions => getSshClientOptions();
+  List<String> get _sshClientOptions => getSshClientOptions(_remoteTarget);
 
   String get _remoteRootPath => 'C:\\wsl2dm';
 
@@ -280,7 +264,7 @@ class WSLApi extends VmBackend {
   }
 
   String _remoteInstallPathFor(String distribution) {
-    final saved = prefs.getString('Path_$distribution')?.trim() ?? '';
+    final saved = prefs.getString(host.key('Path_$distribution'))?.trim() ?? '';
     if (saved.isNotEmpty) {
       return saved;
     }
@@ -297,10 +281,6 @@ class WSLApi extends VmBackend {
       return remotePath;
     }
     return remotePath.substring(0, lastSeparator);
-  }
-
-  String _escapePowerShellSingleQuoted(String input) {
-    return input.replaceAll("'", "''");
   }
 
   /// The remote `.wslconfig`, or null when the host could not be reached.
@@ -340,22 +320,13 @@ class WSLApi extends VmBackend {
   }
 
   Future<void> _writeRemoteWslConfigText(String content) async {
-    final escapedContent = _escapePowerShellSingleQuoted(content);
+    // Not an expression: encoded twice, a longer file would not fit into one
+    // command of cmd.exe, the usual login shell.
+    final contentText = powerShellLiteral(content);
     final script =
-        "\$p = Join-Path \$env:USERPROFILE '.wslconfig'; [IO.File]::WriteAllText(\$p, '$escapedContent', [Text.UTF8Encoding]::new(\$false))";
+        "\$p = Join-Path \$env:USERPROFILE '.wslconfig'; [IO.File]::WriteAllText(\$p, $contentText, [Text.UTF8Encoding]::new(\$false))";
 
-    final result = (_broker != null)
-        ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
-            command: 'ssh',
-            arguments: _buildRemotePowerShell(script),
-          )))
-        : _ShellResult.fromProcess(await shell.run(
-            'ssh',
-            _buildRemotePowerShell(script),
-            runInShell: false,
-            stdoutEncoding: utf8,
-            stderrEncoding: utf8,
-          ));
+    final result = await _runRemotePowerShell(script);
 
     if (result.exitCode != 0) {
       throw Exception(
@@ -363,40 +334,20 @@ class WSLApi extends VmBackend {
     }
   }
 
-  /// `mkdir` [path] on the remote host unless it exists. The path is passed
-  /// as a plain token: quoting for the host is [_buildRemoteArgs]'s job, and
-  /// a pre-quoted `"path"` would reach cmd.exe with the quotes doubled.
-  Future<void> _ensureRemoteDirectory(String path) async {
-    if (_broker != null) {
-      await _broker!.run(ExecutionRequest(
-        command: 'ssh',
-        arguments: _buildRemoteArgs('cmd', [
-          '/c',
-          'if',
-          'not',
-          'exist',
-          path,
-          'mkdir',
-          path,
-        ]),
-      ));
-    } else {
-      await shell.run(
-        'ssh',
-        _buildRemoteArgs('cmd', [
-          '/c',
-          'if',
-          'not',
-          'exist',
-          path,
-          'mkdir',
-          path,
-        ]),
-        runInShell: false,
-        stdoutEncoding: systemEncoding,
-        stderrEncoding: systemEncoding,
-      );
-    }
+  /// Creates [path] on the remote host unless it exists.
+  Future<void> _ensureRemoteDirectory(String path) =>
+      _runRemotePowerShell('[void][IO.Directory]::'
+          'CreateDirectory(${powerShellStringExpression(path)})');
+
+  /// Read as bytes: programs there answer in the language and the character
+  /// set of that PC, which need not be the ones here.
+  Future<_ShellResult> _runRemotePowerShell(String script) async {
+    final arguments = _buildRemotePowerShell(script);
+    return (_broker != null)
+        ? _ShellResult.fromExecution(await _broker!
+            .run(ExecutionRequest(command: 'ssh', arguments: arguments)))
+        : _ShellResult.fromProcess(await shell.run('ssh', arguments,
+            runInShell: false, stdoutEncoding: null, stderrEncoding: null));
   }
 
   Future<String> _stageLocalFileToRemote(String localPath, String remotePath) async {
@@ -452,29 +403,32 @@ class WSLApi extends VmBackend {
   List<String> _buildRemotePowerShell(String script) =>
       sshRemotePowerShell(_remoteTarget, script);
 
+  /// Runs `wsl <args>` and hands back its output as text, or as the raw bytes
+  /// where an encoding is null.
+  ///
+  /// The process is always read as bytes: wsl.exe writes its own messages in
+  /// UTF-16 whatever encoding is named here, and named as the system's or as
+  /// UTF-8 they came out as boxes or not at all.
   Future<ProcessResult> _runWsl(
     List<String> args, {
     bool runInShell = false,
     Encoding? stdoutEncoding = systemEncoding,
     Encoding? stderrEncoding = systemEncoding,
-  }) {
-    if (!_useRemoteWsl) {
-      return shell.run(
-        'wsl',
-        args,
-        runInShell: runInShell,
-        stdoutEncoding: stdoutEncoding,
-        stderrEncoding: stderrEncoding,
-      );
-    }
-
-    return shell.run(
-      'ssh',
-      _buildRemoteArgs('wsl', args),
-      runInShell: false,
-      stdoutEncoding: stdoutEncoding,
-      stderrEncoding: stderrEncoding,
+  }) async {
+    final result = await shell.run(
+      _useRemoteWsl ? 'ssh' : 'wsl',
+      _useRemoteWsl ? _buildRemoteArgs('wsl', args) : args,
+      runInShell: !_useRemoteWsl && runInShell,
+      stdoutEncoding: null,
+      stderrEncoding: null,
     );
+    dynamic read(dynamic out, Encoding? encoding) =>
+        encoding != null && out is List<int> ? decodeProcessOutput(out) : out;
+    return ProcessResult(
+        result.pid,
+        result.exitCode,
+        read(result.stdout, stdoutEncoding),
+        read(result.stderr, stderrEncoding));
   }
 
   /// Run `wsl <args>` through [executionBroker] and hand back both channels.
@@ -510,7 +464,19 @@ class WSLApi extends VmBackend {
     if (result.error != null) {
       logDebug('wsl ${args.join(' ')} failed: ${result.error}', null, null);
     }
-    return WslOutput(result.exitCode, result.stdout, result.stderr);
+    return WslOutput(result.exitCode, result.stdout, result.stderr,
+        ran: result.error == null &&
+            !(_useRemoteWsl &&
+                result.exitCode == 255 &&
+                !remoteCommandAnswered(args, result.stdout, result.stderr)));
+  }
+
+  /// Starts [executable] through cmd.exe, for a window of its own. The only
+  /// place that does, see [cmdCommand].
+  Future<Process> _startInCmd(String executable, List<String> args,
+      {ProcessStartMode mode = ProcessStartMode.normal}) {
+    final (program, escaped) = cmdCommand(executable, args);
+    return shell.start(program, escaped, mode: mode, runInShell: true);
   }
 
   Future<Process> _startWsl(
@@ -520,12 +486,9 @@ class WSLApi extends VmBackend {
     bool allocateTty = false,
   }) {
     if (!_useRemoteWsl) {
-      return shell.start(
-        'wsl',
-        args,
-        runInShell: runInShell,
-        mode: mode,
-      );
+      return runInShell
+          ? _startInCmd('wsl', args, mode: mode)
+          : shell.start('wsl', args, runInShell: false, mode: mode);
     }
 
     return shell.start(
@@ -538,23 +501,17 @@ class WSLApi extends VmBackend {
 
   /// Byte size of a file on the remote host, or null if it doesn't exist or
   /// the check fails.
-  Future<int?> _remoteFileSize(String path) async {
-    final escapedPath = _escapePowerShellSingleQuoted(path);
-    final script =
-        "if (Test-Path -LiteralPath '$escapedPath') { (Get-Item -LiteralPath '$escapedPath').Length }";
+  ///
+  /// [toDisk] has Windows write out what it still holds of the file in memory.
+  Future<int?> _remoteFileSize(String path, {bool toDisk = false}) async {
+    final flush = toDisk
+        ? r"try { $f = [IO.File]::Open($p, 'Open', 'ReadWrite', "
+            r"'ReadWrite'); $f.Flush($true); $f.Close() } catch { }; "
+        : '';
+    final script = '\$p = ${powerShellStringExpression(path)}; $flush'
+        r'if (Test-Path -LiteralPath $p) { (Get-Item -LiteralPath $p).Length }';
 
-    final result = (_broker != null)
-        ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
-            command: 'ssh',
-            arguments: _buildRemotePowerShell(script),
-          )))
-        : _ShellResult.fromProcess(await shell.run(
-            'ssh',
-            _buildRemotePowerShell(script),
-            runInShell: false,
-            stdoutEncoding: utf8,
-            stderrEncoding: utf8,
-          ));
+    final result = await _runRemotePowerShell(script);
 
     if (result.exitCode != 0) {
       return null;
@@ -669,13 +626,12 @@ class WSLApi extends VmBackend {
       return;
     }
 
-    shell.start(
+    _startInCmd(
         'powershell',
         [
           'Start-Process cmd -ArgumentList "/c wsl --install" -Verb RunAs',
         ],
-        mode: ProcessStartMode.detached,
-        runInShell: true);
+        mode: ProcessStartMode.detached);
   }
 
   /// Start a WSL distro by name
@@ -704,11 +660,10 @@ class WSLApi extends VmBackend {
       // the flattened argv, and that is what keeps the terminal window open
       // after startCmd finishes. Adding `--exec` here would exec `;/bin/sh`
       // as a literal argument instead. See lib/api/wsl_args.dart.
-      for (String cmd in splitShellArgs(startCmd)) {
-        wslArgs.add(cmd);
-      }
-      // Run shell to keep open
-      wslArgs.add(';/bin/sh');
+      //
+      // `--` ends wsl.exe's own options: the command may begin with one.
+      final command = startCommandArgs(startCmd);
+      if (command.isNotEmpty) wslArgs.addAll(['--', ...command]);
     }
 
     // When remote, `args` must include the literal 'ssh' executable token:
@@ -723,8 +678,14 @@ class WSLApi extends VmBackend {
 
     String executable = 'start';
     String? terminal = prefs.getString('Terminal');
-    if (terminal != null && terminal.isNotEmpty) {
-      executable = terminal;
+    List<String> leading = const [];
+    if (terminal != null && terminal.trim().isNotEmpty) {
+      final (program, options) =
+          terminalCommand(terminal, Platform.environment);
+      if (canHandToTerminal(program, args)) {
+        executable = program;
+        leading = options;
+      }
     }
 
     // A distro's colours, font and opacity live in its Windows Terminal
@@ -739,7 +700,7 @@ class WSLApi extends VmBackend {
       remote: _useRemoteWsl,
     );
     executable = launch.executable;
-    args = launch.arguments;
+    args = [...leading, ...launch.arguments];
 
     if (Platform.isLinux) {
       await _startLinuxTerminal(args);
@@ -756,8 +717,7 @@ class WSLApi extends VmBackend {
       return;
     }
 
-    await shell.start(executable, args,
-        mode: ProcessStartMode.detached, runInShell: true);
+    await _startInCmd(executable, args, mode: ProcessStartMode.detached);
     if (kDebugMode) {
       print("Done starting $distribution");
     }
@@ -809,8 +769,7 @@ class WSLApi extends VmBackend {
       return '';
     }
 
-    Process results = await shell.start('start', argsRc,
-        mode: ProcessStartMode.normal, runInShell: true);
+    Process results = await _startInCmd('start', argsRc);
     return results.stdout.toString();
   }
 
@@ -830,7 +789,11 @@ class WSLApi extends VmBackend {
       final raw = result.stdout;
       final home =
           (raw is List<int> ? utf8Convert(raw) : raw.toString()).trim();
-      return home.startsWith('/') ? home : '';
+      // The instance writes this, and it ends up in two command lines.
+      return home.startsWith('/') &&
+              !home.contains(RegExp(r'''[\s;&|<>()$`\\"'*?!%^~#{}\[\]]'''))
+          ? home
+          : '';
     } catch (error, stack) {
       logError(error, stack, null);
       return '';
@@ -875,8 +838,7 @@ class WSLApi extends VmBackend {
 
     // /b keeps `start` from opening a console window that sticks around for
     // as long as the VS Code launcher runs.
-    shell.start('start', ['/b', ...args],
-        mode: ProcessStartMode.normal, runInShell: true);
+    _startInCmd('start', ['/b', ...args]);
   }
 
 
@@ -972,8 +934,7 @@ class WSLApi extends VmBackend {
     }
 
     String editor = prefs.getString('Editor') ?? 'notepad.exe';
-    shell.start('start', ['""', editor, getWslConfigPath()],
-        mode: ProcessStartMode.normal, runInShell: true);
+    _startInCmd('start', ['', editor, getWslConfigPath()]);
   }
 
   /// Launch [command] in a fresh Terminal.app window — macOS's stand-in for
@@ -1109,58 +1070,12 @@ class WSLApi extends VmBackend {
 
     final path = getInstancePath(distribution).path;
     if (Platform.isWindows) {
-      await shell.start('start', ['explorer.exe', path],
-          mode: ProcessStartMode.normal, runInShell: true);
+      await _startInCmd('start', ['explorer.exe', path]);
       return;
     }
 
     await shell.start('xdg-open', [path],
         mode: ProcessStartMode.detached, runInShell: false);
-  }
-
-  /// Start Windows Terminal or PowerShell
-  void startWindowsTerminal(String distribution) async {
-    // See start() for why 'ssh' must be included explicitly here.
-    List<String> launchWslHome = _useRemoteWsl
-        ? ['ssh', ..._buildRemoteArgs('wsl', ['-d', distribution, '--cd', '~'])]
-        : ['wsl', '-d', distribution, '--cd', '~'];
-
-    if (_useRemoteWsl && Platform.isLinux) {
-      await _startLinuxTerminal(launchWslHome);
-      return;
-    }
-    if (_useRemoteWsl && Platform.isMacOS) {
-      await _startMacosTerminal(launchWslHome);
-      return;
-    }
-
-      try {
-        // Run windows terminal in same window wt -w 0 nt, dressed in the
-        // instance's own profile.
-        final launch = _terminalLauncher.resolve(
-          instance: distribution,
-          executable: 'wt',
-          arguments: launchWslHome,
-          remote: _useRemoteWsl,
-        );
-        var args = [launch.executable, ...launch.arguments];
-
-        if (_broker != null) {
-          await _broker!.run(ExecutionRequest(command: 'start', arguments: args));
-        } else {
-          await shell.run('start', args);
-        }
-      } catch (_) {
-        // Windows Terminal not installed
-        Notify.message('openwithwt-not-found-error'.i18n());
-
-        var args = ['powershell', '-noexit', '-command', launchWslHome.join(' ')];
-        if (_broker != null) {
-          await _broker!.run(ExecutionRequest(command: 'start', arguments: args, runInShell: true));
-        } else {
-          await shell.run('start', args, runInShell: true);
-        }
-      }
   }
 
   /// [path] of a file the WSL service is to read, as it can find it from
@@ -1190,7 +1105,9 @@ class WSLApi extends VmBackend {
       exportPath = _remoteStagingPath(distribution, '$distribution.ext4');
       await _ensureRemoteDirectory(_remoteParentPath(exportPath));
     } else {
-      exportPath = getInstancePath(distribution).file('$distribution.ext4');
+      // Not `<name>.ext4`: a backup into this folder is called that, and
+      // the staging file is deleted at the end.
+      exportPath = getInstancePath(distribution).file('.copy-$newName.ext4');
     }
 
     String exportRes;
@@ -1207,8 +1124,12 @@ class WSLApi extends VmBackend {
         total: _useRemoteWsl ? null : growingFileSize(exportPath),
         totalIsEstimate: true,
       );
-    } on CancelledException {
-      await _deleteStagingFile(exportPath);
+    } catch (_) {
+      try {
+        await _deleteStagingFile(exportPath);
+      } catch (error, stack) {
+        logDebug(error, stack, null);
+      }
       rethrow;
     }
 
@@ -1220,18 +1141,8 @@ class WSLApi extends VmBackend {
   /// it was written.
   Future<void> _deleteStagingFile(String path) async {
     if (_useRemoteWsl) {
-      if (_broker != null) {
-        await _broker!.run(ExecutionRequest(
-          command: 'ssh',
-          arguments: _buildRemoteArgs('cmd', ['/c', 'del', '/q', path]),
-        ));
-      } else {
-        await shell.run(
-          'ssh',
-          _buildRemoteArgs('cmd', ['/c', 'del', '/q', path]),
-          runInShell: false,
-        );
-      }
+      await _runRemotePowerShell(
+          '[IO.File]::Delete(${powerShellStringExpression(path)})');
     } else {
       File file = File(path);
       if (file.existsSync()) {
@@ -1255,7 +1166,7 @@ class WSLApi extends VmBackend {
       {void Function(TransferProgress)? onProgress,
       CancelSignal? cancelSignal}) async {
     if (_useRemoteWsl) {
-      String vhdPath = '${_remoteDefaultInstallPath(name)}\\ext4.vhdx';
+      String vhdPath = '${_remoteInstallPathFor(name)}\\ext4.vhdx';
       String copyPath = _remoteStagingPath(name, 'ext4.vhdx');
 
       await _ensureRemoteDirectory(_remoteParentPath(copyPath));
@@ -1270,6 +1181,8 @@ class WSLApi extends VmBackend {
               _buildRemoteArgs('cmd',
                   ['/c', 'copy', '/Y', vhdPath, copyPath]),
               runInShell: false,
+              stdoutEncoding: null,
+              stderrEncoding: null,
             ));
 
       if (copyResult.exitCode != 0) {
@@ -1287,18 +1200,7 @@ class WSLApi extends VmBackend {
         rethrow;
       }
 
-      if (_broker != null) {
-        await _broker!.run(ExecutionRequest(
-          command: 'ssh',
-          arguments: _buildRemoteArgs('cmd', ['/c', 'del', '/q', copyPath]),
-        ));
-      } else {
-        await shell.run(
-          'ssh',
-          _buildRemoteArgs('cmd', ['/c', 'del', '/q', copyPath]),
-          runInShell: false,
-        );
-      }
+      await _deleteStagingFile(copyPath);
       return importRes;
     }
 
@@ -1344,44 +1246,93 @@ class WSLApi extends VmBackend {
   /// distro's `ext4.vhdx` as an upper bound. [cancelSignal] kills the export
   /// and deletes the partial file, which is always safe: an export only
   /// reads the distro.
+  ///
+  /// An archive already at [location] is replaced only once the new one is
+  /// complete; see [writeArchive].
   @override
   Future<String> export(String distribution, String location,
       {String? format,
       void Function(TransferProgress)? onProgress,
       CancelSignal? cancelSignal}) async {
-    final watcher = onProgress == null
-        ? null
-        : _useRemoteWsl
-            ? TransferWatcher(
-                phase: TransferPhase.exporting, onProgress: onProgress)
-            : TransferWatcher.file(location,
-                phase: TransferPhase.exporting,
-                onProgress: onProgress,
-                total: vhdxSizeBytes(distribution),
-                totalIsEstimate: true);
-    ProcessResult results;
-    try {
-      results = await _runWatched([
-        '--export',
-        distribution,
+    if (_useRemoteWsl) {
+      return _writeRemoteArchive(
+          location,
+          (path) => _export(distribution, path,
+              format: format,
+              watcher: onProgress == null
+                  ? null
+                  : TransferWatcher(
+                      phase: TransferPhase.exporting, onProgress: onProgress),
+              cancelSignal: cancelSignal));
+    }
+    return writeArchive(
         _wslWritable(location),
-        if (format != null) ...['--format', format],
-      ], watcher: watcher, cancelSignal: cancelSignal);
-    } on CancelledException {
-      if (!_useRemoteWsl) {
-        try {
-          final partial = File(location);
-          if (partial.existsSync()) partial.deleteSync();
-        } on FileSystemException catch (error, stack) {
-          logDebug(error, stack, null);
-        }
+        (path) => _export(distribution, path,
+            format: format,
+            watcher: onProgress == null
+                ? null
+                : TransferWatcher.file(path,
+                    phase: TransferPhase.exporting,
+                    onProgress: onProgress,
+                    total: vhdxSizeBytes(distribution),
+                    totalIsEstimate: true),
+            cancelSignal: cancelSignal));
+  }
+
+  /// [writeArchive] for a [target] on the remote PC.
+  Future<String> _writeRemoteArchive(
+      String target, Future<String> Function(String path) write) async {
+    final path = reserveArchivePath(target);
+    try {
+      await _deleteStagingFile(path);
+      final output = await write(path);
+      if ((await _remoteFileSize(path, toDisk: true) ?? 0) <= 0) {
+        throw kEmptyArchive;
+      }
+      final moved = await _moveRemoteFile(path, target);
+      if (moved.exitCode == 0) return output;
+
+      final failure = WslFailure.fromStreams(moved.stdout, moved.stderr);
+      // Nothing in the way: the folder itself is the trouble.
+      if (await _remoteFileSize(target) == null) throw failure;
+      var attempt = 1;
+      while (await _remoteFileSize(keptArchivePath(target, attempt: attempt)) !=
+          null) {
+        attempt++;
+      }
+      final kept = keptArchivePath(target, attempt: attempt);
+      if ((await _moveRemoteFile(path, kept)).exitCode != 0) throw failure;
+      throw ArchiveKeptFailure(kept, details: failure.details);
+    } catch (_) {
+      try {
+        await _deleteStagingFile(path);
+      } catch (error, stack) {
+        logDebug(error, stack, null);
       }
       rethrow;
+    } finally {
+      releaseArchivePath(path);
     }
+  }
+
+  Future<_ShellResult> _moveRemoteFile(String from, String to) =>
+      _runRemotePowerShell(moveFileScript(from, to));
+
+  Future<String> _export(String distribution, String path,
+      {String? format,
+      TransferWatcher? watcher,
+      CancelSignal? cancelSignal}) async {
+    final results = await _runWatched([
+      '--export',
+      distribution,
+      path,
+      if (format != null) ...['--format', format],
+    ], watcher: watcher, cancelSignal: cancelSignal);
 
     // Check if the export command was successful
     if (results.exitCode != 0) {
-      String errorMsg = utf8Convert(results.stderr ?? []);
+      final errorMsg =
+          WslFailure.fromStreams(results.stdout, results.stderr).details;
       throw Exception(
           'WSL export failed with exit code ${results.exitCode}: $errorMsg');
     }
@@ -1424,7 +1375,7 @@ class WSLApi extends VmBackend {
 
     // Settings keyed by distro name would otherwise be inherited by the next
     // instance created under the same name.
-    await clearDistroPrefs(distribution);
+    await clearDistroPrefs(distribution, host);
     // So would a cloud-init user-data file the create flow left behind (a
     // crash mid-create, a first boot that never confirmed it finished).
     if (!_useRemoteWsl) await CloudInitFiles.remove(distribution);
@@ -1601,7 +1552,6 @@ class WSLApi extends VmBackend {
   Future<String> execCmdAsRoot(String distribution, String cmd) async {
     ProcessResult results = await _runWsl(
         wslShellArgs(distribution, cmd, user: 'root'),
-        runInShell: false,
         stdoutEncoding: utf8,
         stderrEncoding: utf8);
     return results.stdout;
@@ -1643,7 +1593,7 @@ class WSLApi extends VmBackend {
         // See start() for why 'ssh' must be included explicitly here.
         // The command is part of what the host runs, so it joins the wsl
         // argv before _buildRemoteArgs wraps it — see startVSCode.
-        final wslArgs = <String>['-d', distribution, ...splitShellArgs(cmd)];
+        final wslArgs = <String>['-d', distribution, '--', ...splitShellArgs(cmd)];
         args = _useRemoteWsl
             ? ['ssh', ..._buildRemoteArgs('wsl', wslArgs, allocateTty: true)]
             : ['wsl', ...wslArgs];
@@ -1657,8 +1607,8 @@ class WSLApi extends VmBackend {
           // `""` is the console title `start` would otherwise take the first
           // quoted argument for; `/wait` is what makes the exit code below
           // belong to the password prompt rather than to `start` itself.
-          Process result = await shell.start('start', ['', '/wait', ...args],
-              mode: ProcessStartMode.normal, runInShell: true);
+          Process result =
+              await _startInCmd('start', ['', '/wait', ...args]);
           exitCode = await result.exitCode;
         }
         processes.add(exitCode);
@@ -1669,7 +1619,7 @@ class WSLApi extends VmBackend {
         // wsl.exe's default-shell re-parse to choke on. Hand the whole string
         // to `bash -c` instead. See lib/api/wsl_args.dart.
         args = wslShellArgs(distribution, cmd);
-        ProcessResult result = await _runWsl(args, runInShell: false);
+        ProcessResult result = await _runWsl(args);
         exitCode = result.exitCode;
         processes.add(exitCode);
       }
@@ -1721,7 +1671,8 @@ class WSLApi extends VmBackend {
 
     // Check if the import command was successful
     if (results.exitCode != 0) {
-      String errorMsg = utf8Convert(results.stderr ?? []);
+      final errorMsg =
+          WslFailure.fromStreams(results.stdout, results.stderr).details;
       throw Exception(
           'WSL import failed with exit code ${results.exitCode}: $errorMsg');
     }
@@ -1857,6 +1808,12 @@ class WSLApi extends VmBackend {
                 onProgress: onProgress,
                 total: total,
                 totalIsEstimate: totalIsEstimate);
+    // Outside the try: cancelled before the import began, there is nothing of
+    // ours to unregister.
+    cancelSignal?.throwIfCancelled();
+    final undoable =
+        cancelSignal != null && await _nameIsFree(distribution);
+    cancelSignal?.throwIfCancelled();
     ProcessResult results;
     try {
       results = await _runWatched([
@@ -1867,19 +1824,55 @@ class WSLApi extends VmBackend {
         if (isVhd) '--vhd',
       ], watcher: watcher, cancelSignal: cancelSignal);
     } on CancelledException {
-      try {
-        await _runWsl(['--unregister', distribution]);
-      } catch (_) {
-        // Never registered, or WSL is unreachable; nothing more to undo.
-      }
-      rethrow;
+      throw await _undoImport(distribution, undoable: undoable);
     }
     if (results.exitCode != 0) {
-      String errorMsg = utf8Convert(results.stderr ?? []);
+      final errorMsg =
+          WslFailure.fromStreams(results.stdout, results.stderr).details;
       throw Exception(
           'WSL import failed with exit code ${results.exitCode}: $errorMsg');
     }
     return utf8Convert(results.stdout);
+  }
+
+  /// Whether an import that is cancelled may be undone by unregistering
+  /// [distribution]: only when nothing had that name before it began.
+  ///
+  /// Throws when the name is taken. False when WSL could not be asked; the
+  /// import may go on, but a name nobody checked is not removed.
+  Future<bool> _nameIsFree(String distribution) async {
+    final Instances registered;
+    final before = lastDistroList;
+    try {
+      registered = await list(true);
+    } catch (_) {
+      return false;
+    } finally {
+      lastDistroList = before;
+    }
+    final name = distribution.toLowerCase();
+    if (registered.all.any((other) => other.toLowerCase() == name)) {
+      throw InstanceExists(distribution);
+    }
+    return true;
+  }
+
+  /// Unregisters what a cancelled import may have made, when that is known to
+  /// be its own. The exception to throw says whether something may be left.
+  Future<CancelledException> _undoImport(String distribution,
+      {required bool undoable}) async {
+    if (undoable) {
+      try {
+        final result = await _runWsl(['--unregister', distribution]);
+        // Any other failure means that the name was never registered.
+        if (!_useRemoteWsl || result.exitCode != 255) {
+          return const CancelledException();
+        }
+      } catch (error, stack) {
+        logDebug(error, stack, null);
+      }
+    }
+    return CancelledException(mayRemain: distribution);
   }
 
   /// Runs `wsl <args>` while [watcher] samples its output and [cancelSignal]
@@ -1951,6 +1944,10 @@ class WSLApi extends VmBackend {
       return _runWsl(args, stdoutEncoding: null);
     }
 
+    cancelSignal?.throwIfCancelled();
+    final undoable =
+        cancelSignal != null && await _nameIsFree(distribution);
+    cancelSignal?.throwIfCancelled();
     final stopwatch = Stopwatch()..start();
     void report() => onProgress?.call(CreateProgress(
           phase: CreatePhase.importing,
@@ -1986,13 +1983,7 @@ class WSLApi extends VmBackend {
         // The import got as far as registering the name on some paths, and a
         // half-imported distro is worse than none: it lists, it will not
         // start, and the same name cannot be used again.
-        try {
-          await _runWsl(['--unregister', distribution]);
-        } catch (_) {
-          // Never registered, or WSL is unreachable — either way the create
-          // is over and this is the last thing it does.
-        }
-        throw const CancelledException();
+        throw await _undoImport(distribution, undoable: undoable);
       }
       return ProcessResult(process.pid, exitCode, stdoutBytes, stderrBytes);
     } finally {
@@ -2179,7 +2170,6 @@ exit 0''';
     return _runWsl(
       wslShellArgs(distribution, buildUserSetupScript(user),
           user: 'root', shell: 'sh'),
-      runInShell: false,
     );
   }
 
@@ -2198,7 +2188,6 @@ exit 0''';
     final result = await _runWsl(
       wslShellArgs(distribution, 'passwd -S $user 2>/dev/null',
           user: 'root', shell: 'sh'),
-      runInShell: false,
     );
     if (result.exitCode != 0) return null;
     final fields = result.stdout.toString().trim().split(RegExp(r'\s+'));
@@ -2300,7 +2289,7 @@ exit 0''';
   /// query fails (non-Windows, unmapped drive, permission error).
   Future<int?> freeSpaceBytes(String path) async {
     if (!Platform.isWindows) return null;
-    final escaped = _escapePowerShellSingleQuoted(path);
+    final drive = powerShellStringExpression(path);
     try {
       final result = (_broker != null)
           ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
@@ -2308,13 +2297,13 @@ exit 0''';
               arguments: [
                 '-NoProfile',
                 '-Command',
-                "[System.IO.DriveInfo]::new('$escaped').AvailableFreeSpace"
+                "[System.IO.DriveInfo]::new($drive).AvailableFreeSpace"
               ],
             )))
           : _ShellResult.fromProcess(await shell.run('powershell', [
               '-NoProfile',
               '-Command',
-              "[System.IO.DriveInfo]::new('$escaped').AvailableFreeSpace"
+              "[System.IO.DriveInfo]::new($drive).AvailableFreeSpace"
             ]));
       if (result.exitCode != 0) return null;
       return int.tryParse(result.stdout.toString().trim());
@@ -2346,17 +2335,15 @@ exit 0''';
         onProgress?.call('compacting-vdisk'.i18n());
         final remoteInstallPath = _remoteInstallPathFor(distribution);
         final vhdxPath = '$remoteInstallPath\\ext4.vhdx';
-        final escapedVhdxPath = _escapePowerShellSingleQuoted(vhdxPath);
         final scriptName =
             'wsl2dm_diskpart_${_remoteSafeComponent(distribution)}.txt';
-        final escapedScriptName = _escapePowerShellSingleQuoted(scriptName);
         final script = """
 \$ErrorActionPreference = 'Stop'
-\$vhdxPath = '$escapedVhdxPath'
+\$vhdxPath = ${powerShellStringExpression(vhdxPath)}
 if (-not (Test-Path -LiteralPath \$vhdxPath)) {
   throw "VHDX file not found: \$vhdxPath"
 }
-\$scriptPath = Join-Path \$env:TEMP '$escapedScriptName'
+\$scriptPath = Join-Path \$env:TEMP (${powerShellStringExpression(scriptName)})
 \$diskpartScript = @"
 select vdisk file="\$vhdxPath"
 attach vdisk readonly
@@ -2376,18 +2363,7 @@ try {
 }
 """;
 
-        final compactResult = (_broker != null)
-            ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
-                command: 'ssh',
-                arguments: _buildRemotePowerShell(script),
-              )))
-            : _ShellResult.fromProcess(await shell.run(
-                'ssh',
-                _buildRemotePowerShell(script),
-                runInShell: false,
-                stdoutEncoding: utf8,
-                stderrEncoding: utf8,
-              ));
+        final compactResult = await _runRemotePowerShell(script);
 
         if (compactResult.exitCode != 0) {
           throw Exception(compactResult.stderr.trim().isNotEmpty
@@ -2410,7 +2386,7 @@ try {
           '${vhdxPathCandidates(distribution).join('\n')}');
     }
     // Keep the stored path in step with where the disk actually is.
-    prefs.setString('Path_$distribution', SafePath(vhdxPath).parent);
+    prefs.setString(host.key('Path_$distribution'), SafePath(vhdxPath).parent);
 
     // diskpart writes the compacted image alongside the original, so a drive
     // with less free space than the disk is large runs full mid-compact and
@@ -2445,17 +2421,23 @@ try {
       try {
         // Step 3: Run diskpart with admin privileges
         // We use PowerShell to elevate the process and capture its exit code
+        // (`Stop`: a dismissed prompt is an error, not exit code 0).
+        final compact = r"$ErrorActionPreference = 'Stop'; "
+            r'$p = Start-Process '
+            r'"$([Environment]::SystemDirectory)\diskpart.exe" '
+            '-ArgumentList (${powerShellStringExpression('/s "$scriptPath"')}) '
+            r'-Verb RunAs -Wait -PassThru; exit $p.ExitCode';
         var result = (_broker != null)
             ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
                 command: 'powershell',
                 arguments: [
                   '-Command',
-                  '\$p = Start-Process diskpart -ArgumentList "/s \\"$scriptPath\\"" -Verb RunAs -Wait -PassThru; exit \$p.ExitCode'
+                  compact
                 ],
               )))
             : _ShellResult.fromProcess(await shell.run('powershell', [
                 '-Command',
-                '\$p = Start-Process diskpart -ArgumentList "/s \\"$scriptPath\\"" -Verb RunAs -Wait -PassThru; exit \$p.ExitCode'
+                compact
               ]));
 
         if (result.exitCode != 0) {
@@ -2590,7 +2572,7 @@ try {
   /// missing distro; naming the destructive path before starting it is exactly
   /// what that report asked for.
   Future<bool> supportsNativeMove() async =>
-      (await capabilities.load()).supportsManage;
+      (await capabilities.load(host: host)).supportsManage;
 
   /// Move WSL distro to another location by [distro] and [newPath].
   ///
@@ -2617,9 +2599,31 @@ try {
   @visibleForTesting
   static Duration moveDiskReleasePoll = const Duration(seconds: 5);
 
+  /// What a move exports to before it unregisters anything. A name of its own
+  /// each time: a file that is there afterwards is this move's, and never the
+  /// backup an earlier, failed one told the user to keep.
+  static String _moveExportName() =>
+      '${DateTime.now().microsecondsSinceEpoch}-export.ext4';
+
+  /// Unregisters what a move just exported. When that fails or takes too long
+  /// the instance may be gone all the same, so the archive has to be named.
+  Future<void> _removeForMove(String distro, MoveNote note) async {
+    try {
+      await remove(distro);
+    } catch (e) {
+      throw MoveArchiveKept(note, '$e');
+    }
+  }
+
   Future<String> move(String distro, String newPath,
       {void Function(TransferProgress)? onProgress}) async {
-    if (await supportsNativeMove()) {
+    final installed = await capabilities.load(host: host);
+    // Not known is not old: the way below is only for a WSL that said so.
+    if (!installed.answered) {
+      throw WslVersionUnknown(host.label,
+          details: installed.warnings.join('\n'));
+    }
+    if (installed.supportsManage) {
       // Only the remote branch has a documented default location to fall back
       // to. Locally, an empty target would canonicalize to the process's
       // working directory, which is not where anyone means to put a distro.
@@ -2672,7 +2676,7 @@ try {
         watcher?.stop();
       }
       if (result.ok) {
-        await prefs.setString('Path_$distro', targetPath);
+        await prefs.setString(host.key('Path_$distro'), targetPath);
         return result.text;
       }
       throw Exception('WSL move failed: ${result.text}');
@@ -2691,7 +2695,7 @@ try {
             "Cannot move '$distro': new path must be different from current path ($currentPath).");
       }
 
-      String exportFilePath = _remoteStagingPath(distro, 'export.ext4');
+      String exportFilePath = _remoteStagingPath(distro, _moveExportName());
       await _ensureRemoteDirectory(_remoteParentPath(exportFilePath));
 
       await export(distro, exportFilePath, onProgress: onProgress);
@@ -2712,42 +2716,26 @@ try {
       // Recovery marker — same mechanism the local branch uses (surfaced by
       // the startup recovery dialog in lib/nav/init.dart) so an interrupted
       // remote move is recoverable too.
-      await prefs.setString('MoveOp_Distro', distro);
-      await prefs.setString(
-          'MoveOp_BackupPath', '$remoteTargetLabel:$exportFilePath');
+      final note = MoveNote(distro, '$remoteTargetLabel:$exportFilePath');
+      await note.save();
 
-      await remove(distro);
+      await _removeForMove(distro, note);
 
       try {
         var res = await _importWatched(distro, newPath, exportFilePath,
             onProgress: onProgress);
-        if (_broker != null) {
-          await _broker!.run(ExecutionRequest(
-            command: 'ssh',
-            arguments: _buildRemoteArgs(
-                'cmd', ['/c', 'del', '/q', exportFilePath]),
-          ));
-        } else {
-          await shell.run(
-            'ssh',
-            _buildRemoteArgs(
-                'cmd', ['/c', 'del', '/q', exportFilePath]),
-            runInShell: false,
-          );
-        }
+        await _deleteStagingFile(exportFilePath);
 
-        prefs.setString('Path_$distro', targetPath);
-        await prefs.remove('MoveOp_Distro');
-        await prefs.remove('MoveOp_BackupPath');
+        prefs.setString(host.key('Path_$distro'), targetPath);
+        await note.clear();
         return res;
       } catch (e) {
-        throw Exception(
-            "Import failed: $e. Your data is safe in: $exportFilePath. Please do not delete this file.");
+        throw MoveArchiveKept(note, 'Import failed: $e');
       }
     }
 
     SafePath path = SafePath(newPath);
-    String exportFilePath = path.file('export.ext4');
+    String exportFilePath = path.file(_moveExportName());
 
     // Check if new path is same as old path (normalize + absolute paths, compare case-insensitive on Windows)
     String currentPath = currentDistroPath(distro);
@@ -2783,11 +2771,11 @@ try {
     }
 
     // Set recovery marker
-    await prefs.setString('MoveOp_Distro', distro);
-    await prefs.setString('MoveOp_BackupPath', exportFilePath);
+    final note = MoveNote(distro, exportFilePath);
+    await note.save();
 
     // Remove old
-    await remove(distro);
+    await _removeForMove(distro, note);
 
     // Import new
     try {
@@ -2800,16 +2788,14 @@ try {
       await exportFile.delete();
 
       // Update preference
-      prefs.setString('Path_$distro', newPath);
+      prefs.setString(host.key('Path_$distro'), newPath);
 
       // Clear recovery marker
-      await prefs.remove('MoveOp_Distro');
-      await prefs.remove('MoveOp_BackupPath');
+      await note.clear();
 
       return res;
     } catch (e) {
-      throw Exception(
-          "Import failed: $e. Your data is safe in: $exportFilePath. Please do not delete this file.");
+      throw MoveArchiveKept(note, 'Import failed: $e');
     }
   }
 

@@ -38,6 +38,7 @@ import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_capabilities.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/action_guard.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -289,7 +290,8 @@ class _PretendCapabilities extends WslCapabilityService {
   WslCapabilities? get cached => _known;
 
   @override
-  Future<WslCapabilities> load({bool force = false}) async => _known;
+  Future<WslCapabilities> load({bool force = false, WslHost? host}) async =>
+      _known;
 }
 
 class PretendAutostart implements Autostart {

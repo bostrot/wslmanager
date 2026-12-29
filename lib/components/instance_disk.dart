@@ -70,7 +70,7 @@ class InstanceDisk extends ChangeNotifier {
     try {
       // Through the API instance rather than the app-wide singleton, so a
       // test's fake wsl.exe is the one that decides about `--manage`.
-      capabilities = await api.capabilities.load();
+      capabilities = await api.capabilities.load(host: api.host);
       final read = inside == null || await inside();
       usage = read ? await api.diskUsage(item) : null;
     } finally {

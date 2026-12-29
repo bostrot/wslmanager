@@ -12,6 +12,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/ai_run_recorder.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/experimental_features.dart';
@@ -216,6 +217,7 @@ class AiService {
   /// or null when [_tools] was handed in (a scoped instance, a test) and is
   /// not this getter's to rebuild.
   int? _toolsGeneration;
+  WslHost? _toolsHost;
 
   /// One for the life of the chat, whatever the tool list does: the
   /// wsl_terminal_* session ids the model holds live in it.
@@ -228,7 +230,10 @@ class AiService {
     // against a prompt that already says otherwise.
     final generation = ExperimentalFeatures.generation.value;
     if (_tools == null ||
-        (_toolsGeneration != null && _toolsGeneration != generation)) {
+        (_toolsGeneration != null &&
+            (_toolsGeneration != generation ||
+                _toolsHost != WslHost.current))) {
+      _toolsHost = WslHost.current;
       _tools = [
         ...buildWslMcpTools(
             vmBackend(), _terminalManager ??= WslTerminalManager()),
@@ -420,7 +425,9 @@ You also have a task queue (todo_list, todo_add, todo_set_done, todo_remove). Wh
   Future<String> _completeFromHistory(
       {void Function()? onUpdate, CancelSignal? cancel}) async {
     try {
-      final reply = await runAgent(tools, onUpdate: onUpdate, cancel: cancel);
+      // The whole turn, however many tools it calls, is for one PC.
+      final reply = await WslHost.current.run(
+          () => runAgent(tools, onUpdate: onUpdate, cancel: cancel));
 
       final assistantMsg = AiMessage(
         role: 'assistant',
