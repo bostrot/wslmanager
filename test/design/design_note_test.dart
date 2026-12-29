@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wsl2distromanager/api/pricing.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
@@ -46,6 +47,22 @@ void main() {
     await settle(tester);
     expect(keyed('test-design-note'), findsOneWidget);
     DesignNote.dismiss();
+    await closeDesign(tester);
+  });
+
+  testWidgets('a sale waits for the next start', (tester) async {
+    await pumpDesign(tester);
+    PricingService.saleOverride = () async => pretendSale;
+    await start(tester);
+    expect(keyed('test-sale-banner'), findsNothing);
+    await pressKey(tester, 'test-design-note-close');
+    await settle(tester);
+    expect(keyed('test-sale-banner'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    DesignNote.started(currentVersion);
+    await tester.pumpWidget(const WSLManager());
+    await settle(tester);
+    expect(keyed('test-sale-banner'), findsOneWidget);
     await closeDesign(tester);
   });
 

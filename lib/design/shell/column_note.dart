@@ -8,7 +8,7 @@ import 'package:wsl2distromanager/design/pro/sale_note_card.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
 
 /// What the left column has to tell, one thing at a time: first where the
-/// design of before is, then a sale.
+/// design of before is, and from the next start on a sale.
 class ColumnNote extends StatelessWidget {
   const ColumnNote({super.key, this.symbolOnly = false, this.margin});
 
@@ -26,7 +26,9 @@ class ColumnNote extends StatelessWidget {
                 padding: margin ?? EdgeInsets.zero,
                 child: _design(context),
               )
-            : SaleNoteCard(symbolOnly: symbolOnly, margin: margin),
+            : DesignNote.toldNow
+                ? const SizedBox.shrink()
+                : SaleNoteCard(symbolOnly: symbolOnly, margin: margin),
       );
 
   Widget _design(BuildContext context) {

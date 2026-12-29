@@ -13,8 +13,13 @@ class DesignNote {
 
   static final ValueNotifier<bool> isDue = ValueNotifier(false);
 
+  /// Told since the app was started. Nothing else takes its place then, under
+  /// the pointer that has just closed it.
+  static bool toldNow = false;
+
   /// At every start, with the version that ran before; null on the first one.
   static void started(String? lastVersion) {
+    toldNow = false;
     if (!DesignChoice.canChoose) {
       isDue.value = false;
       return;
@@ -23,7 +28,7 @@ class DesignNote {
       final chosen = prefs.containsKey(DesignChoice.prefKey);
       prefs.setString(prefKey, lastVersion == null || chosen ? _done : _due);
     }
-    isDue.value = prefs.getString(prefKey) == _due;
+    toldNow = isDue.value = prefs.getString(prefKey) == _due;
   }
 
   static void dismiss() {
