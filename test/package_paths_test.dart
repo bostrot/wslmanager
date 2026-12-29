@@ -75,10 +75,12 @@ void main() {
     late Directory dir;
     late TestShell shell;
     late String sep;
+    late String cache;
 
     setUp(() async {
       sep = Platform.pathSeparator;
       dir = await Directory.systemTemp.createTemp('package_paths');
+      cache = '${dir.path}${sep}package';
       final source = Directory('${dir.path}${sep}dev')..createSync();
       File('${source.path}${sep}ext4.vhdx').writeAsStringSync('disk');
       SharedPreferences.setMockInitialValues({
@@ -93,8 +95,8 @@ void main() {
       PackageRedirect.testOverride = PackageRedirect(
         appData: dir.path,
         localAppData: r'C:\nowhere',
-        localCache: _cache,
-        exists: (path) => path.startsWith(_cache),
+        localCache: cache,
+        exists: (path) => path.startsWith(cache),
       );
     });
     tearDown(() async {
@@ -113,10 +115,10 @@ void main() {
 
       final import = wslCall('--import');
       expect(import[import.indexOf('--vhd') - 1],
-          '$_cache\\Roaming\\dev\\.copy-dev-2\\ext4.vhdx');
+          '$cache\\Roaming\\dev\\.copy-dev-2\\ext4.vhdx');
       // The new instance's disk stays out of the package's data, which
       // Windows deletes with the app.
-      expect(import[import.indexOf('--vhd') - 2], isNot(startsWith(_cache)));
+      expect(import[import.indexOf('--vhd') - 2], isNot(startsWith(cache)));
     });
 
     test('an export goes into the folder the package made', () async {
@@ -125,7 +127,8 @@ void main() {
 
       final export = wslCall('--export');
       expect(export[export.indexOf('--export') + 2],
-          '$_cache\\Roaming\\templates\\t.ext4');
+          '$cache\\Roaming\\templates\\.unfinished-t.ext4');
+      expect(File('$cache\\Roaming\\templates\\t.ext4').existsSync(), isTrue);
     });
 
     test('nothing changes for an unpackaged app', () async {
@@ -134,7 +137,9 @@ void main() {
       await WSLApi(shell: shell).export('dev', target);
 
       final export = wslCall('--export');
-      expect(export[export.indexOf('--export') + 2], target);
+      expect(export[export.indexOf('--export') + 2],
+          '${dir.path}$sep.unfinished-t.ext4');
+      expect(File(target).existsSync(), isTrue);
     });
   });
 }

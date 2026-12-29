@@ -651,6 +651,7 @@
   "startandread-text": "시작하고 설정 읽기",
   "wslerror-generic-text": "작업을 완료할 수 없습니다.",
   "wslerror-pathnotfound-text": "WSL이 해당 파일이나 폴더를 찾을 수 없습니다. 경로를 확인하고 다시 시도하세요.",
+  "archivekept-text": "새 아카이브는 완성되었지만 이전 아카이브를 바꾸지 못했습니다. 새 아카이브 위치: %s",
   "wslerror-inuse-text": "Windows가 아직 그 디스크를 사용 중이어서 WSL이 가져올 수 없습니다.",
   "wslerror-accessdenied-text": "WSL 접근이 거부되었습니다. 이 단계에는 관리자 권한이 필요합니다.",
   "wslerror-distronotfound-text": "WSL에 그 이름의 인스턴스가 없습니다. 목록을 새로 고치고 다시 시도하세요.",
