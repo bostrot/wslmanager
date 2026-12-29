@@ -47,7 +47,8 @@ void main() {
 
   Future<void> pumpDock(WidgetTester tester,
       {Map<String, Object> prefsValues = const {}}) async {
-    SharedPreferences.setMockInitialValues(prefsValues);
+    SharedPreferences.setMockInitialValues(
+        {'Design': 'classic', ...prefsValues});
     prefs = await SharedPreferences.getInstance();
     // The first-start AI question is answered with a yes here: these tests
     // are about what happens once the features are on (bostrot/ai-tasks#98).
@@ -118,8 +119,7 @@ void main() {
   // and a separate Cancel beside a box of yet another height
   // (user-reported).
   group('AI dock geometry', () {
-    testWidgets('header actions are one size and on one line',
-        (tester) async {
+    testWidgets('header actions are one size and on one line', (tester) async {
       await pumpDock(tester);
 
       final rects = [
@@ -165,31 +165,33 @@ void main() {
       expect(send.right, lessThanOrEqualTo(dockWidth));
     });
 
-    testWidgets('a task is added from the button as well as Enter',
-        (tester) async {
-      await pumpDock(tester);
-      addTearDown(() {
-        for (final t in TodoStore.instance.items) {
-          TodoStore.instance.remove(t.id);
-        }
+    for (final design in ['classic', 'next']) {
+      testWidgets('a task is added from the button as well as Enter, $design',
+          (tester) async {
+        await pumpDock(tester, prefsValues: {'Design': design});
+        addTearDown(() {
+          for (final t in TodoStore.instance.items) {
+            TodoStore.instance.remove(t.id);
+          }
+        });
+
+        await tester.tap(find.byKey(const ValueKey('test-chat-tasks-toggle')));
+        await tester.pumpAndSettle();
+        final add = find.descendant(
+            of: find.byKey(const ValueKey('test-chat-task-add')),
+            matching: find.byType(IconButton));
+        expect(tester.widget<IconButton>(add).onPressed, isNull,
+            reason: 'nothing to add yet');
+
+        await tester.enterText(
+            find.byKey(const ValueKey('test-chat-task-input')), 'check disk');
+        await tester.pumpAndSettle();
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+
+        expect(TodoStore.instance.items.map((t) => t.text), ['check disk']);
+        expect(find.text('check disk'), findsOneWidget);
       });
-
-      await tester.tap(find.byKey(const ValueKey('test-chat-tasks-toggle')));
-      await tester.pumpAndSettle();
-      final add = find.descendant(
-          of: find.byKey(const ValueKey('test-chat-task-add')),
-          matching: find.byType(IconButton));
-      expect(tester.widget<IconButton>(add).onPressed, isNull,
-          reason: 'nothing to add yet');
-
-      await tester.enterText(
-          find.byKey(const ValueKey('test-chat-task-input')), 'check disk');
-      await tester.pumpAndSettle();
-      await tester.tap(add);
-      await tester.pumpAndSettle();
-
-      expect(TodoStore.instance.items.map((t) => t.text), ['check disk']);
-      expect(find.text('check disk'), findsOneWidget);
-    });
+    }
   });
 }

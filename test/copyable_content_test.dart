@@ -40,7 +40,7 @@ void main() {
   });
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'Design': 'classic'});
     prefs = await SharedPreferences.getInstance();
     vmBackendBuilder = () => WSLApi(shell: MockShell());
 
@@ -70,7 +70,7 @@ void main() {
     Future<void> pumpChat(WidgetTester tester,
         {List<Map<String, String>> history = const []}) async {
       SharedPreferences.setMockInitialValues(
-          {'AiConversation': json.encode(history)});
+          {'Design': 'classic', 'AiConversation': json.encode(history)});
       prefs = await SharedPreferences.getInstance();
       await AiService().init();
       addTearDown(AiService().clearHistory);

@@ -65,7 +65,7 @@ void main() {
     WidgetTester tester, {
     Map<String, Object> prefsValues = const {},
   }) async {
-    SharedPreferences.setMockInitialValues(prefsValues);
+    SharedPreferences.setMockInitialValues({'Design': 'classic', ...prefsValues});
     prefs = await SharedPreferences.getInstance();
     AiService.setFeaturesEnabled(true);
     await AiService().init();
@@ -290,7 +290,7 @@ void main() {
 
     testWidgets('is absent when there is nothing to expand into',
         (tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       AiService.setFeaturesEnabled(true);
       await AiService().init();

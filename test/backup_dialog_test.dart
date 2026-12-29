@@ -102,7 +102,7 @@ void main() {
   });
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'Design': 'classic'});
     prefs = await SharedPreferences.getInstance();
     messages.clear();
     backend = _StubBackend();
