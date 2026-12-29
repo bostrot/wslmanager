@@ -5,6 +5,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/docker_image_user.dart';
+import 'package:wsl2distromanager/api/docker_local_image.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
@@ -43,6 +44,43 @@ void main() {
       for (final raw in [null, '', '  ', ':0']) {
         expect(dockerUserUid(raw), isNull, reason: '$raw');
         expect(dockerUserName(raw), isNull, reason: '$raw');
+      }
+    });
+
+    test('text that is no account name is not used as one', () {
+      for (final raw in [
+        'x & y',
+        'x&y',
+        r'$(id)',
+        "o'neil",
+        'a;b',
+        '--exec',
+        'a"b',
+        'jörg',
+      ]) {
+        expect(dockerUserName(raw), isNull, reason: raw);
+      }
+      expect(dockerUserName('App.User-1'), 'App.User-1');
+    });
+
+    test('and the user is told, as with a uid without an account', () async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+      for (final raw in [r'DOMAIN\app', 'my user', 'jörg', '-1']) {
+        final config = DockerImageConfig.fromJson({
+          'config': {'User': raw}
+        });
+        await config.applyTo('web', 'stem');
+        expect(prefs.getString('StartUser_web'), isNull, reason: raw);
+        expect(await resolveImageUid(WSLApi(shell: MockShell()), 'web'),
+            ImageUidOutcome.unresolved,
+            reason: raw);
+      }
+      for (final raw in ['', ' ', ':1']) {
+        await rememberImageUser('web', raw);
+        expect(await resolveImageUid(WSLApi(shell: MockShell()), 'web'),
+            ImageUidOutcome.none,
+            reason: raw);
       }
     });
   });

@@ -128,7 +128,7 @@ class WindowsTerminalLauncher {
         '-w',
         '0',
         'nt',
-        if (nameable) ...['-p', profile],
+        if (nameable) ...['-p', ...escapeArguments([profile])],
         ...escapeArguments(arguments),
       ]);
     }
@@ -146,7 +146,7 @@ class WindowsTerminalLauncher {
       '0',
       'nt',
       '-p',
-      profile,
+      ...escapeArguments([profile]),
       ...escapeArguments(arguments),
     ]);
   }

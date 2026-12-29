@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
 
@@ -174,6 +176,23 @@ void main() {
               powerShellStringExpression(
                   r'/c if not exist C:\wsl2dm\instances\x mkdir C:\wsl2dm\instances\x')));
     });
+
+    test('a long file fits into one command of cmd.exe', () {
+      // 8191 characters, less what ssh and the folder may add.
+      final script = "WriteAllText(\$p, ${powerShellLiteral('x' * 2700)})";
+      expect(remotePowerShellScript(script).join(' ').length,
+          lessThan(8000));
+    });
+
+    test('Windows reads a literal as it was', () async {
+      const text = "it's ‘a’ ‚b‛ \$x `n \"q\"\r\nsecond 'line'; exit 5";
+      final command = remotePowerShellScript(
+          '[Console]::OutputEncoding = [Text.UTF8Encoding]::new(\$false); '
+          '[Console]::Write(${powerShellLiteral(text)})');
+      final result = await Process.run(command.first, command.sublist(1),
+          stdoutEncoding: utf8);
+      expect(result.stdout, text);
+    }, skip: !Platform.isWindows);
 
     test('an empty argument survives as ""', () {
       expect(decodeRemoteCommand(remoteHostCommand('x', ['', 'y'])),

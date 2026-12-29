@@ -50,6 +50,9 @@
 // verbs (`--list`, `--import`, `--terminate`, `--mount`, …), where `--exec`
 // is not even valid.
 
+import 'package:wsl2distromanager/components/helpers.dart'
+    show splitShellArgs;
+
 /// The `wsl.exe` option that skips the distro's default shell and execs the
 /// remaining argv directly. `-e` is the short spelling; `--shell-type none`
 /// behaves identically but is newer and less widely supported.
@@ -99,6 +102,94 @@ List<String> wslShellArgs(
   String shell = 'bash',
 }) {
   return wslExecArgs(distro, [shell, '-c', script], user: user);
+}
+
+/// The arguments that run [startCmd] in the distro's default shell and leave
+/// a shell open behind it, for a terminal window.
+///
+/// A command may end in `;` of its own, as images write it (`daemon off;`).
+/// A second one behind it is a syntax error, and the window closed at once.
+List<String> startCommandArgs(String startCmd) {
+  final args = splitShellArgs(startCmd);
+  // A word with a space in it reaches the shell in quotes: its `;` is text.
+  while (args.isNotEmpty && !args.last.contains(RegExp(r'\s'))) {
+    final word = args.last.replaceFirst(RegExp(r';+$'), '');
+    if (word == args.last) break;
+    args.removeLast();
+    if (word.isNotEmpty) args.add(word);
+  }
+  if (args.isEmpty) return args;
+  // `&` ends a command as well.
+  final background = args.last.endsWith('&') && !args.last.endsWith('&&');
+  return [...args, background ? '/bin/sh' : ';/bin/sh'];
+}
+
+/// [executable] and [args] for `cmd /c`, which is what `runInShell: true` is
+/// on Windows, so that the program gets every argument as it is written here.
+///
+/// Everything started that way goes through this; test/cmd_command_test.dart
+/// fails on a place that does not.
+(String, List<String>) cmdCommand(String executable, List<String> args) {
+  // A quote at the start of the line makes cmd.exe drop it and the last one.
+  // `start` in front keeps the line as it is; its first argument is a title.
+  if (executable.contains(RegExp(r'[\s"&|<>^()%]'))) {
+    return ('start', escapeCmdArgs(['', executable, ...args]));
+  }
+  return (executable, escapeCmdArgs(args));
+}
+
+/// The program and leading arguments behind the terminal [setting]: the path
+/// of a program, or a command like `wezterm start --`. `%NAME%` stands for an
+/// entry of [environment].
+(String, List<String>) terminalCommand(
+    String setting, Map<String, String> environment) {
+  final names = {
+    for (final entry in environment.entries)
+      entry.key.toUpperCase(): entry.value,
+  };
+  final text = setting.trim().replaceAllMapped(
+      RegExp('%([^%]+)%'), (m) => names[m[1]!.toUpperCase()] ?? m[0]!);
+  if (text.contains(RegExp(r'[\\/:]'))) return (text, const []);
+  final words = text.split(RegExp(r'\s+'));
+  return (words.first, words.sublist(1));
+}
+
+/// Whether [args] reach [terminal], a program from the settings, unchanged.
+///
+/// A batch file goes through cmd.exe once more, with nothing left of the
+/// escaping, so only a program that is certainly none gets everything.
+bool canHandToTerminal(String terminal, List<String> args) =>
+    RegExp(r'(^wt|\.(exe|com))$', caseSensitive: false).hasMatch(terminal) ||
+    !args.any((arg) => arg.contains(RegExp(r'[&|<>^%!"\r\n]')));
+
+/// [args] with what cmd.exe acts on escaped. See [cmdCommand].
+///
+/// dart:io quotes an argument for the program that receives it, not for the
+/// `cmd /c` in between. cmd.exe takes `^` as an escape outside quotes only,
+/// and counts every `"` dart:io writes, the escaped ones too. `%` is active
+/// inside quotes as well and is kept by putting an expansion to nothing behind
+/// it. A line break ends the command, so it becomes a space.
+List<String> escapeCmdArgs(List<String> args) {
+  var quoted = false;
+  return [
+    for (final arg in args.map((a) => a.replaceAll(RegExp(r'[\r\n]+'), ' ')))
+      () {
+        final quotes = arg.contains(RegExp(r'[ \t"]'));
+        if (quotes) quoted = !quoted;
+        final out = StringBuffer();
+        for (final char in arg.split('')) {
+          if (char == '"') quoted = !quoted;
+          if (char == '%') {
+            out.write('%%cd:~,%');
+            continue;
+          }
+          if (!quoted && '&|<>^()'.contains(char)) out.write('^');
+          out.write(char);
+        }
+        if (quotes) quoted = !quoted;
+        return out.toString();
+      }(),
+  ];
 }
 
 /// In-distro paths this app is willing to interpolate into a shell script.

@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive.dart';
-import 'package:wsl2distromanager/api/wsl_host.dart';
-import 'package:wsl2distromanager/api/docker_image_user.dart';
+import 'package:crypto/crypto.dart' show sha256;
+import 'package:wsl2distromanager/api/docker_local_image.dart'
+    show imageRefPrefKey, DockerImageConfig, imageConfigPrefKey;
 import 'package:wsl2distromanager/api/downloader.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -165,6 +166,10 @@ class DockerImage {
   String authUrl;
   String svcUrl;
   String? distroName;
+
+  /// False when the image's user and start command could not be read, so that
+  /// the instance made last goes without them.
+  bool configKnown = true;
   final Dio dio;
   final ChunkedDownloaderFactory chunkedDownloaderFactory;
 
@@ -308,150 +313,135 @@ class DockerImage {
     return true;
   }
 
+  /// The manifest of [image] for this machine's architecture: an
+  /// [ImageManifest], an [ImageManifestV1], or null when there is none this
+  /// app can use.
+  Future<Object?> _resolveManifest(
+      String image, String token, String? tag) async {
+    Future<Map<String, dynamic>> load(String reference) async {
+      final data = await _getManifest(image, token, reference);
+      return Map<String, dynamic>.from(
+          data is String ? json.decode(data) : data);
+    }
+
+    // TODO: When the manifest is in hand, the client must verify the signature to ensure the names and layers are valid.
+    var data = await load(tag ?? 'latest');
+
+    // Multiple architectures per tag
+    if (data['manifests'] != null) {
+      final family = rootfsHostArchitecture();
+      final manifest =
+          manifestForArchitecture(Manifests.fromMap(data).manifests, family);
+      if (manifest == null) {
+        logError(
+            StateError('$image has no ${dockerArchitectureName(family)} image'),
+            StackTrace.current,
+            null);
+        return null;
+      }
+      data = await load(manifest.digest);
+    }
+
+    try {
+      return data['fsLayers'] != null
+          ? ImageManifestV1.fromMap(data)
+          : ImageManifest.fromMap(data);
+    } catch (e, stack) {
+      Notify.message('unknownmanifest-text'.i18n(),
+          severity: InfoBarSeverity.error);
+      logError(e, stack, data.toString());
+      return null;
+    }
+  }
+
+  /// The user, start command and account steps [manifest] comes with.
+  Future<DockerImageConfig> _readConfig(
+      String image, String token, Object manifest) async {
+    if (manifest is ImageManifestV1) return _readConfigV1(manifest);
+    final digest = (manifest as ImageManifest).config.digest;
+    final response = await dio.get<String>(
+      '$registryUrl/v2/$image/blobs/$digest',
+      options: Options(
+          headers: {'Authorization': 'Bearer $token'},
+          responseType: ResponseType.plain),
+    );
+    return DockerImageConfig.fromJson(
+        json.decode(response.data ?? '') as Map<String, dynamic>);
+  }
+
+  DockerImageConfig _readConfigV1(ImageManifestV1 manifest) {
+    // The newest entry carries the config, the others their build step.
+    final entries = <Map<String, dynamic>>[
+      for (final item in manifest.history)
+        if (item['v1Compatibility'] is String)
+          json.decode(item['v1Compatibility'] as String)
+              as Map<String, dynamic>,
+    ];
+    return DockerImageConfig.fromJson({
+      'config': entries.isEmpty ? null : entries.first['config'],
+      'history': [
+        for (final entry in entries)
+          for (final step in (entry['container_config']?['Cmd'] as List?) ?? [])
+            {'created_by': step.toString()},
+      ],
+    });
+  }
+
+  /// Gives [name] the user and start command of an image that is already
+  /// downloaded, which the download itself does for the first instance.
+  ///
+  /// Asks the registry for images downloaded by versions that did not keep
+  /// them; see [configKnown] for when it does not answer.
+  Future<void> applySavedConfig(String name, String image,
+      {String? tag, Duration timeout = const Duration(seconds: 30)}) async {
+    distroName = name;
+    final stem = _claimFilename(image, tag);
+    var config = DockerImageConfig.saved(stem);
+    if (config == null) {
+      try {
+        config = await _fetchConfig(image, tag).timeout(timeout);
+        await config?.save(stem);
+      } catch (e, stack) {
+        logDebug(e, stack, 'Failed to read the settings of $stem');
+      }
+    }
+    await (config ?? const DockerImageConfig()).applyTo(name, stem);
+    configKnown = config != null;
+  }
+
+  Future<DockerImageConfig?> _fetchConfig(String image, String? tag) async {
+    image = await _setupRegistry(image);
+    final token = await _authenticate(image);
+    final manifest = await _resolveManifest(image, token, tag);
+    return manifest == null ? null : _readConfig(image, token, manifest);
+  }
+
   /// Download image
   Future<String> _download(
       String image, String path, TotalProgressCallback progressCallback,
       {String? tag}) async {
+    final stem = _claimFilename(image, tag);
     // Handle custom registry
     image = await _setupRegistry(image);
 
     // Get token
     final token = await _authenticate(image);
 
-    var manifestData = await _getManifest(image, token, tag ?? 'latest');
-    dynamic imageManifest;
+    final imageManifest = await _resolveManifest(image, token, tag);
+    if (imageManifest == null) return "false";
 
-    // TODO: When the manifest is in hand, the client must verify the signature to ensure the names and layers are valid.
-
-    // Check if manifestData is a string
-    if (manifestData is String) {
-      // Get manifest
-      manifestData = json.decode(manifestData);
-    }
-
-    // For logging
-    Object? exception;
-    StackTrace? stacktrace;
-
-    // Multiple architectures per tag
-    if (manifestData['manifests'] != null) {
-      // Get manifest
-      final data = Manifests.fromMap(manifestData);
-
-      // Find the digest for this machine's architecture
-      final family = rootfsHostArchitecture();
-      final manifest = manifestForArchitecture(data.manifests, family);
-      if (manifest == null) {
-        logError(
-            StateError('$image has no ${dockerArchitectureName(family)} image'),
-            StackTrace.current,
-            null);
-        return "false";
-      }
-      final digest = manifest.digest;
-
-      // Download the blob for that architecture
-      if (kDebugMode) {
-        print('Downloading $image ${dockerArchitectureName(family)} blob');
-      }
-      try {
-        imageManifest =
-            ImageManifest.fromMap(await _getManifest(image, token, digest));
-
-        final config = imageManifest.config.digest;
-        final configPath = SafePath(path).file('config.json');
-        await _downloadBlob(image, token, config, configPath, (p0, p1) {});
-
-        // Parse config.json for metadata (V2)
-        try {
-          if (await File(configPath).exists()) {
-            final configContent = await File(configPath).readAsString();
-            final configJson = json.decode(configContent);
-
-            if (configJson['config'] != null) {
-              final parsedConfig = configJson['config'];
-              final env = parsedConfig['Env'];
-              final cmd = parsedConfig['Cmd'];
-              final entrypoint = parsedConfig['Entrypoint'];
-              final user = parsedConfig['User'];
-
-              // A uid is named after the import, from the instance's own
-              // /etc/passwd (resolveImageUid).
-              if (distroName != null) {
-                await rememberImageUser(
-                    distroName!, user is String ? user : null);
-              }
-
-              // Handle Env, Entrypoint, Cmd
-              var entrypointCmd = '';
-              if (entrypoint != null && entrypoint is List) {
-                entrypointCmd = entrypoint.map((e) => e.toString()).join(' ');
-              }
-
-              String exportEnv = '';
-              if (env != null && env is List) {
-                exportEnv = env.map((e) => 'export $e;').join(' ');
-              }
-
-              // Use distroName for StartCmd so it applies to the instance
-              if (cmd != null && cmd is List) {
-                prefs.setString(WslHost.current.key('StartCmd_$distroName'),
-                    '$exportEnv $entrypointCmd; ${cmd.map((e) => e.toString()).join(' ')}');
-              } else if (entrypointCmd.isNotEmpty) {
-                prefs.setString(
-                    WslHost.current.key('StartCmd_$distroName'), '$exportEnv $entrypointCmd');
-              }
-            }
-
-            // Handle history for UserCmds/GroupCmds
-            // These need to be saved under image filename to be picked up by create_dialog
-            String imageName = filename(image, tag);
-            List<String> userCmds = [];
-            List<String> groupCmds = [];
-
-            if (configJson['history'] != null &&
-                configJson['history'] is List) {
-              for (var item in configJson['history']) {
-                final createdBy = item['created_by'] as String?;
-                if (createdBy != null) {
-                  if (createdBy.contains('adduser') ||
-                      createdBy.contains('useradd')) {
-                    userCmds.add(createdBy);
-                  }
-                  if (createdBy.contains('groupadd') ||
-                      createdBy.contains('addgroup')) {
-                    groupCmds.add(createdBy);
-                  }
-                }
-              }
-            }
-            prefs.setStringList('UserCmds_$imageName', userCmds);
-            prefs.setStringList('GroupCmds_$imageName', groupCmds);
-          }
-        } catch (e, stack) {
-          logDebug(e, stack, 'Failed to parse V2 config');
-        }
-      } catch (e, stackTrace) {
-        if (kDebugMode) {
-          print(e);
-        }
-        logError(e, stackTrace, null);
-        return "false";
-      }
-    } else {
-      // Single architecture
-      try {
-        imageManifest = ImageManifest.fromMap(manifestData);
-      } catch (e, stack) {
-        exception = e;
-        stacktrace = stack;
-      }
-      try {
-        imageManifest = ImageManifestV1.fromMap(manifestData);
-      } catch (e, stack) {
-        exception = e;
-        stacktrace = stack;
-      }
+    // Without its settings the image is still usable, so go on. Nothing is
+    // kept then, and the next instance asks for them again.
+    try {
+      final config = await _readConfig(image, token, imageManifest);
+      await config.save(stem);
+      await config.applyTo(distroName!, stem);
+      configKnown = true;
+    } catch (e, stack) {
+      logDebug(e, stack, 'Failed to parse the image config');
+      await prefs.remove(imageConfigPrefKey(stem));
+      await const DockerImageConfig().applyTo(distroName!, stem);
+      configKnown = false;
     }
 
     if (imageManifest is ImageManifest) {
@@ -470,71 +460,6 @@ class DockerImage {
         });
       }
     } else if (imageManifest is ImageManifestV1) {
-      // Get ENV
-      final config = imageManifest.history.first;
-      // Parse
-      final parsedConfig = json.decode(config["v1Compatibility"]);
-      var parsedConfig2 = parsedConfig["config"];
-      final env = parsedConfig2["Env"];
-      final cmd = parsedConfig2["Cmd"];
-
-      // Check if adduser or groupadd is in one of the commands
-      List<String> userCmds = [];
-      List<String> groupCmds = [];
-      for (var item in imageManifest.history) {
-        try {
-          if (item["v1Compatibility"] == null) {
-            continue;
-          }
-          item = json.decode(item["v1Compatibility"]);
-          if (item["container_config"] == null) {
-            continue;
-          }
-          item["container_config"]["Cmd"].forEach((element) {
-            // User commands
-            if (element.contains("adduser") || element.contains("useradd")) {
-              userCmds.add(element);
-            }
-            // Group commands
-            if (element.contains("groupadd") || element.contains("addgroup")) {
-              groupCmds.add(element);
-            }
-            // Default user
-            if (element.contains("USER")) {
-              final String user = element.split(' ')[1];
-              if (distroName != null) {
-                // The prefs cache updates synchronously; only the disk write
-                // is left behind by not awaiting it inside this forEach.
-                unawaited(rememberImageUser(distroName!, user));
-              }
-            }
-          });
-        } catch (e, stacktrace) {
-          if (kDebugMode) {
-            print(e);
-          }
-          logDebug(e, stacktrace, null);
-        }
-      }
-
-      // Check if it has an entrypoint
-      final entrypoint = parsedConfig2["Entrypoint"];
-      var entrypointCmd = '';
-      if (entrypoint != null && entrypoint is List) {
-        entrypointCmd = entrypoint.map((e) => e).join(' ');
-      }
-      // Create export env command
-      final exportEnv = env.map((e) => 'export $e;').join(' ');
-
-      // Set image specific commands
-      String name = filename(image, tag);
-      if (cmd != null) {
-        prefs.setString(WslHost.current.key('StartCmd_$distroName'),
-            '$exportEnv $entrypointCmd; ${cmd.join(' ')}');
-      }
-      prefs.setStringList('UserCmds_$name', userCmds);
-      prefs.setStringList('GroupCmds_$name', groupCmds);
-
       // Download layers
       final layers = imageManifest.fsLayers;
       for (var i = 0; i < layers.length; i++) {
@@ -550,12 +475,6 @@ class DockerImage {
           progressCallback(i, layers.length, currentStep, totalStep);
         });
       }
-    } else {
-      Notify.message('unknownmanifest-text'.i18n(),
-          severity: InfoBarSeverity.error);
-      logError(exception ?? "No exception", stacktrace ?? StackTrace.current,
-          imageManifest.toString());
-      return "false";
     }
 
     return "true";
@@ -575,7 +494,7 @@ class DockerImage {
     }
 
     // Replace special chars
-    final imageName = filename(image, tag);
+    final imageName = _claimFilename(image, tag);
     final tmpImagePath = (getTmpPath()..cd(imageName)).path;
 
     // Create distro folder
@@ -728,12 +647,25 @@ class DockerImage {
     if (image.split('/').length == 1) {
       image = 'library/$image';
     }
-    final filename = image.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
-    if (tag == null) {
-      return filename;
+    final reference = tag == null ? image : '$image:$tag';
+    final stem = reference.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
+    // `a-b/c` and `a_b/c` would share a file, and `local_` belongs to
+    // [DockerImageRef.fileStem].
+    final owner = prefs.getString(imageRefPrefKey(stem));
+    if ((owner == null || owner == reference) && !stem.startsWith('local_')) {
+      return stem;
     }
-    final tagFilename = tag.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
-    return '${filename}_$tagFilename';
+    final hash = sha256.convert(utf8.encode(reference)).toString();
+    return '${stem}_${hash.substring(0, 8)}';
+  }
+
+  /// [filename], kept for this image from now on.
+  String _claimFilename(String image, String? tag) {
+    final stem = filename(image, tag);
+    if (image.split('/').length == 1) image = 'library/$image';
+    unawaited(prefs.setString(
+        imageRefPrefKey(stem), tag == null ? image : '$image:$tag'));
+    return stem;
   }
 
   /// List local Docker images available on the system.

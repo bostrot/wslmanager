@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/archive.dart';
 import 'package:wsl2distromanager/api/docker_images.dart';
+import 'package:wsl2distromanager/api/docker_local_image.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 
@@ -245,5 +246,126 @@ void main() {
     });
 
     expect(await customDockerImage.hasImage('library/alpine'), true);
+  });
+
+  // The second instance from the same download used to open as root, without
+  // the image's start command and without a word about either.
+  group('the settings of an image', () {
+    ResponseBody answer(Object body) =>
+        ResponseBody.fromString(jsonEncode(body), 200, headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType]
+        });
+
+    const stem = 'library_nginx_latest';
+    final config = {
+      'config': {
+        'User': '101',
+        'Env': ['PATH=/bin'],
+        'Entrypoint': ['/entry.sh'],
+        'Cmd': ['nginx', '-g', 'daemon off;'],
+      },
+      'history': [
+        {'created_by': '/bin/sh -c adduser -u 101 nginx'}
+      ],
+    };
+
+    void serve(Object config, {String image = 'library/nginx'}) {
+      final repo = '$customRegistry/v2/$image';
+      adapter.responses['token'] = answer({'token': 't'});
+      // A tag for several machines, as Docker Hub serves nearly all of them.
+      adapter.responses['$repo/manifests/latest'] = answer({
+        'schemaVersion': 2,
+        'mediaType': 'application/vnd.oci.image.index.v1+json',
+        'manifests': [
+          for (final arch in ['amd64', 'arm64'])
+            {
+              'mediaType': 'application/vnd.oci.image.manifest.v1+json',
+              'digest': 'sha256:$arch',
+              'size': 1,
+              'platform': {'architecture': arch, 'os': 'linux'},
+            }
+        ],
+      });
+      for (final arch in ['amd64', 'arm64']) {
+        adapter.responses['$repo/manifests/sha256:$arch'] = answer({
+          'schemaVersion': 2,
+          'mediaType': 'application/vnd.oci.image.manifest.v1+json',
+          'config': {'mediaType': 'c', 'digest': 'sha256:config', 'size': 1},
+          'layers': [
+            {'mediaType': 'l', 'digest': 'sha256:layer', 'size': 1}
+          ],
+        });
+      }
+      adapter.responses['$repo/blobs/sha256:config'] = answer(config);
+    }
+
+    void expectSettings(String instance) {
+      expect(prefs.getInt('StartUid_$instance'), 101);
+      expect(prefs.getString('StartCmd_$instance'),
+          'export PATH=/bin; /entry.sh; nginx -g "daemon off;"');
+      expect(prefs.getStringList('UserCmds_$stem'),
+          ['/bin/sh -c adduser -u 101 nginx']);
+    }
+
+    test('reach the second instance without asking the registry', () async {
+      serve(config);
+      await dockerImage.getRootfs('first', 'library/nginx',
+          tag: 'latest', progress: (c, t, cs, ts) {});
+      expectSettings('first');
+
+      adapter.responses.clear();
+      await dockerImage.applySavedConfig('second', 'library/nginx',
+          tag: 'latest');
+      expectSettings('second');
+      expect(dockerImage.configKnown, isTrue);
+    });
+
+    test('are fetched for an image an older version downloaded', () async {
+      serve(config);
+      await dockerImage.applySavedConfig('second', 'library/nginx',
+          tag: 'latest');
+      expectSettings('second');
+
+      // And kept from then on.
+      adapter.responses.clear();
+      await dockerImage.applySavedConfig('third', 'library/nginx',
+          tag: 'latest');
+      expectSettings('third');
+    });
+
+    test('stay with their image when another leads to the same file', () async {
+      serve(config, image: 'my-app/web');
+      await dockerImage.applySavedConfig('one', 'my-app/web', tag: 'latest');
+      final first = dockerImage.filename('my-app/web', 'latest');
+      final second = dockerImage.filename('my_app/web', 'latest');
+      expect(first, 'my_app_web_latest');
+      expect(second, startsWith('my_app_web_latest_'));
+
+      // Its own settings, also after both are known.
+      serve({'config': {}}, image: 'my_app/web');
+      await dockerImage.applySavedConfig('two', 'my_app/web', tag: 'latest');
+      expect(prefs.getString('StartUser_two'), isNull);
+      expect(dockerImage.filename('my-app/web', 'latest'), first);
+      expect(dockerImage.filename('my_app/web', 'latest'), second);
+      expect(prefs.getString('ImageConfig_$second'), isNotNull);
+    });
+
+    test('do not share a file with an image of the local Docker', () {
+      expect(dockerImage.filename('local/x', 'latest'),
+          isNot(DockerImageRef.parse('x:latest').fileStem));
+    });
+
+    test('are reported missing when nobody can tell', () async {
+      adapter.responses['token'] = ResponseBody.fromString('', 500);
+      await prefs.setString('StartUser_second', 'left-over');
+      await prefs.setString('StartCmd_second', 'left-over');
+
+      await dockerImage.applySavedConfig('second', 'library/nginx',
+          tag: 'latest');
+      expect(dockerImage.configKnown, isFalse);
+      expect(prefs.getString('StartUser_second'), isNull);
+      expect(prefs.getString('StartCmd_second'), isNull);
+      expect(prefs.getString('ImageConfig_$stem'), isNull);
+    });
   });
 }

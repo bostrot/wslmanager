@@ -246,6 +246,12 @@ void main() {
       expect(launch.arguments, contains(r'a\;b\;c'));
     });
 
+    test('a profile name keeps its own', () {
+      final launch = installed.resolve(
+          instance: 'a;b', executable: 'start', arguments: const ['wsl']);
+      expect(launch.arguments, containsAllInOrder(['-p', r'a\;b', 'wsl']));
+    });
+
     test('nothing else in the command line is touched', () {
       expect(
         WindowsTerminalLauncher.escapeArguments(
