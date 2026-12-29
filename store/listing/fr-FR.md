@@ -17,14 +17,14 @@ Installez depuis le catalogue intégré ou apportez votre propre rootfs. Copiez,
 DÉMARREZ PLUS VITE
 
 Transformez n'importe quelle image Docker en distribution, sans avoir besoin de Docker. Ajoutez une instance, choisissez « Image Docker » et indiquez son nom : l'application la télécharge depuis Docker Hub ou un autre registre.
-L'image est déjà dans votre Docker ? Choisissez plutôt « Image Docker locale ».
+L'image est déjà dans votre Docker ? Choisissez-y plutôt « Sur ce PC ».
 Empaquetez une distribution configurée dans un fichier .wsl portable, installable sur n'importe quelle machine.
 Enregistrez vos commandes de configuration comme snippets et exécutez-les sur n'importe quelle instance.
 Indiquez à l'application votre propre dépôt d'images rootfs.
 
 CONTENEURS (EXPÉRIMENTAL)
 
-Voyez et pilotez les conteneurs de votre machine à côté de vos instances : le moteur de conteneurs de WSL (wslc, inclus dans WSL 2.9.3 et versions ultérieures), Docker et Podman, tous à la fois. Créez un conteneur à partir d'une image, démarrez-le, arrêtez-le, redémarrez-le, supprimez-le et suivez ses journaux. L'application n'installe rien : elle pilote le moteur que vous avez déjà. À activer dans Paramètres > Fonctionnalités expérimentales.
+Voyez et pilotez les conteneurs de votre machine à côté de vos instances : le moteur de conteneurs de WSL (wslc, inclus dans WSL 2.9.3 et versions ultérieures), Docker et Podman, tous à la fois. Créez un conteneur à partir d'une image, démarrez-le, arrêtez-le, redémarrez-le, supprimez-le et suivez ses journaux. L'application n'installe rien : elle pilote le moteur que vous avez déjà. À activer dans Autres outils > Encore en test.
 
 WINDOWS SUR ARM
 

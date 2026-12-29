@@ -73,7 +73,7 @@ void main() {
   setUp(() async {
     messages = [];
     spinners = [];
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'Design': 'classic'});
     prefs = await SharedPreferences.getInstance();
   });
 
@@ -182,7 +182,8 @@ void main() {
     setUp(() async {
       dir = Directory.systemTemp.createTempSync('create-cloud-init-');
       CloudInitFiles.userDataDirOverride = '${dir.path}/.cloud-init';
-      SharedPreferences.setMockInitialValues({'DataPath': dir.path});
+      SharedPreferences.setMockInitialValues(
+          {'Design': 'classic', 'DataPath': dir.path});
       prefs = await SharedPreferences.getInstance();
       CloudInitStore.instance.reload();
       await CloudInitStore.instance.save(const CloudInitConfig(
@@ -339,7 +340,8 @@ void main() {
 
     setUp(() async {
       dir = Directory.systemTemp.createTempSync('create-docker-uid-');
-      SharedPreferences.setMockInitialValues({'DataPath': dir.path});
+      SharedPreferences.setMockInitialValues(
+          {'Design': 'classic', 'DataPath': dir.path});
       prefs = await SharedPreferences.getInstance();
       shell = MockShell();
       api = WSLApi(shell: shell);

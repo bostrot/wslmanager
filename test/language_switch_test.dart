@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:localization/localization.dart';
 import 'package:provider/provider.dart';
@@ -18,6 +19,8 @@ import 'mocks.dart';
 /// language has loaded, not only at the next navigation.
 void main() {
   setUp(() async {
+    // What the test before has read is tied to its clock.
+    rootBundle.clear();
     SharedPreferences.setMockInitialValues({
       'version': currentVersion,
       'LastChangelogVersion': currentVersion,
@@ -31,32 +34,39 @@ void main() {
 
   tearDown(() => vmBackendBuilder = defaultVmBackendBuilder);
 
-  testWidgets('the pane follows a language picked while it is on screen',
-      (tester) async {
-    // Wide, because the test font is: Windows has one more footer button.
-    await tester.binding.setSurfaceSize(const Size(2200, 1200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  for (final (design, name, german, japanese) in const [
+    ('classic', 'homepage-text', 'Startseite', 'ホーム'),
+    ('next', 'moretools-text', 'Weitere Werkzeuge', 'その他のツール'),
+  ]) {
+    testWidgets(
+        'the pane follows a language picked while it is on screen, $design',
+        (tester) async {
+      await prefs.setString('Design', design);
+      // Wide, because the test font is: Windows has one more footer button.
+      await tester.binding.setSurfaceSize(const Size(2200, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    /// Reading the language file is real I/O, which a pump does not wait for.
-    Future<void> load() async {
-      for (var i = 0; i < 10; i++) {
-        await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 20)));
-        await tester.pump(const Duration(milliseconds: 50));
+      /// Reading the language file is real I/O, which a pump does not wait for.
+      Future<void> load() async {
+        for (var i = 0; i < 10; i++) {
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
       }
-    }
 
-    router.go('/settings');
-    await tester.pumpWidget(const WSLManager());
-    await load();
-    expect(find.text('Startseite'), findsOneWidget);
+      router.go('/settings');
+      await tester.runAsync(() => tester.pumpWidget(const WSLManager()));
+      await load();
+      expect(find.text(german), findsOneWidget);
 
-    tester.element(find.text('Startseite')).read<AppTheme>().locale =
-        const Locale('ja');
-    await load();
+      tester.element(find.text(german)).read<AppTheme>().locale =
+          const Locale('ja');
+      await load();
 
-    expect(find.text('homepage-text'), findsNothing);
-    expect(find.text('homepage-text'.i18n()), findsOneWidget);
-    expect('homepage-text'.i18n(), 'ホーム');
-  });
+      expect(find.text(name), findsNothing);
+      expect(find.text(name.i18n()), findsOneWidget);
+      expect(name.i18n(), japanese);
+    });
+  }
 }

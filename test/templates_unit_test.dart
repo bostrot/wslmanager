@@ -76,7 +76,7 @@ void main() {
   late List<String> statusMessages;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'Design': 'classic'});
     prefs = await SharedPreferences.getInstance();
 
     // Mock Plausible

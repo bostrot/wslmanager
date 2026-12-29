@@ -898,26 +898,33 @@ class _AiChatPanelState extends State<AiChatPanel> {
             Icon(_look.icon(ChatIcon.tasks),
                 size: _look.iconSize(14), color: _look.textQuiet),
             const SizedBox(width: 8),
-            Text('ai-tasks-title'.i18n(),
-                style: TextStyle(
-                    fontWeight: FontWeight.w600, fontSize: _look.metaSize)),
-            const SizedBox(width: 8),
-            if (items.isNotEmpty)
-              // Open over total, as a count pill rather than loose text.
-              Container(
-                key: const ValueKey('test-chat-tasks-count'),
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(
-                  color: _todos.hasOpen ? _look.countFill : _look.soft,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text('${_todos.openCount}/${items.length}',
+            Expanded(
+                child: Row(children: [
+              Flexible(
+                child: Text('ai-tasks-title'.i18n(),
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: _look.smallSize,
-                        fontWeight: FontWeight.w600,
-                        color: _todos.hasOpen ? _look.count : _look.textQuiet)),
+                        fontWeight: FontWeight.w600, fontSize: _look.metaSize)),
               ),
-            const Spacer(),
+              const SizedBox(width: 8),
+              if (items.isNotEmpty)
+                // Open over total, as a count pill rather than loose text.
+                Container(
+                  key: const ValueKey('test-chat-tasks-count'),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: _todos.hasOpen ? _look.countFill : _look.soft,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text('${_todos.openCount}/${items.length}',
+                      style: TextStyle(
+                          fontSize: _look.smallSize,
+                          fontWeight: FontWeight.w600,
+                          color:
+                              _todos.hasOpen ? _look.count : _look.textQuiet)),
+                ),
+            ])),
             if (_todos.hasOpen)
               _PanelIconButton(
                 key: const ValueKey('test-chat-work-tasks'),

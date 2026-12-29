@@ -69,6 +69,7 @@ void main() {
   Future<void> pumpDock(WidgetTester tester,
       {required bool snippetExists}) async {
     SharedPreferences.setMockInitialValues({
+      'Design': 'classic',
       'ByokApiKey': 'sk-test',
       'AiConversation': transcriptWithNote(),
     });

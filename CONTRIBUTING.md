@@ -16,7 +16,7 @@ If you have made a code contribution feel free to open a PR and/or an issue.
 
 ### Two designs, one app
 
-The app has two designs, New and Classic. They share the logic, the settings, the keys and most dialogs; a design only decides how a page is laid out. While the new one is being built, only Classic is in the releases. To see the new one, run the app with `--dart-define=NEW_DESIGN=true`.
+The app has two designs, New and Classic. They share the logic, the settings, the keys and most dialogs; a design only decides how a page is laid out. People start with New and can switch to Classic in the settings.
 
 A new feature needs:
 

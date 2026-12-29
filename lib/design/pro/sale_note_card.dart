@@ -1,10 +1,10 @@
 import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/license/sale_note.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
+import 'package:wsl2distromanager/design/components/note_card.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
 
 /// A sale, in two lines above the menu, until somebody closes it. Never
@@ -74,53 +74,14 @@ class _SaleState extends State<_Sale> {
 
   Widget _card(BuildContext context) {
     final tokens = DesignTokens.from(context);
-    final typography = FluentTheme.of(context).typography;
-    return Container(
-      key: const ValueKey('test-sale-banner'),
-      decoration: BoxDecoration(
-        color: tokens.proFill,
-        borderRadius: BorderRadius.circular(DesignTokens.rowRadius),
-        border: tokens.proFill == tokens.page
-            ? Border.all(color: tokens.line)
-            : null,
-      ),
-      child: Row(children: [
-        Expanded(
-          child: Pressable(
-            key: const ValueKey('test-sale-banner-button'),
-            radius: DesignTokens.rowRadius,
-            hoverColor: Color.lerp(tokens.proFill, tokens.onPro, 0.08),
-            onPressed: _note.open,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_note.title,
-                      style:
-                          typography.bodyStrong?.copyWith(color: tokens.onPro)),
-                  Text(_note.ends,
-                      style: typography.caption?.copyWith(color: tokens.onPro)),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Pressable(
-          key: const ValueKey('test-sale-banner-close'),
-          label: 'close-text'.i18n(),
-          hoverColor: Color.lerp(tokens.proFill, tokens.onPro, 0.12),
-          onPressed: _note.dismiss,
-          child: SizedBox.square(
-            dimension: 40 * growWithText(context),
-            child: Center(
-              child: Icon(FluentIcons.dismiss_20_regular,
-                  size: 18 * growWithText(context), color: tokens.onPro),
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-      ]),
+    return NoteCard(
+      name: 'test-sale-banner',
+      title: _note.title,
+      text: _note.ends,
+      color: tokens.proFill,
+      onColor: tokens.onPro,
+      onPressed: _note.open,
+      onClose: _note.dismiss,
     );
   }
 }

@@ -68,6 +68,7 @@ void main() {
     // would cover every screen, closed.
     dataDir = Directory.systemTemp.createTempSync('zh-cn-screens');
     SharedPreferences.setMockInitialValues({
+      'Design': 'classic',
       'version': currentVersion,
       'LastChangelogVersion': currentVersion,
       AiService.enabledPrefKey: false,

@@ -55,22 +55,22 @@
 
 **Gyorsabban működő példányok**
 - [x] Bármely Docker-képfájl használható disztribúcióként — magához a Dockerhez nincs szükség: a **Példány hozzáadása → Docker Képfájl** letölti a Docker Hubról vagy más registryből
-- [x] Már megvan helyben a képfájl? A **Példány hozzáadása → Helyi Docker-image** a saját Dockered egy képfájljából készít példányt
+- [x] Már megvan helyben a képfájl? A **Példány hozzáadása → Docker Képfájl → Ezen a gépen** a saját Dockered egy képfájljából készít példányt
 - [x] Csomagolj egy beállított disztribúciót hordozható `.wsl` fájlba, amely bármely gépen telepíthető (a sablonokat ez váltja fel)
 - [x] Turnkey Linux és más LXC-konténerek (kísérleti)
 - [x] Parancsrészletek: tartsd a telepítőparancsaidat az alkalmazásban, és futtasd őket bármely példányon
 - [x] Irányítsd az alkalmazást a saját rootfs-képfájl tárolódra
 - [x] Böngészd egy disztró fájljait, és másold a kiválasztottakat egy másik példányba — megosztás, csatolás és Fájlkezelő nélkül
 
-**Docker-, Podman- és WSL-konténerek** *(kísérleti: kapcsold be a Beállítások → Kísérleti funkciók alatt)*
+**Docker-, Podman- és WSL-konténerek** *(kísérleti: kapcsold be itt: További eszközök → Még tesztelés alatt)*
 - [x] Lásd a gép összes konténerét — az összes motort egyszerre — a példányaid mellett
 - [x] Hozz létre konténert egy lemezképből, majd indítsd, állítsd le, indítsd újra, távolítsd el és kövesd a naplóikat anélkül, hogy elhagynád az alkalmazást
 - [x] A WSL saját konténermotorjának, a `wslc`-nek nem kell semmi más: a WSL 2.9.3-tól része a WSL-nek (a `wsl --update` telepíti), így Docker Desktopra nincs szükség
 - [x] Csak felület: a már meglévő `docker`, `podman` vagy `wslc` parancsodat vezérli, és semmit nem telepít
 - [x] Az MI-csevegés és az MCP-kiszolgáló ugyanazokat a konténereszközöket kapja
 
-<!-- Kubernetes and Cloud ship behind their own switches in Settings →
-     Experimental features (lib/api/experimental_features.dart) but are not
+<!-- Kubernetes and Cloud ship behind their own switches in More tools →
+     Still being tested (lib/api/experimental_features.dart) but are not
      advertised yet. Lift a section out of this comment once its switch is
      meant for everyone, the way Containers was.
 

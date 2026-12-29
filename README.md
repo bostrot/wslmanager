@@ -54,22 +54,22 @@
 
 **Get instances running faster**
 - [x] Use any Docker image as a distro — Docker itself is not required: **Add an instance → Docker image** pulls it from Docker Hub or another registry
-- [x] Already have the image locally? **Add an instance → Local Docker image** turns an image from your own Docker into an instance
+- [x] Already have the image locally? **Add an instance → Docker image → On this PC** turns an image from your own Docker into an instance
 - [x] Package a configured distro as a portable `.wsl` file that installs on any machine (templates are deprecated in favour of these)
 - [x] Turnkey Linux and other LXC containers (experimental)
 - [x] Snippets: keep your setup commands in the app and run them on any instance
 - [x] Point the app at your own repository of rootfs images
 - [x] Browse a distro's files and copy the ones you pick into another instance — no share, no mount, no Explorer needed
 
-**Docker, Podman and WSL containers** *(experimental: turn it on under Settings → Experimental features)*
+**Docker, Podman and WSL containers** *(experimental: turn it on under More tools → Still being tested)*
 - [x] See every container on the machine — every engine at once — next to your instances
 - [x] Create a container from an image, then start, stop, restart, remove and tail its logs without leaving the app
 - [x] WSL's own container engine, `wslc`, needs nothing else: it ships with WSL 2.9.3 and later (`wsl --update` gets it), so no Docker Desktop is required
 - [x] Front end only: it drives the `docker`, `podman` or `wslc` you already have, and installs nothing
 - [x] The AI chat and the MCP server get the same container tools
 
-<!-- Kubernetes and Cloud ship behind their own switches in Settings →
-     Experimental features (lib/api/experimental_features.dart) but are not
+<!-- Kubernetes and Cloud ship behind their own switches in More tools →
+     Still being tested (lib/api/experimental_features.dart) but are not
      advertised yet. Lift a section out of this comment once its switch is
      meant for everyone, the way Containers was.
 

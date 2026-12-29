@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/components/ai_chat_dock.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
@@ -16,22 +17,27 @@ void main() {
   final toNext = find.byKey(const ValueKey('test-design-next'));
   final toClassic = find.byKey(const ValueKey('test-design-classic'));
 
-  testWidgets('people see no trace of it until it is ready', (tester) async {
+  test('people have the choice, and start with New', () async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+    expect(DesignChoice.canChoose, isTrue);
+    expect(DesignChoice.current, AppDesign.next);
+  });
+
+  testWidgets('switched off, there is no trace of it', (tester) async {
     await pumpDesign(tester);
-    DesignChoice.readyOverride = kNewDesignReady;
+    DesignChoice.readyOverride = false;
     DesignChoice.changed.value++;
     await settle(tester);
-    if (!kNewDesignReady) {
-      expect(DesignChoice.current, AppDesign.classic);
-      expect(find.byType(NextShell), findsNothing);
-      router.go('/settings');
-      await settle(tester);
-      expect(toNext, findsNothing);
-      expect(toClassic, findsNothing);
-      router.go('/tools');
-      await settle(tester);
-      expect(router.state.uri.path, '/');
-    }
+    expect(DesignChoice.current, AppDesign.classic);
+    expect(find.byType(NextShell), findsNothing);
+    router.go('/settings');
+    await settle(tester);
+    expect(toNext, findsNothing);
+    expect(toClassic, findsNothing);
+    router.go('/tools');
+    await settle(tester);
+    expect(router.state.uri.path, '/');
     await closeDesign(tester);
   });
 

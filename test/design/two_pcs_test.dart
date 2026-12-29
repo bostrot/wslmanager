@@ -475,6 +475,40 @@ void main() {
       });
     }
 
+    for (final leaving in [false, true]) {
+      testWidgets(
+          'loaded again after another PC was chosen shows the chosen one'
+          '${leaving ? ', on the way out too' : ''}', (tester) async {
+        final (here, far) = await _pumpTwo(tester, farChosen: true);
+        here.config = '[wsl2]\nkernelCommandLine=mine\n';
+        far.config = start;
+        final box = await openIt(tester, AppDesign.next);
+        await typeIt(tester, box, 'loud');
+        far.config = changed;
+        await _use(tester, null);
+        Future<bool>? leaves;
+        if (leaving) {
+          leaves = UnsavedChangesGuard.confirmLeave();
+          await settle(tester);
+          await pressKey(tester, 'test-unsaved-save');
+        } else {
+          await pressKey(tester, 'test-settings-save');
+        }
+        await pressKey(tester, 'test-wslconfig-load');
+        await settle(tester);
+        if (leaves != null) expect(await leaves, isFalse);
+        expect(far.config, changed);
+        expect(find.text('mine'), findsOneWidget);
+        // The next Save is about the one that is shown.
+        await typeIt(tester, find.text('mine'), 'louder');
+        await pressKey(tester, 'test-settings-save');
+        await settle(tester);
+        expect(far.config, changed);
+        expect(here.config, contains('kernelCommandLine = louder'));
+        await closeDesign(tester);
+      });
+    }
+
     testWidgets('a late answer of the other PC is not shown', (tester) async {
       final (here, far) = await _pumpTwo(tester);
       here.config = '[wsl2]\nkernelCommandLine=mine\n';

@@ -127,8 +127,8 @@ void main() {
     final readme = _withoutComments(File('README.md').readAsStringSync());
     expect(readme, contains('`wslc`'));
     expect(readme, contains('Add an instance → Docker image'));
-    expect(readme, contains('Add an instance → Local Docker image'));
-    expect(readme, contains('Settings → Experimental features'));
+    expect(readme, contains('Add an instance → Docker image → On this PC'));
+    expect(readme, contains('More tools → Still being tested'));
     expect(readme, contains('-arm64'));
   });
 }

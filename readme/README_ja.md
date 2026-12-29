@@ -55,22 +55,22 @@
 
 **インスタンスをより速く動かす**
 - [x] 任意の Docker イメージをディストリビューションとして利用 —— Docker 自体は不要: **インスタンスを追加 → Dockerイメージ** で Docker Hub などのレジストリから取得
-- [x] イメージがすでに手元にあるなら、**インスタンスを追加 → ローカルDockerイメージ** で自分の Docker のイメージをインスタンスに変換
+- [x] イメージがすでに手元にあるなら、**インスタンスを追加 → Dockerイメージ → この PC** で自分の Docker のイメージをインスタンスに変換
 - [x] 設定済みのディストリビューションを、どのマシンにでもインストールできる可搬な `.wsl` ファイルとしてパッケージ化（テンプレートはこれに置き換えられ非推奨）
 - [x] Turnkey Linux やその他の LXC コンテナ（実験的）
 - [x] スニペット: セットアップ用のコマンドをアプリ内に保存し、任意のインスタンスで実行
 - [x] 自分の rootfs イメージリポジトリをアプリに指定
 - [x] ディストロのファイルを一覧し、選んだものを別のインスタンスにコピー — 共有もマウントもエクスプローラーも不要
 
-**Docker、Podman、WSL のコンテナ** *(実験的: 設定 → 実験的な機能 でオンにします)*
+**Docker、Podman、WSL のコンテナ** *(実験的: その他のツール → テスト中 でオンにします)*
 - [x] マシン上のすべてのコンテナを —— すべてのエンジンを同時に —— インスタンスの隣に表示
 - [x] アプリを離れずにイメージからコンテナを作成し、起動、停止、再起動、削除、ログの追尾ができる
 - [x] WSL 独自のコンテナエンジン `wslc` は追加のものが不要: WSL 2.9.3 以降に含まれ（`wsl --update` で入手）、Docker Desktop は必要ありません
 - [x] フロントエンドに徹する: すでにある `docker`、`podman`、`wslc` を操作するだけで、何もインストールしない
 - [x] AI チャットと MCP サーバーも同じコンテナツールを利用できる
 
-<!-- Kubernetes and Cloud ship behind their own switches in Settings →
-     Experimental features (lib/api/experimental_features.dart) but are not
+<!-- Kubernetes and Cloud ship behind their own switches in More tools →
+     Still being tested (lib/api/experimental_features.dart) but are not
      advertised yet. Lift a section out of this comment once its switch is
      meant for everyone, the way Containers was.
 

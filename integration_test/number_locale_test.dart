@@ -19,6 +19,7 @@ void main() {
 
   Future<void> pumpIn(WidgetTester tester, String language) async {
     SharedPreferences.setMockInitialValues({
+      'Design': 'classic',
       'version': currentVersion,
       'LastChangelogVersion': currentVersion,
       AiService.enabledPrefKey: false,

@@ -30,6 +30,7 @@ import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/logging.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/design/design_note.dart';
 import 'package:wsl2distromanager/design/design_theme.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
@@ -113,6 +114,7 @@ void main(List<String> args) async {
       isWindows && await StartupTaskAutostart().launchedAtStartup(args);
   final tray = TrayService.instance;
   final startInTray = atLogin && tray.enabled && tray.startHidden;
+  DesignNote.startedHidden = startInTray;
 
   if (isDesktop) {
     await flutter_acrylic.Window.initialize();

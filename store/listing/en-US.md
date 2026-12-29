@@ -17,14 +17,14 @@ Install from a built-in catalogue or bring your own rootfs. Copy, rename, move, 
 GET RUNNING FASTER
 
 Turn any Docker image into a distro - Docker itself is not required. Add an instance, pick "Docker image" and name it: the app pulls it from Docker Hub or another registry.
-Already have the image in your own Docker? Pick "Local Docker image" instead.
+Already have the image in your own Docker? Pick "On this PC" there instead.
 Package a configured distro as a portable .wsl file that installs on any machine.
 Keep your setup commands as snippets and run them on any instance.
 Point the app at your own repository of rootfs images.
 
 CONTAINERS (EXPERIMENTAL)
 
-See and drive the containers on your machine next to your instances: WSL's own container engine (wslc, part of WSL 2.9.3 and later), Docker and Podman, all at once. Create a container from an image, start, stop, restart and remove it, and follow its logs. The app installs nothing; it drives the engine you already have. Turn it on under Settings > Experimental features.
+See and drive the containers on your machine next to your instances: WSL's own container engine (wslc, part of WSL 2.9.3 and later), Docker and Podman, all at once. Create a container from an image, start, stop, restart and remove it, and follow its logs. The app installs nothing; it drives the engine you already have. Turn it on under More tools > Still being tested.
 
 WINDOWS ON ARM
 

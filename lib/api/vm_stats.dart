@@ -27,6 +27,7 @@
 // from the host clock, because a laptop that suspends between two samples
 // would otherwise report hours of wall time against seconds of CPU.
 
+import 'package:wsl2distromanager/api/stopping.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 
 /// Usage figures that could not be read; [message] is what stood in the way.
@@ -217,7 +218,9 @@ exit 0
     } catch (error) {
       throw VmStatsException('$error');
     }
-    if (!running.contains(instance)) {
+    // Asked after the list, which takes a moment: Stop may be pressed then.
+    if (!running.contains(instance) ||
+        Stopping.contains(backend.host, instance)) {
       // Its counters restart from zero on the next boot, so the baseline is
       // no longer something a rate can be measured against.
       _previous.remove(instance);

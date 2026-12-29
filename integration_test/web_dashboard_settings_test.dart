@@ -21,6 +21,7 @@ void main() {
       // A first start would open the welcome dialog, whose modal barrier
       // swallows every tap this test performs.
       SharedPreferences.setMockInitialValues({
+        'Design': 'classic',
         'version': currentVersion,
         'LastChangelogVersion': currentVersion,
       });

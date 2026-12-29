@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:wsl2distromanager/api/hosts_file_service.dart';
+import 'package:wsl2distromanager/api/stopping.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/components/logging.dart';
@@ -54,6 +55,8 @@ class InstanceAddressService {
     final at = now ?? DateTime.now();
     for (final name in current) {
       if (_probing.contains(name)) continue;
+      // The next poll sees to it, should it still be there.
+      if (Stopping.contains(backend.host, name)) continue;
       if (!started.contains(name)) {
         if (_known.containsKey(name)) continue;
         final last = _lastTry[name];

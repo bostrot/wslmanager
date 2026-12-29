@@ -20,6 +20,7 @@ import 'package:wsl2distromanager/api/process_output.dart';
 import 'package:wsl2distromanager/api/rootfs_architecture.dart';
 import 'package:wsl2distromanager/api/rootfs_repo.dart';
 import 'package:wsl2distromanager/api/safe_paths.dart';
+import 'package:wsl2distromanager/api/stopping.dart';
 import 'package:wsl2distromanager/api/transfer_progress.dart';
 import 'package:wsl2distromanager/api/execution/broker.dart';
 import 'package:wsl2distromanager/api/execution/models.dart';
@@ -416,13 +417,18 @@ class WSLApi extends VmBackend {
     Encoding? stdoutEncoding = systemEncoding,
     Encoding? stderrEncoding = systemEncoding,
   }) async {
-    final result = await shell.run(
-      _useRemoteWsl ? 'ssh' : 'wsl',
-      _useRemoteWsl ? _buildRemoteArgs('wsl', args) : args,
-      runInShell: !_useRemoteWsl && runInShell,
-      stdoutEncoding: null,
-      stderrEncoding: null,
-    );
+    Future<ProcessResult> run() => shell.run(
+          _useRemoteWsl ? 'ssh' : 'wsl',
+          _useRemoteWsl ? _buildRemoteArgs('wsl', args) : args,
+          runInShell: !_useRemoteWsl && runInShell,
+          stdoutEncoding: null,
+          stderrEncoding: null,
+        );
+    final result = await switch (args) {
+      ['--terminate', final name, ...] => Stopping.during(host, name, run),
+      ['--shutdown', ...] => Stopping.during(host, null, run),
+      _ => run(),
+    };
     dynamic read(dynamic out, Encoding? encoding) =>
         encoding != null && out is List<int> ? decodeProcessOutput(out) : out;
     return ProcessResult(

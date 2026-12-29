@@ -24,7 +24,7 @@ void main() {
 
   group('AI Workspace Navigation', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });
@@ -76,7 +76,7 @@ void main() {
 
   group('AI Workspace Screen States', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });
@@ -133,7 +133,7 @@ void main() {
 
   group('AI Workspace in Full Navigation Flow', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });
@@ -174,7 +174,7 @@ void main() {
 
   group('AI Workspace Sidebar Icons', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });
@@ -214,7 +214,7 @@ void main() {
 
   group('AI Workspace Screen States', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       resetTestState();
     });
@@ -340,7 +340,7 @@ void main() {
 
   group('AI Workspace Pro Gating', () {
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'Design': 'classic'});
       prefs = await SharedPreferences.getInstance();
       GlobalVariable.aiPanelVisible = false;
       // Explicit: this group tests the paywall itself, so don't inherit the

@@ -152,6 +152,7 @@ class _WslPageState extends State<WslPage> {
       case UnsavedChangesChoice.save:
         final saved = await _write();
         // What was loaded again is there to be seen.
+        if (saved == WslConfigSaved.loadedAgain) _showChosen();
         if (saved != WslConfigSaved.yes) return false;
         Notify.message('configsaved-text'.i18n(),
             severity: InfoBarSeverity.success);
@@ -172,7 +173,10 @@ class _WslPageState extends State<WslPage> {
   }
 
   Future<void> _save() async {
-    if (await _write() != WslConfigSaved.yes || !mounted) return;
+    final saved = await _write();
+    if (!mounted) return;
+    if (saved == WslConfigSaved.loadedAgain) return _showChosen();
+    if (saved != WslConfigSaved.yes) return;
     Notify.message('settingssaved-text'.i18n(),
         severity: InfoBarSeverity.success);
     // The question below is about the WSL of the chosen PC.
