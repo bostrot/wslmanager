@@ -651,6 +651,7 @@
   "startandread-text": "Başlat ve ayarları oku",
   "wslerror-generic-text": "İşlem tamamlanamadı.",
   "wslerror-pathnotfound-text": "WSL bu dosyayı veya klasörü bulamadı. Yolu kontrol edip yeniden deneyin.",
+  "archivekept-text": "Yeni arşiv tamamlandı, ancak eskisi değiştirilemedi. Yeni arşiv burada: %s",
   "wslerror-inuse-text": "Windows bu diski hâlâ kullanıyor, bu yüzden WSL diski devralamıyor.",
   "wslerror-accessdenied-text": "WSL erişimi reddedildi. Bu adım yönetici hakları gerektiriyor.",
   "wslerror-distronotfound-text": "WSL bu adda bir dağıtım tanımıyor. Listeyi yenileyip yeniden deneyin.",

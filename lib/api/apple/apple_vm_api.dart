@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:localization/localization.dart';
 import 'package:path/path.dart' as p;
 import 'package:wsl2distromanager/api/apple/guest_greeting.dart';
+import 'package:wsl2distromanager/api/archive_file.dart';
 import 'package:wsl2distromanager/api/execution/broker.dart';
 import 'package:wsl2distromanager/api/safe_paths.dart';
 import 'package:wsl2distromanager/api/shell.dart';
@@ -575,7 +576,10 @@ class AppleVmApi extends VmBackend {
   @override
   Future<String> export(String distribution, String location,
       {String? format}) {
-    return _runChecked(['export', '--name', distribution, '--output', location]);
+    return writeArchive(
+        location,
+        (path) =>
+            _runChecked(['export', '--name', distribution, '--output', path]));
   }
 
   @override
