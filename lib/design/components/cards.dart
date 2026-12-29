@@ -155,6 +155,29 @@ class DesignRow extends StatelessWidget {
 
 /// A coloured tile that does one thing, with its name on it.
 class ActionTile extends StatelessWidget {
+  static const _inside = EdgeInsets.fromLTRB(16, 14, 12, 14);
+
+  /// Narrower than this and [label] would be cut inside a word.
+  static double widthFor(BuildContext context, String label) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    var widest = 0.0;
+    for (final word in label.split(' ')) {
+      painter
+        ..text = TextSpan(
+            text: word,
+            style: DefaultTextStyle.of(context)
+                .style
+                .merge(FluentTheme.of(context).typography.bodyStrong))
+        ..layout();
+      if (painter.width > widest) widest = painter.width;
+    }
+    painter.dispose();
+    return widest.ceilToDouble() + _inside.horizontal;
+  }
+
   const ActionTile({
     super.key,
     required this.icon,
@@ -188,7 +211,7 @@ class ActionTile extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 88),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          padding: _inside,
           // Large words need the whole width; the symbol goes beside them.
           child: grow > 1.3
               ? Row(children: [

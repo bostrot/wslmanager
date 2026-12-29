@@ -87,6 +87,40 @@ void main() {
     await closeDesign(tester);
   });
 
+  testWidgets('a calm double click counts, two single clicks do not',
+      (tester) async {
+    final api = await pumpDesign(tester);
+    await tester.tap(find.text('Debian').first);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('Debian').first);
+    await tester.pump();
+    expect(api.calls, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Debian').first);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Debian').first);
+    await settle(tester);
+    expect(api.calls, ['start Debian']);
+    await closeDesign(tester);
+  });
+
+  for (final (size, text) in const [
+    (Size(1180, 760), 1.0),
+    (Size(1000, 560), 1.0),
+    (Size(1180, 760), 2.0),
+  ]) {
+    testWidgets('the settings are in view at $size x$text', (tester) async {
+      await pumpDesign(tester,
+          size: size, text: text, experimental: true, pro: true);
+      // Under the pointer, without scrolling there.
+      await tester.tap(find.byKey(const ValueKey('test-nav-settings')));
+      await settle(tester);
+      expect(router.state.uri.path, '/settings');
+      expect(takeProblems(tester), isEmpty);
+      await closeDesign(tester);
+    });
+  }
+
   testWidgets('the start button works on the first click, and once',
       (tester) async {
     final api = await pumpDesign(tester);

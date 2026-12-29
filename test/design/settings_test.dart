@@ -209,6 +209,16 @@ void main() {
       await settle(tester);
       expect(prefs.getString('language'), 'de');
       expect(find.text('WSL selbst'), findsOneWidget);
+      // Everything on the page, also what is put together only once.
+      final words = [
+        for (final text in tester.widgetList<Text>(find.byType(Text)))
+          text.data ?? ''
+      ];
+      expect(words.where((text) => text.contains('-text')), isEmpty);
+      expect(words, isNot(contains('Light')));
+      expect(words, contains('Hell'));
+      expect(words.where((text) => text.contains('cores')), isEmpty);
+      expect(words.where((text) => text.contains('Kerne')), isNotEmpty);
       await closeDesign(tester);
     });
 

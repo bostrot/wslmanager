@@ -293,6 +293,8 @@ class _SettingRowState extends State<SettingRow> {
   Widget build(BuildContext context) {
     final tokens = DesignTokens.from(context);
     final typography = FluentTheme.of(context).typography;
+    // A constant row is not built again for a new language by itself.
+    Localizations.localeOf(context);
     final setting = widget.setting;
     final quiet = typography.caption?.copyWith(color: tokens.textQuiet);
     final about =

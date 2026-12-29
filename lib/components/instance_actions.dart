@@ -495,9 +495,10 @@ void renameInstanceDialog(String item,
         Notify.message(
             'renaminginstance-text'.i18n([distroLabel(item), inputText]),
             loading: true);
+        final before = distroLabel(item);
         prefs.setString(host.key('DistroName_$item'), inputText);
         Notify.message(
-            'renamedinstance-text'.i18n([distroLabel(item), inputText]),
+            'renamedinstance-text'.i18n([before, distroLabel(item)]),
             severity: InfoBarSeverity.success);
         onDone?.call();
       });

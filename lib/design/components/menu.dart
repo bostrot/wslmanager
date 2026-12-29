@@ -5,7 +5,7 @@ import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
 import 'package:wsl2distromanager/nav/keyboard_shortcuts.dart';
 
-/// One thing to do in a [DesignMenu].
+/// One thing to do in a [DesignMenu], built with the [context] of the menu.
 MenuFlyoutItem menuItem(
   BuildContext context, {
   Key? key,
@@ -22,7 +22,15 @@ MenuFlyoutItem menuItem(
     text: Text(label,
         style: bad && onPressed != null ? TextStyle(color: tokens.bad) : null),
     trailing: keys == null ? null : _Keys(keys),
-    onPressed: onPressed,
+    // Closing by itself waits a moment, and is given up when a dialog has
+    // opened over the menu by then.
+    closeAfterClick: false,
+    onPressed: onPressed == null
+        ? null
+        : () {
+            Navigator.of(context).pop();
+            onPressed();
+          },
   );
 }
 

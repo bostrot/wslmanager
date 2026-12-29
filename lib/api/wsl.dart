@@ -28,6 +28,7 @@ import 'package:wsl2distromanager/api/shell.dart';
 import 'package:wsl2distromanager/api/wsl_args.dart';
 import 'package:wsl2distromanager/api/wsl_capabilities.dart';
 import 'package:wsl2distromanager/api/wsl_conf.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/api/wsl_distribution_conf.dart';
 import 'package:wsl2distromanager/api/wslconfig.dart';
@@ -2195,6 +2196,35 @@ exit 0''';
     return fields[1] == 'P';
   }
 
+  /// What each PC had when it was last asked, whichever page asked.
+  static final Map<WslHost, List<String>> _listed = {};
+
+  /// [names] and those WSL leaves out only while it works on them: during an
+  /// export `wsl --list` does not name a distribution, `--all` does. Asked
+  /// only when one that was there is missing.
+  Future<List<String>> _withBusy(List<String> names, bool showDocker) async {
+    final missing = {
+      for (final name in _listed[host] ?? const <String>[])
+        if (showDocker || !name.startsWith('docker-desktop')) name,
+    }.difference(names.toSet());
+    if (missing.isEmpty) return names;
+    try {
+      final result = await _runWsl(['--list', '--all', '--quiet'],
+              stdoutEncoding: null)
+          .timeout(_remoteListTimeout);
+      if (result.exitCode != 0) return names;
+      final kept = {...names, ...missing};
+      final all = [
+        for (final line in utf8Convert(result.stdout).split('\n'))
+          if (kept.contains(_sanitizeDistroName(line)))
+            _sanitizeDistroName(line),
+      ];
+      return names.every(all.contains) ? all : names;
+    } catch (_) {
+      return names;
+    }
+  }
+
   /// Returns list of WSL distros
   @override
   Future<Instances> list(bool showDocker) async {
@@ -2272,6 +2302,8 @@ exit 0''';
           list.add(cleanLine);
         }
       });
+      list = await _withBusy(list, showDocker);
+      _listed[host] = list;
       List<String> running;
       try {
         running = await listRunning();

@@ -47,6 +47,16 @@ class SaleNote extends ChangeNotifier {
   String get title => 'salenote-text'.i18n([_sale!.name, _sale!.percentText]);
   String get ends => 'sale-ends-text'.i18n([_lastDay]);
 
+  /// The date as the language of the app writes it, after that has changed.
+  Future<void> followLanguage() async {
+    final sale = _sale;
+    if (sale == null) return;
+    final lastDay = await sale.finalDayText(numberLocale);
+    if (_disposed || _sale == null) return;
+    _lastDay = lastDay;
+    notifyListeners();
+  }
+
   void open() {
     trackUpgradeClick('sale_banner');
     navigateGuarded('license', path: '/license');

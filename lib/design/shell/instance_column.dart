@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
-import 'package:flutter/gestures.dart' show kDoubleTapTimeout, kSecondaryButton;
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/components/double_click.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/instance_actions.dart';
 import 'package:wsl2distromanager/components/long_jobs.dart';
@@ -247,20 +248,36 @@ class InstanceColumnState extends State<InstanceColumn> {
           const SizedBox(height: 8),
           SaleNoteCard(
               margin: _wideEdges.add(const EdgeInsets.only(bottom: 8))),
-          // More places than fit scroll; the distributions keep their half.
+          // The distributions keep their half.
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: box.maxHeight * 0.45),
-            child: SingleChildScrollView(
-              padding: _wideEdges,
-              child: Column(children: [
-                for (final place in nextDestinations())
-                  if (place.inMenu) _menuEntry(context, place),
-              ]),
+            child: _places(
+              (place) => _menuEntry(context, place),
+              edges: _wideEdges,
             ),
           ),
         ]),
       ),
     );
+  }
+
+  /// More places than fit scroll. The way to the settings always stays.
+  Widget _places(Widget Function(Destination place) entry,
+      {EdgeInsetsGeometry edges = EdgeInsets.zero}) {
+    final places = nextDestinations().where((place) => place.inMenu);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(
+        child: SingleChildScrollView(
+          padding: edges,
+          child: Column(children: [
+            for (final place in places)
+              if (!place.stays) entry(place),
+          ]),
+        ),
+      ),
+      for (final place in places)
+        if (place.stays) Padding(padding: edges, child: entry(place)),
+    ]);
   }
 
   Widget _menuEntry(BuildContext context, Destination place) {
@@ -360,18 +377,14 @@ class InstanceColumnState extends State<InstanceColumn> {
               symbolOnly: true, margin: EdgeInsets.only(bottom: 6)),
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: 190 * grow),
-            child: SingleChildScrollView(
-              child: Column(children: [
-                for (final place in nextDestinations())
-                  if (place.inMenu)
-                    SymbolButton(
-                      key: ValueKey('test-nav-${place.route}'),
-                      icon: place.icon,
-                      label: place.label,
-                      plain: !place.isAt(widget.currentPath),
-                      onPressed: place.open,
-                    ),
-              ]),
+            child: _places(
+              (place) => SymbolButton(
+                key: ValueKey('test-nav-${place.route}'),
+                icon: place.icon,
+                label: place.label,
+                plain: !place.isAt(widget.currentPath),
+                onPressed: place.open,
+              ),
             ),
           ),
         ]),
@@ -606,7 +619,7 @@ class _InstanceRowState extends State<InstanceRow> {
     final now = clock.now();
     final last = _lastDown;
     _lastDown = now;
-    if (last == null || now.difference(last) > kDoubleTapTimeout) return;
+    if (last == null || now.difference(last) > doubleClickTime) return;
     _lastDown = null;
     widget.actions.openOrStart();
   }

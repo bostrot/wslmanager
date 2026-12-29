@@ -14,13 +14,14 @@ import 'package:wsl2distromanager/theme.dart';
 
 const _theme = Setting('theme', title: 'lightordark-text');
 const _language = Setting('language', title: 'language-text', code: 'language');
-const _design = Setting('design', title: 'design-text');
+const designSetting =
+    Setting('design', title: 'design-text', about: 'designabout-text');
 const _advanced = Setting('advanced', title: 'showadvanced-text');
 
 List<Setting> lookSettings() => [
       _theme,
       _language,
-      if (DesignChoice.canChoose) _design,
+      if (DesignChoice.canChoose) designSetting,
       _advanced,
     ];
 
@@ -45,7 +46,7 @@ class _LookPageState extends State<LookPage> {
             const SettingRow(_theme, control: ThemeChips()),
             const SettingRow(_language, control: LanguageChip()),
             if (DesignChoice.canChoose)
-              const SettingRow(_design, control: DesignSwitch()),
+              const SettingRow(designSetting, control: DesignSwitch()),
             SettingRow.toggle(
               _advanced,
               switchKey: const ValueKey('test-show-advanced'),
@@ -68,6 +69,7 @@ class ThemeChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<AppTheme>();
+    Localizations.localeOf(context);
     return ChoiceChips<ThemeMode>(
       selected: theme.mode,
       onSelected: (mode) => theme.mode = mode,
@@ -95,16 +97,18 @@ class LanguageChip extends StatelessWidget {
   const LanguageChip({super.key});
 
   @override
-  Widget build(BuildContext context) => ChoiceList<String>(
-        key: const ValueKey('test-language-combo'),
-        icon: FluentIcons.local_language_20_regular,
-        findLabel: 'find-text'.i18n(),
-        selected: chosenLanguage(context),
-        choices: [
-          for (final MapEntry(:key, :value) in languageOptions.entries)
-            Choice(key, value, key: ValueKey('test-language-$key')),
-        ],
-        onSelected: (language) =>
-            applyLanguage(context, language, persist: true),
-      );
+  Widget build(BuildContext context) {
+    Localizations.localeOf(context);
+    return ChoiceList<String>(
+      key: const ValueKey('test-language-combo'),
+      icon: FluentIcons.local_language_20_regular,
+      findLabel: 'find-text'.i18n(),
+      selected: chosenLanguage(context),
+      choices: [
+        for (final MapEntry(:key, :value) in languageOptions.entries)
+          Choice(key, value, key: ValueKey('test-language-$key')),
+      ],
+      onSelected: (language) => applyLanguage(context, language, persist: true),
+    );
+  }
 }

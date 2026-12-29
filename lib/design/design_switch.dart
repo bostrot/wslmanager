@@ -15,6 +15,7 @@ class DesignSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Localizations.localeOf(context);
     if (!DesignChoice.canChoose) return const SizedBox.shrink();
     if (DesignChoice.isNext) {
       return ChoiceChips<AppDesign>(

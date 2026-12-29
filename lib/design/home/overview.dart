@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -130,8 +132,18 @@ class _TilesState extends State<_Tiles> {
           ),
         ),
     ];
+    final labels = [
+      'openfolder-text'.i18n(),
+      if (features.hostIntegration) 'VS Code',
+      'copyfiles-text'.i18n(),
+      if (features.quickActions) 'runquickaction-text'.i18n(),
+    ];
     return LayoutBuilder(builder: (context, box) {
-      final perRow = hasRoom(context, box.maxWidth)
+      final widest = labels
+          .map((label) => ActionTile.widthFor(context, label))
+          .reduce(math.max);
+      final one = (box.maxWidth - 12 * (tiles.length - 1)) / tiles.length;
+      final perRow = hasRoom(context, box.maxWidth) && widest <= one
           ? tiles.length
           : hasRoom(context, box.maxWidth, from: 300)
               ? 2

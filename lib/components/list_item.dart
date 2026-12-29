@@ -13,8 +13,8 @@ import 'package:wsl2distromanager/components/instance_actions.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'analytics.dart';
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:wsl2distromanager/components/double_click.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/dialogs/dialogs.dart';
 import 'package:wsl2distromanager/dialogs/instance_note_dialog.dart';
@@ -186,7 +186,7 @@ class ListItemState extends State<ListItem> {
   void _onNameDown(PointerDownEvent event) {
     final now = clock.now();
     final last = _lastNameDown;
-    if (last != null && now.difference(last) <= kDoubleTapTimeout) {
+    if (last != null && now.difference(last) <= doubleClickTime) {
       _lastNameDown = null;
       actions.openOrStart();
     } else {

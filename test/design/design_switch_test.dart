@@ -51,6 +51,19 @@ void main() {
     await closeDesign(tester);
   });
 
+  testWidgets('the way back is on the first page of the settings',
+      (tester) async {
+    await pumpDesign(tester);
+    router.go('/settings');
+    await settle(tester);
+    expect(find.textContaining('Classic is the design from before'),
+        findsOneWidget);
+    await tester.tap(toClassic);
+    await settle(tester);
+    expect(find.byType(NextShell), findsNothing);
+    await closeDesign(tester);
+  });
+
   testWidgets('a switch stops nothing and keeps the typed chat text',
       (tester) async {
     final api = await pumpDesign(tester, pro: true, extra: {

@@ -204,6 +204,19 @@ void main() {
       await closeDesign(tester);
     });
 
+    testWidgets('writes its date in the language of the app', (tester) async {
+      await open(tester, path: '/', sale: true);
+      expect(find.textContaining('April 30'), findsOneWidget);
+      await openPath(tester, '/settings');
+      await pressKey(tester, 'test-language-combo');
+      await typeInto(tester, 'test-choice-find', 'deu');
+      await pressKey(tester, 'test-language-de');
+      await settle(tester);
+      expect(find.textContaining('30. April'), findsOneWidget);
+      expect(find.textContaining('April 30'), findsNothing);
+      await closeDesign(tester);
+    });
+
     testWidgets('stays closed once closed', (tester) async {
       await open(tester, path: '/', sale: true);
       await pressKey(tester, 'test-sale-banner-close');

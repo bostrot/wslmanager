@@ -10,8 +10,11 @@ import 'package:wsl2distromanager/design/components/design_toggle.dart';
 import 'package:wsl2distromanager/design/components/cards.dart';
 import 'package:wsl2distromanager/design/components/page.dart';
 import 'package:wsl2distromanager/design/components/text_box.dart';
+import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/design/design_switch.dart';
 import 'package:wsl2distromanager/design/settings/look.dart';
 import 'package:wsl2distromanager/design/settings/setting.dart';
+import 'package:wsl2distromanager/design/settings/setting_row.dart';
 import 'package:wsl2distromanager/design/settings/settings_group.dart';
 import 'package:wsl2distromanager/design/settings/settings_host.dart';
 import 'package:wsl2distromanager/nav/router.dart';
@@ -45,10 +48,16 @@ class _AllGroupsState extends State<_AllGroups> {
   final TextEditingController _find = TextEditingController();
   String _wsl = '';
 
+  Locale? _askedIn;
+
+  /// Also when the language changes: its words are put together once.
   @override
-  void initState() {
-    super.initState();
-    if (SettingsGroup.wsl.isVisible) unawaited(_ask());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.localeOf(context);
+    if (locale == _askedIn || !SettingsGroup.wsl.isVisible) return;
+    _askedIn = locale;
+    unawaited(_ask());
   }
 
   Future<void> _ask() async {
@@ -124,6 +133,13 @@ class _AllGroupsState extends State<_AllGroups> {
   List<Widget> _groups() => [
         const _LookCard(),
         const SizedBox(height: 12),
+        // Never more than a look away: whoever wants the other design back
+        // does not search for it.
+        if (DesignChoice.canChoose) ...[
+          DesignCard.rows(
+              const [SettingRow(designSetting, control: DesignSwitch())]),
+          const SizedBox(height: 12),
+        ],
         DesignCard.rows([
           for (final group in SettingsGroup.values)
             if (group != SettingsGroup.look && group.isVisible)
@@ -185,6 +201,7 @@ class _LookCard extends StatelessWidget {
   Widget build(BuildContext context) => DesignCard(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         child: LayoutBuilder(builder: (context, box) {
+          Localizations.localeOf(context);
           final name = Pressable(
             key: const ValueKey('test-group-look'),
             onPressed: () => openSettings(SettingsGroup.look.name),

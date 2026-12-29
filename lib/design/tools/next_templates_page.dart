@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/templates.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
+import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/tools/template_commands.dart';
 import 'package:wsl2distromanager/design/add/add_draft.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
@@ -82,6 +85,31 @@ class _Templates extends StatefulWidget {
 
 class _TemplatesState extends State<_Templates> {
   List<String> _names = Templates().getTemplates();
+
+  @override
+  void initState() {
+    super.initState();
+    longJobs.addListener(_jobsChanged);
+  }
+
+  @override
+  void dispose() {
+    longJobs.removeListener(_jobsChanged);
+    super.dispose();
+  }
+
+  static int _saving() =>
+      longJobs.all.where((job) => job.kind == JobKind.template).length;
+  int _saved = _saving();
+
+  /// One was saved while this is open.
+  void _jobsChanged() {
+    final now = _saving();
+    if (now == _saved) return;
+    _saved = now;
+    // The list is written right after its job has ended.
+    scheduleMicrotask(_reload);
+  }
 
   void _reload() {
     if (mounted) setState(() => _names = Templates().getTemplates());

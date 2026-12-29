@@ -133,6 +133,17 @@ void main() {
       await closeDesign(tester);
     });
 
+    testWidgets('one that is saved meanwhile joins the list', (tester) async {
+      await pumpDesign(tester);
+      await pretendTemplates();
+      await openPath(tester, '/templates');
+      await tester.runAsync(() => Templates().saveTemplate('Debian'));
+      await settle(tester);
+      expect(Templates().getTemplates(), contains('Debian'));
+      expect(keyed('test-template-Debian'), findsOneWidget);
+      await closeDesign(tester);
+    });
+
     testWidgets('one leads to Add with itself chosen', (tester) async {
       await pumpDesign(tester);
       await pretendTemplates();

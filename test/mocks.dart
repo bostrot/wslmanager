@@ -53,6 +53,9 @@ class MockHttpClientAdapter implements HttpClientAdapter {
 
 class MockShell implements Shell {
   final List<String> distros = [];
+
+  /// Of [distros], the ones WSL is exporting: only `--list --all` names them.
+  final Set<String> exporting = {};
   List<String> lastStartArguments = [];
 
   /// Every child [start] handed back, in order, so a test can read what was
@@ -375,7 +378,10 @@ class MockShell implements Shell {
           stdout = wslListVerboseOutput ?? distros.join('\n');
         }
       } else {
-        stdout = distros.join('\n');
+        stdout = [
+          for (final name in distros)
+            if (arguments.contains('--all') || !exporting.contains(name)) name,
+        ].join('\n');
       }
     }
 

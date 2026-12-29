@@ -17,6 +17,7 @@ class Destination {
     required this.icon,
     this.pro = false,
     this.inMenu = true,
+    this.stays = false,
     this.within = const [],
   });
 
@@ -30,6 +31,9 @@ class Destination {
 
   /// False for the two the frame offers elsewhere: the list and the plus.
   final bool inMenu;
+
+  /// In view even when the others have to scroll.
+  final bool stays;
 
   /// Addresses that belong to it.
   final List<String> within;
@@ -108,6 +112,7 @@ List<Destination> nextDestinations() {
       route: 'tools',
       label: 'moretools-text'.i18n(),
       icon: FluentIcons.apps_20_regular,
+      stays: true,
       within: const ['/templates', '/package', '/disk'],
     ),
     Destination(
@@ -115,6 +120,7 @@ List<Destination> nextDestinations() {
       route: 'settings',
       label: 'settings-text'.i18n(),
       icon: FluentIcons.settings_20_regular,
+      stays: true,
     ),
     Destination(
       path: '/addinstance',

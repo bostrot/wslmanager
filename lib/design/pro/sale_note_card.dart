@@ -42,6 +42,13 @@ class _SaleState extends State<_Sale> {
   final SaleNote _note = SaleNote();
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    Localizations.localeOf(context);
+    _note.followLanguage();
+  }
+
+  @override
   void dispose() {
     _note.dispose();
     super.dispose();

@@ -2,6 +2,9 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wsl2distromanager/components/instance_actions.dart';
+import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/design/components/cards.dart';
 
 import 'support.dart';
 
@@ -23,6 +26,7 @@ void main() {
     await settle(tester);
     expect(find.byType(ContentDialog), findsOneWidget);
     expect(find.textContaining('Debian'), findsWidgets);
+    expect(key('test-menu-delete'), findsNothing);
     await closeDesign(tester);
   });
 
@@ -147,4 +151,51 @@ void main() {
       await closeDesign(tester);
     });
   }
+
+  testWidgets('renaming says both names', (tester) async {
+    await pumpDesign(tester);
+    final said = <String>[];
+    final before = Notify.message;
+    Notify.message = (msg,
+        {duration,
+        severity = InfoBarSeverity.info,
+        loading = false,
+        useWidget = false,
+        leadingIcon = true,
+        dynamic widget}) {
+      said.add(msg);
+    };
+    addTearDown(() => Notify.message = before);
+    renameInstanceDialog('Debian');
+    await settle(tester);
+    await tester.enterText(
+        find.descendant(
+            of: find.byType(ContentDialog), matching: find.byType(TextBox)),
+        'shop');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(said.last, allOf(contains('Debian'), contains('shop')));
+    await closeDesign(tester);
+  });
+
+  testWidgets('no word is cut on a button of a small window', (tester) async {
+    // The frame of Windows takes some of the 700.
+    for (final language in ['de', 'fr', 'hu']) {
+      await pumpDesign(tester, size: const Size(660, 500), language: language);
+      await tester.tap(find.text('Debian').first);
+      await settle(tester);
+      expect(find.byType(ActionTile), findsWidgets);
+      for (final tile
+          in tester.widgetList<ActionTile>(find.byType(ActionTile))) {
+        final place = find.byWidget(tile);
+        expect(
+            tester.getSize(place).width,
+            greaterThanOrEqualTo(
+                ActionTile.widthFor(tester.element(place), tile.label)),
+            reason: '$language ${tile.label}');
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+    await closeDesign(tester);
+  });
 }
