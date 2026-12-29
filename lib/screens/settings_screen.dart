@@ -469,7 +469,8 @@ class SettingsPageState extends State<SettingsPage> {
 
   /// Persist the draft. Answers false when a validation error stopped it, so
   /// the exit prompt can keep the user on the screen instead of leaving with
-  /// the edits unwritten.
+  /// the edits unwritten; also when the .wslconfig was loaded again, which is
+  /// there to be seen.
   Future<bool> saveSettings(BuildContext context) async {
     // Resolved before the first await, while the context is still good.
     final workspaceSettings = workspaceSharedSettings(context);
@@ -526,7 +527,7 @@ class SettingsPageState extends State<SettingsPage> {
     Notify.message('settingssaved-text'.i18n(),
         severity: InfoBarSeverity.success);
     unawaited(_followHost());
-    return true;
+    return config != WslConfigSaved.loadedAgain;
   }
 
   Widget settingsList(BuildContext context) {

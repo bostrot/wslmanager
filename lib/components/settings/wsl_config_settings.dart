@@ -293,6 +293,9 @@ class WslConfigDraft {
 
   WslHost? get host => _api?.host;
 
+  /// From pressing Save until it is written or given up.
+  bool isBeingSaved = false;
+
   /// The last one asked for counts, not the last to answer.
   int _asked = 0;
 

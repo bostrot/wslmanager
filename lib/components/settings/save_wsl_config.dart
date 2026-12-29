@@ -9,7 +9,8 @@ enum WslConfigSaved {
   /// The user took what is in the file now instead of their own changes.
   loadedAgain,
 
-  /// Nothing was written, and it has been said why.
+  /// Nothing was written, and it has been said why; or it is being written
+  /// already.
   no,
 }
 
@@ -17,6 +18,17 @@ enum WslConfigSaved {
 /// else has changed the file since it was read.
 Future<WslConfigSaved> saveWslConfig(
     BuildContext context, WslConfigDraft draft) async {
+  // A second press would take the change of the first for somebody else's.
+  if (draft.isBeingSaved) return WslConfigSaved.no;
+  draft.isBeingSaved = true;
+  try {
+    return await _save(context, draft);
+  } finally {
+    draft.isBeingSaved = false;
+  }
+}
+
+Future<WslConfigSaved> _save(BuildContext context, WslConfigDraft draft) async {
   var result = await draft.save();
   if (result == WslConfigSave.changed) {
     if (!context.mounted) return WslConfigSaved.no;

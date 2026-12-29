@@ -151,11 +151,10 @@ class _WslPageState extends State<WslPage> {
         return true;
       case UnsavedChangesChoice.save:
         final saved = await _write();
-        if (saved == WslConfigSaved.no) return false;
-        if (saved == WslConfigSaved.yes) {
-          Notify.message('configsaved-text'.i18n(),
-              severity: InfoBarSeverity.success);
-        }
+        // What was loaded again is there to be seen.
+        if (saved != WslConfigSaved.yes) return false;
+        Notify.message('configsaved-text'.i18n(),
+            severity: InfoBarSeverity.success);
         return true;
     }
   }

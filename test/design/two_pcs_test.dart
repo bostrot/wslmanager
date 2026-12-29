@@ -409,6 +409,53 @@ void main() {
           await closeDesign(tester);
         });
 
+        testWidgets('a second press on Save finds no change of its own',
+            (tester) async {
+          final (_, far) =
+              await _pumpTwo(tester, design: design, farChosen: true);
+          far.config = start;
+          final box = await openIt(tester, design);
+          await typeIt(tester, box, 'loud');
+          final slow = far.holdRead = Completer<void>();
+          await pressKey(tester, 'test-settings-save');
+          await pressKey(tester, 'test-settings-save');
+          slow.complete();
+          await settle(tester);
+          expect(keyed('test-wslconfig-changed'), findsNothing);
+          expect(far.config, contains('kernelCommandLine = loud'));
+          expect(far.calls.where((call) => call == 'write config'),
+              hasLength(1));
+          if (design == AppDesign.next) {
+            await pressKey(tester, 'test-stop-later');
+          }
+          // And the next Save works again.
+          await typeIt(tester, find.text('loud'), 'louder');
+          await pressKey(tester, 'test-settings-save');
+          await settle(tester);
+          expect(far.config, contains('kernelCommandLine = louder'));
+          await closeDesign(tester);
+        });
+
+        testWidgets('loaded again on the way out stays to be seen',
+            (tester) async {
+          final (_, far) =
+              await _pumpTwo(tester, design: design, farChosen: true);
+          far.config = start;
+          final box = await openIt(tester, design);
+          await typeIt(tester, box, 'loud');
+          far.config = changed.replaceAll('quiet', 'by-hand');
+          final leaves = UnsavedChangesGuard.confirmLeave();
+          await settle(tester);
+          await pressKey(tester, 'test-unsaved-save');
+          await pressKey(tester, 'test-wslconfig-load');
+          await settle(tester);
+          expect(await leaves, isFalse);
+          expect(find.text('by-hand'), findsOneWidget);
+          expect(keyed('test-settings-dirty'), findsNothing);
+          expect(await UnsavedChangesGuard.confirmLeave(), isTrue);
+          await closeDesign(tester);
+        });
+
         testWidgets('can be loaded again instead', (tester) async {
           final (_, far) =
               await _pumpTwo(tester, design: design, farChosen: true);
