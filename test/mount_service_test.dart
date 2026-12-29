@@ -272,7 +272,8 @@ void main() {
 
       final failure = await failureOf(() => service
           .mountDisk(r'\\.\PHYSICALDRIVE1', options: 'x' * 2000));
-      expect(failure.details, 'mounttoolong-text');
+      expect(failure.messageKey, 'mounttoolong-text');
+      expect(failure.hasDetails, isFalse);
       expect(shell.calls, hasLength(1));
     });
 

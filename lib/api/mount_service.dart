@@ -406,7 +406,7 @@ class MountService {
       // Windows would refuse to start it with "file name too long".
       if (windowsCommandLine(['powershell', ...command]).length >
           _maxCommandLine) {
-        throw WslFailure.fromText('mounttoolong-text'.i18n());
+        throw const WslFailure(code: 'OPTIONS_TOO_LONG');
       }
 
       final _ShellResult result;

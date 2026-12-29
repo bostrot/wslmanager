@@ -52,6 +52,8 @@ const Map<String, String> codeMessageKeys = <String, String>{
   'ERROR_ACCESS_DENIED': 'wslerror-accessdenied-text',
   'E_ACCESSDENIED': 'wslerror-accessdenied-text',
   'ERROR_CANCELLED': 'wslerror-declined-text',
+  // Given by MountService itself.
+  'OPTIONS_TOO_LONG': 'mounttoolong-text',
   // Given by MountService.unmount, for which WSL's own codes say too little.
   'DISK_BUSY': 'wslerror-diskbusy-text',
   'DISK_NOT_MOUNTED': 'wslerror-disknotmounted-text',
