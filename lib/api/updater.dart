@@ -248,6 +248,11 @@ class UpdateService {
   static const String skippedVersionPref = 'SkippedUpdateVersion';
   static const String lastCheckPref = 'LastUpdateCheck';
 
+  /// The update that was handed to the installer, until a start of the app
+  /// shows how it went; see [takeFailedUpdate].
+  static const String pendingVersionPref = 'PendingUpdateVersion';
+  static const String pendingInstallerPref = 'PendingUpdateInstaller';
+
   /// How long a release has to have been out before the app offers it. Kept
   /// from the old banner: a release that turns out broken is usually pulled
   /// or fixed within a day, and nobody should be auto-updated into that.
@@ -255,9 +260,13 @@ class UpdateService {
 
   /// Inno's own flags. `/SILENT` shows the progress window but no wizard
   /// pages, `/CLOSEAPPLICATIONS` lets setup shut this app down instead of
-  /// failing on a locked exe, and `/RESTARTAPPLICATIONS` brings it back
-  /// afterwards. The UAC prompt stays — `installer/setup.iss` asks for admin —
-  /// so this is unattended, not invisible.
+  /// failing on a locked exe. The UAC prompt stays — `installer/setup.iss`
+  /// asks for admin — so this is unattended, not invisible.
+  ///
+  /// The app has quit by then, so `/RESTARTAPPLICATIONS` finds nothing to
+  /// restart. The setup starts it itself, and takes this flag together with
+  /// the `wsl-manager-update` folder of [download] as the sign that the app
+  /// asked for it (`StartedByAppUpdate` there). Keep both.
   static const List<String> windowsInstallerArgs = <String>[
     '/SILENT',
     '/CLOSEAPPLICATIONS',
@@ -279,6 +288,54 @@ class UpdateService {
   static Future<void> _detachedLaunch(
       String executable, List<String> arguments) async {
     await Process.start(executable, arguments, mode: ProcessStartMode.detached);
+  }
+
+  /// Remembers that [file] is about to replace this copy with [version].
+  /// Call before the app quits for it.
+  Future<void> markPending(String version, File file) async {
+    // A disk image is dragged across by hand, whenever the user likes.
+    if (file.path.toLowerCase().endsWith('.dmg')) return;
+    await prefs.setString(pendingVersionPref, version);
+    await prefs.setString(pendingInstallerPref, file.path);
+  }
+
+  static Future<void> clearPending() async {
+    await prefs.remove(pendingVersionPref);
+    await prefs.remove(pendingInstallerPref);
+  }
+
+  /// The version an update was started for and did not reach, or null.
+  ///
+  /// The installer runs after the app is gone, so a declined administrator
+  /// prompt or an aborted setup has nobody left to report it. Answers once.
+  static Future<String?> takeFailedUpdate({
+    String? version,
+    Future<bool> Function(String path) inUse = _isInUse,
+  }) async {
+    final pending = prefs.getString(pendingVersionPref);
+    if (pending == null) return null;
+    if (compareVersions(version ?? currentVersion, pending) < 0) {
+      final installer = prefs.getString(pendingInstallerPref);
+      // Opened again while the setup is still at work: too early to tell.
+      if (installer != null && await inUse(installer)) return null;
+      await clearPending();
+      return pending;
+    }
+    await clearPending();
+    return null;
+  }
+
+  /// Windows refuses to open a program for writing while it runs. Nothing is
+  /// written, and other hosts never refuse.
+  static Future<bool> _isInUse(String path) async {
+    final file = File(path);
+    if (!Platform.isWindows || !await file.exists()) return false;
+    try {
+      await (await file.open(mode: FileMode.append)).close();
+      return false;
+    } on FileSystemException {
+      return true;
+    }
   }
 
   static bool get autoCheckEnabled => prefs.getBool(autoCheckPref) ?? true;

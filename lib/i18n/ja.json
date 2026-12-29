@@ -1116,6 +1116,8 @@
   "update-downloading-text": "更新をダウンロードしています... %s",
   "update-installing-text": "インストーラーを起動しています...",
   "update-failed-text": "更新をダウンロードできませんでした。しばらくしてからもう一度お試しください。",
+  "updatenotinstalled-title": "更新はインストールされませんでした",
+  "updatenotinstalled-text": "バージョン %s をインストールできなかったため、現在もバージョン %s のままです。管理者の確認を拒否した場合や、セットアップをキャンセルした場合に起こります。\n\n設定の「更新」からもう一度お試しください。",
   "update-failed-extract-text": "ダウンロードした更新を展開できませんでした。",
   "createbasics-text": "基本",
   "createresources-text": "リソース",

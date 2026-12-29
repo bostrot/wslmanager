@@ -1116,6 +1116,8 @@
   "update-downloading-text": "Frissítés letöltése... %s",
   "update-installing-text": "A telepítő indítása...",
   "update-failed-text": "A frissítést nem sikerült letölteni. Próbáld meg később.",
+  "updatenotinstalled-title": "A frissítés nem települt",
+  "updatenotinstalled-text": "A(z) %s verziót nem sikerült telepíteni, ezért ez továbbra is a(z) %s verzió. Ez akkor fordul elő, ha a rendszergazdai kérést elutasítják vagy a telepítést megszakítják.\n\nA Beállítások Frissítések részében újra megpróbálhatod.",
   "update-failed-extract-text": "A letöltött frissítést nem sikerült kicsomagolni.",
   "createbasics-text": "Alapok",
   "createresources-text": "Erőforrások",

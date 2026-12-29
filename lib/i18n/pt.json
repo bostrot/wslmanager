@@ -1118,6 +1118,8 @@
   "update-downloading-text": "Baixando a atualização... %s",
   "update-installing-text": "Iniciando o instalador...",
   "update-failed-text": "Não foi possível baixar a atualização. Tente novamente mais tarde.",
+  "updatenotinstalled-title": "A atualização não foi instalada",
+  "updatenotinstalled-text": "Não foi possível instalar a versão %s, portanto esta ainda é a versão %s. Isso acontece quando a solicitação de administrador é recusada ou a instalação é cancelada.\n\nVocê pode tentar novamente nas Configurações, em Atualizações.",
   "update-failed-extract-text": "Não foi possível descompactar a atualização baixada.",
   "createbasics-text": "Básico",
   "createresources-text": "Recursos",

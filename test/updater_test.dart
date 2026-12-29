@@ -1,13 +1,19 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/shell.dart';
 import 'package:wsl2distromanager/api/updater.dart';
+import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/dialogs/update_dialog.dart';
+
+import 'i18n_helper.dart';
 
 /// Answers the releases API with [releases], and any download with [bytes].
 class _ReleasesAdapter implements HttpClientAdapter {
@@ -522,5 +528,110 @@ void main() {
           UpdateService(shell: _UnpackShell(bundleName: '')).install(file),
           throwsA(isA<UpdateException>()));
     }, skip: !Platform.isMacOS);
+  });
+
+  // The installer outlives the app, so nobody is left to say that it failed.
+  group('an update that did not arrive', () {
+    final setup = File('${Directory.systemTemp.path}/wslm-setup.exe');
+
+    test('is reported at the next start, once', () async {
+      await UpdateService().markPending('2.9.0', setup);
+
+      expect(await UpdateService.takeFailedUpdate(version: '2.8.3'), '2.9.0');
+      expect(await UpdateService.takeFailedUpdate(version: '2.8.3'), isNull);
+    });
+
+    test('says nothing when the new version is running', () async {
+      await UpdateService().markPending('2.9.0', setup);
+
+      expect(await UpdateService.takeFailedUpdate(version: '2.9.0'), isNull);
+      // Nor later, should an older copy be opened again.
+      expect(await UpdateService.takeFailedUpdate(version: '2.8.3'), isNull);
+    });
+
+    test('says nothing without an update', () async {
+      expect(await UpdateService.takeFailedUpdate(version: '2.8.3'), isNull);
+    });
+
+    test('waits while the setup is still running', () async {
+      await UpdateService().markPending('2.9.0', setup);
+
+      expect(
+          await UpdateService.takeFailedUpdate(
+              version: '2.8.3', inUse: (path) async => path == setup.path),
+          isNull);
+      expect(
+          await UpdateService.takeFailedUpdate(
+              version: '2.8.3', inUse: (_) async => false),
+          '2.9.0');
+    });
+
+    test('is not claimed for a disk image the user installs by hand', () async {
+      await UpdateService().markPending('2.9.0', File('/tmp/wslm.dmg'));
+      expect(await UpdateService.takeFailedUpdate(version: '2.8.3'), isNull);
+    });
+  });
+
+  // Released copies cannot be changed any more: the setup has to recognise
+  // them by what 2.8.3 already does. scripts/test_installer_relaunch.sh runs
+  // the setup itself.
+  group('the setup starts the app again', () {
+    final script =
+        File('installer/setup.iss').readAsStringSync().replaceAll('\r', '');
+
+    test('after a silent update, as the normal user', () {
+      final entry = script
+          .split('\n')
+          .where((line) =>
+              line.startsWith(r'Filename: "{app}\wsl2distromanager.exe"') &&
+              line.contains('skipifnotsilent'))
+          .single;
+      expect(entry, contains('runasoriginaluser'));
+      expect(entry, contains('nowait'));
+      expect(entry, contains('Check: CanStartApp'));
+      expect(script, contains('Result := StartedByAppUpdate and'));
+    });
+
+    test('for the flags and the folder the updater uses', () async {
+      for (final flag in ['/SILENT', '/RESTARTAPPLICATIONS']) {
+        expect(script, contains("HasParam('$flag')"));
+        expect(UpdateService.windowsInstallerArgs, contains(flag));
+      }
+      final service = UpdateService(
+          dio: _dioWith(_ReleasesAdapter(const [], bytes: [1, 2, 3])));
+      final file = await service.download(const UpdateInfo(
+          version: '0.0.1',
+          releaseUrl: '',
+          asset: ReleaseAsset(
+              name: 'a-setup.exe',
+              url: 'https://example.com/releases/download/a-setup.exe')));
+      addTearDown(() => file.parent.deleteSync(recursive: true));
+      expect(file.path.replaceAll('/', r'\'),
+          contains(r'\wsl-manager-update\0.0.1\'));
+      expect(script, contains(r"Pos('\wsl-manager-update\'"));
+    });
+  });
+
+  testWidgets('the failed update is explained with both versions',
+      (tester) async {
+    await loadTranslations('de');
+    addTearDown(clearTranslations);
+    late BuildContext context;
+    await tester.pumpWidget(FluentApp(
+      home: Builder(builder: (c) {
+        context = c;
+        return const SizedBox.shrink();
+      }),
+    ));
+    unawaited(showUpdateFailedDialog('9.9.9', hostContext: context));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Das Update wurde nicht installiert'), findsOneWidget);
+    expect(find.textContaining('Version 9.9.9'), findsOneWidget);
+    expect(find.textContaining('Version $currentVersion.'), findsOneWidget);
+
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(ContentDialog), findsNothing);
   });
 }
