@@ -124,7 +124,11 @@ void main() {
       final shell = SwitchingShell('nothing')..distros.add('Demo');
       await WSLApi(shell: shell).cleanup('Demo');
       final script = shell.log.firstWhere((l) => l.contains('compact vdisk'));
-      expect(script, isNot(contains(r'D:\here\Demo')));
+      // The script carries the path encoded.
+      String disk(String folder) =>
+          powerShellStringExpression('$folder\\ext4.vhdx');
+      expect(script, contains(disk(r'C:\wsl2dm\instances\Demo')));
+      expect(script, isNot(contains(disk(r'D:\here\Demo'))));
     });
 
     test('a move on another PC keeps the folder known for this one', () async {

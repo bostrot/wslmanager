@@ -150,7 +150,10 @@ void main() {
     final shell = SwitchingShell('nothing')..distros.addAll(['Demo', 'Other']);
     // The folder for the new instance is made between export and import.
     shell.onCommand = (line) {
-      if (line.contains('mkdir') && line.contains('Other')) cancel.cancel();
+      if (line.contains('CreateDirectory') &&
+          shell.pcsOf('--export').isNotEmpty) {
+        cancel.cancel();
+      }
     };
     await expectLater(
         WSLApi(shell: shell).copy('Demo', 'Other', cancelSignal: cancel),
