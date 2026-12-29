@@ -128,11 +128,11 @@ void main() {
     test('a move on another PC keeps the folder known for this one', () async {
       await begin(remote: true, more: {'Path_Demo': r'D:\here\Demo'});
       await WSLApi(shell: SwitchingShell('nothing')..distros.add('Demo'))
-          .move('Demo', r'E:\there');
+          .move('Demo', r'D:\there');
       expect(prefs.getString('Path_Demo'), r'D:\here\Demo');
       expect(WslHost.current.isRemote, isTrue);
       expect(prefs.getString(WslHost.current.key('Path_Demo')),
-          contains(r'E:\there'));
+          contains(r'D:\there'));
     });
 
     test('removing on another PC keeps folder, user and note of this one',
@@ -266,7 +266,7 @@ void main() {
       for (final stderr in ['', 'ssh: connect to host other-pc port 22: gone']) {
         final shell = _NoVersionShell(stderr: stderr)..distros.add('Demo');
         await expectLater(
-            WSLApi(shell: shell).move('Demo', r'E:\there'),
+            WSLApi(shell: shell).move('Demo', r'D:\there'),
             throwsA(isA<WslVersionUnknown>()
                 .having((e) => e.pc, 'pc', 'me@other-pc')
                 .having((e) => e.explanation, 'explanation', isNotEmpty)));
@@ -281,7 +281,7 @@ void main() {
       await begin(remote: true);
       final shell = _NoVersionShell(stdout: 'Invalid option: --version')
         ..distros.add('Demo');
-      await WSLApi(shell: shell).move('Demo', r'E:\there');
+      await WSLApi(shell: shell).move('Demo', r'D:\there');
       expect(shell.pcsOf('--import'), {'other'});
       expect(shell.distros, contains('Demo'));
     });
