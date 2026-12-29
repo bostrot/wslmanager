@@ -444,13 +444,13 @@ class MockShell implements Shell {
     }
 
     // WSLApi._readRemoteWslConfigText / _writeRemoteWslConfigText. The whole
-    // file crosses the wire as a [powerShellStringExpression].
+    // file crosses the wire as a [powerShellLiteral].
     if (arguments.contains('-Command') &&
         arguments.isNotEmpty &&
         arguments.last.contains('.wslconfig')) {
       final String script = arguments.last;
       final write =
-          RegExp(r"WriteAllText\(\$p, .*?FromBase64String\('([^']*)'\)\), \[Text")
+          RegExp(r"WriteAllText\(\$p, '(.*)', \[Text", dotAll: true)
               .firstMatch(script);
 
       if (write != null) {
@@ -458,7 +458,8 @@ class MockShell implements Shell {
           stderr = 'Access to the path is denied.';
           exitCode = 1;
         } else {
-          remoteWslConfigContents = decodePowerShellScript(write[1]!);
+          remoteWslConfigContents = write[1]!.replaceAllMapped(
+              RegExp('([\'\u2018-\u201B])\\1'), (m) => m[1]!);
         }
       } else if (script.contains('Get-Content')) {
         // `Get-Content -Raw` on a file that is not there prints nothing, and

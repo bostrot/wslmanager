@@ -1462,7 +1462,7 @@ systemd = true
 
       // PowerShell ends a literal at `’` as well as at `'`.
       expect(decodePowerShellScript(mockShell.runCalls.last.last),
-          isNot(contains('/bin/sh')));
+          contains("init=''/bin/sh -c id'' ’’x’’"));
       expect((await wslApi.readConfig())['kernelCommandLine'], value);
     });
 

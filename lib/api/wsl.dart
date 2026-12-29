@@ -59,7 +59,10 @@ class _ShellResult {
   factory _ShellResult.fromExecution(ExecutionResult r) =>
       _ShellResult(r.exitCode, r.stdout, r.stderr);
   factory _ShellResult.fromProcess(ProcessResult r) =>
-      _ShellResult(r.exitCode, (r.stdout as String?).toString(), (r.stderr as String?).toString());
+      _ShellResult(r.exitCode, _text(r.stdout), _text(r.stderr));
+  static String _text(dynamic output) => output is List<int>
+      ? decodeProcessOutput(output)
+      : (output as String?).toString();
 }
 
 /// Which part of a create is running.
@@ -333,22 +336,13 @@ class WSLApi extends VmBackend {
   }
 
   Future<void> _writeRemoteWslConfigText(String content) async {
-    final contentText = powerShellStringExpression(content);
+    // Not an expression: encoded twice, a longer file would not fit into one
+    // command of cmd.exe, the usual login shell.
+    final contentText = powerShellLiteral(content);
     final script =
         "\$p = Join-Path \$env:USERPROFILE '.wslconfig'; [IO.File]::WriteAllText(\$p, $contentText, [Text.UTF8Encoding]::new(\$false))";
 
-    final result = (_broker != null)
-        ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
-            command: 'ssh',
-            arguments: _buildRemotePowerShell(script),
-          )))
-        : _ShellResult.fromProcess(await shell.run(
-            'ssh',
-            _buildRemotePowerShell(script),
-            runInShell: false,
-            stdoutEncoding: utf8,
-            stderrEncoding: utf8,
-          ));
+    final result = await _runRemotePowerShell(script);
 
     if (result.exitCode != 0) {
       throw Exception(
@@ -361,13 +355,15 @@ class WSLApi extends VmBackend {
       _runRemotePowerShell('[void][IO.Directory]::'
           'CreateDirectory(${powerShellStringExpression(path)})');
 
+  /// Read as bytes: programs there answer in the language and the character
+  /// set of that PC, which need not be the ones here.
   Future<_ShellResult> _runRemotePowerShell(String script) async {
     final arguments = _buildRemotePowerShell(script);
     return (_broker != null)
         ? _ShellResult.fromExecution(await _broker!
             .run(ExecutionRequest(command: 'ssh', arguments: arguments)))
-        : _ShellResult.fromProcess(
-            await shell.run('ssh', arguments, runInShell: false));
+        : _ShellResult.fromProcess(await shell.run('ssh', arguments,
+            runInShell: false, stdoutEncoding: null, stderrEncoding: null));
   }
 
   Future<String> _stageLocalFileToRemote(String localPath, String remotePath) async {
@@ -524,18 +520,7 @@ class WSLApi extends VmBackend {
     final script = '\$p = ${powerShellStringExpression(path)}; $flush'
         r'if (Test-Path -LiteralPath $p) { (Get-Item -LiteralPath $p).Length }';
 
-    final result = (_broker != null)
-        ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
-            command: 'ssh',
-            arguments: _buildRemotePowerShell(script),
-          )))
-        : _ShellResult.fromProcess(await shell.run(
-            'ssh',
-            _buildRemotePowerShell(script),
-            runInShell: false,
-            stdoutEncoding: utf8,
-            stderrEncoding: utf8,
-          ));
+    final result = await _runRemotePowerShell(script);
 
     if (result.exitCode != 0) {
       return null;
@@ -1205,6 +1190,8 @@ class WSLApi extends VmBackend {
               _buildRemoteArgs('cmd',
                   ['/c', 'copy', '/Y', vhdPath, copyPath]),
               runInShell: false,
+              stdoutEncoding: null,
+              stderrEncoding: null,
             ));
 
       if (copyResult.exitCode != 0) {
@@ -2342,18 +2329,7 @@ try {
 }
 """;
 
-        final compactResult = (_broker != null)
-            ? _ShellResult.fromExecution(await _broker!.run(ExecutionRequest(
-                command: 'ssh',
-                arguments: _buildRemotePowerShell(script),
-              )))
-            : _ShellResult.fromProcess(await shell.run(
-                'ssh',
-                _buildRemotePowerShell(script),
-                runInShell: false,
-                stdoutEncoding: utf8,
-                stderrEncoding: utf8,
-              ));
+        final compactResult = await _runRemotePowerShell(script);
 
         if (compactResult.exitCode != 0) {
           throw Exception(compactResult.stderr.trim().isNotEmpty

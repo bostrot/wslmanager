@@ -469,6 +469,24 @@ void main() {
       expect(batch, contains('ipconfig /flushdns'));
     });
 
+    test('Windows runs it in a folder with an umlaut', () async {
+      final dir = Directory.systemTemp.createTempSync('wslm Jörg ディスク ');
+      try {
+        final staged = File('${dir.path}\\staged.txt')
+          ..writeAsStringSync('new');
+        final hosts = File('${dir.path}\\hosts')..writeAsStringSync('old');
+        final batch = File('${dir.path}\\hosts.bat')
+          ..writeAsStringSync(
+              HostsFileService.windowsBatch(staged.path, hosts.path));
+        final result = await Process.run('cmd', ['/c', batch.path],
+            stdoutEncoding: null, stderrEncoding: null);
+        expect(result.exitCode, 0);
+        expect(hosts.readAsStringSync(), 'new');
+      } finally {
+        dir.deleteSync(recursive: true);
+      }
+    }, skip: !Platform.isWindows);
+
     test('a dismissed Windows prompt cannot report success', () {
       final script =
           HostsFileService.windowsElevationScript(r'C:\Temp\wslm_hosts.bat');
