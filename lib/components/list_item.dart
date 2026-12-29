@@ -590,7 +590,9 @@ class ListItemState extends State<ListItem> {
   ActionHold? _begin(String action, {bool? until}) {
     final running = isRunning(widget.item, widget.running);
     return actionGuard.begin(widget.item, action,
-        until: until == running ? null : until, running: running);
+        until: until == running ? null : until,
+        running: running,
+        listedOn: api.host);
   }
 
   /// Ends a start, stop or console boot: the list re-reads which instances
@@ -757,8 +759,9 @@ class Bar extends StatelessWidget {
   final VoidCallback? onEditNote;
 
   /// A second click on a button that opens something opens it once.
-  VoidCallback _once(String name, FutureOr<void> Function() body) =>
-      () => actionGuard.once('${widget.item}/$name', body);
+  VoidCallback _once(VmBackend api, String name,
+          FutureOr<void> Function() body) =>
+      () => actionGuard.once('${widget.item}/$name', body, listedOn: api.host);
 
   /// Open the VM's serial console log — the only record of a boot that
   /// went wrong while nobody had the console open.
@@ -814,7 +817,7 @@ class Bar extends StatelessWidget {
                       child: Icon(FluentIcons.play),
                     ),
                   ),
-                  onPressed: _once('snippet', () async {
+                  onPressed: _once(api, 'snippet', () async {
                     plausible.event(name: "wsl_quickaction_run");
                     // An Apple VM installed from an ISO has no key for the
                     // app yet; this installs it once instead of letting the
@@ -891,7 +894,7 @@ class Bar extends StatelessWidget {
                       icon: const Icon(FluentIcons.archive, size: 16.0),
                       onPressed: isCleaning
                           ? null
-                          : _once('template', () =>
+                          : _once(api, 'template', () =>
                           dialog(
                               item: widget.item,
                               title: 'savesatemplatequestion-text'
@@ -907,7 +910,8 @@ class Bar extends StatelessWidget {
                                   widget.item,
                                   'template',
                                   () => Templates()
-                                      .saveTemplate(widget.item)))),
+                                      .saveTemplate(widget.item),
+                                  listedOn: api.host))),
                     ),
                   ),
                 ),
@@ -944,7 +948,7 @@ class Bar extends StatelessWidget {
                       child: IconButton(
                         key: ValueKey('test-listitem-consolelog-${widget.item}'),
                         icon: const Icon(FluentIcons.text_document, size: 16.0),
-                        onPressed: _once('consolelog', () => _openConsoleLog(api)),
+                        onPressed: _once(api, 'consolelog', () => _openConsoleLog(api)),
                       ),
                     ),
                   ),
@@ -967,7 +971,7 @@ class Bar extends StatelessWidget {
                         // strip's near-identical glyphs were not (audit
                         // LN-06).
                         icon: const Icon(FluentIcons.export, size: 16.0),
-                        onPressed: _once('transfer', () {
+                        onPressed: _once(api, 'transfer', () {
                           plausible.event(name: "wsl_transfer_files");
                           return showFileTransferDialog(
                               transferContext, widget.item);
@@ -985,7 +989,7 @@ class Bar extends StatelessWidget {
                     child: IconButton(
                       icon: const Icon(FluentIcons.open_folder_horizontal,
                           size: 16.0),
-                      onPressed: _once('explorer', () {
+                      onPressed: _once(api, 'explorer', () {
                         plausible.event(name: "wsl_explorer");
                         api.startExplorer(widget.item);
                       }),
@@ -1005,7 +1009,7 @@ class Bar extends StatelessWidget {
                       // and pulled the eye to the least important action
                       // (audit LN-05).
                       icon: const Icon(FluentIcons.file_code, size: 16.0),
-                      onPressed: _once('vscode', () {
+                      onPressed: _once(api, 'vscode', () {
                         plausible.event(name: "wsl_vscode");
                         // Get path
                         String? path =
@@ -1026,6 +1030,7 @@ class Bar extends StatelessWidget {
                       onPressed: isCleaning
                           ? null
                           : _once(
+                              api,
                               'copy',
                               () async => await copyDialog(widget.item,
                                   hostContext: context)),
@@ -1161,7 +1166,7 @@ class Bar extends StatelessWidget {
                                       } finally {
                                         onCleaningChanged(false);
                                       }
-                                    }));
+                                    }, listedOn: api.host));
                               }),
                   ),
                 ),
@@ -1225,6 +1230,7 @@ class Bar extends StatelessWidget {
                         onPressed: widget.isDefault
                             ? null
                             : _once(
+                                api,
                                 'default',
                                 () => makeDefaultInstance(api, widget.item,
                                     onDone: widget.onChanged))),
@@ -1333,7 +1339,7 @@ void deleteInstanceDialog(VmBackend api, String item,
           diagnoseWithAi(failure.details);
         }
         onDone?.call();
-      }));
+      }, listedOn: api.host));
 }
 
 /// Make [item] the instance a bare `wsl` opens, and say how that went.

@@ -45,6 +45,8 @@ import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/components/windows_terminal_settings_section.dart';
 import 'package:wsl2distromanager/components/wsl_size.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
+import 'package:wsl2distromanager/dialogs/settings_dialog.dart'
+    show wslApiBuilder;
 import 'package:wsl2distromanager/dialogs/update_dialog.dart';
 import 'package:wsl2distromanager/dialogs/wsl_version_dialog.dart';
 import 'package:system_info2/system_info2.dart';
@@ -321,28 +323,61 @@ class SettingsPageState extends State<SettingsPage> {
     super.dispose();
   }
 
-  void readData() async {
-    // The whole file, not a flat key→value map: Save writes back into this
-    // model so comments, blank lines, key order, unknown keys and the sections
-    // they sit in all survive a round trip (doc/audit/wsl-docs/ P05-02).
-    _config = await WSLApi().readWslConfig();
-    if (_config == null) {
+  /// The PC [_config] was read from and is written back to, also when another
+  /// one is chosen in the same Save.
+  WSLApi _configApi = wslApiBuilder();
+
+  /// The part of the page that is about WSL on the chosen PC.
+  Future<void> _readWsl() async {
+    final api = _configApi = wslApiBuilder();
+    final config = await api.readWslConfig();
+    // Another PC was chosen while this one was asked.
+    if (api != _configApi) return;
+    _config = config;
+    if (config == null) {
       // Unreadable, not empty. Every control still renders, but Save is a
       // no-op — replacing a file we could not read with the one key the user
       // touched is worse than not saving.
       Notify.message('wslconfigwritefailed-text'.i18n());
     }
-    final Map<String, String> settings =
-        _config?.flatten() ?? <String, String>{};
+    final Map<String, String> settings = config?.flatten() ?? <String, String>{};
     _loadedConfig = Map<String, String>.from(settings);
     settings.forEach((key, value) {
       _settings[key] = TextEditingController(text: value);
     });
     // The version the `--manage` affordances gate on, and the answer to
     // "which WSL do I have" the app never used to give (P05-08).
-    WSLApi().capabilities.load().then((capabilities) {
-      if (mounted) setState(() => _capabilities = capabilities);
+    api.capabilities.load(host: api.host).then((capabilities) {
+      if (mounted && api == _configApi) {
+        setState(() => _capabilities = capabilities);
+      }
     });
+  }
+
+  /// After a Save that chose another PC: its values in place of the last
+  /// one's, which must not be shown as, or saved to, the new one.
+  Future<void> _showOtherPc() async {
+    _config = null;
+    _capabilities = null;
+    _loadedConfig = {};
+    _settings.removeWhere((key, _) => !_appPreferenceSettings.contains(key));
+    _markSaved();
+    if (mounted) setState(() {});
+    await _readWsl();
+    if (!mounted) return;
+    for (final entry in _settings.entries) {
+      entry.value.removeListener(_onDraftChanged);
+      entry.value.addListener(_onDraftChanged);
+      _savedDraft['wslconfig:${entry.key}'] = entry.value.text;
+    }
+    setState(() {});
+  }
+
+  void readData() async {
+    // The whole file, not a flat key→value map: Save writes back into this
+    // model so comments, blank lines, key order, unknown keys and the sections
+    // they sit in all survive a round trip (doc/audit/wsl-docs/ P05-02).
+    await _readWsl();
     String? syncIP = prefs.getString('SyncIP');
     if (syncIP != null && syncIP != '') {
       _syncIpTextController.text = syncIP;
@@ -722,6 +757,7 @@ class SettingsPageState extends State<SettingsPage> {
     hasPushed = false;
     _applyLanguage(_draftLanguage, persist: true);
     _markSaved();
+    if (_configApi.host != WslHost.chosen) unawaited(_showOtherPc());
     if (mounted) setState(() {});
 
     // Save used to end with `router.pushNamed('home')`, so pressing it closed
@@ -752,7 +788,7 @@ class SettingsPageState extends State<SettingsPage> {
     });
 
     if (applyWslConfigEdits(config, _loadedConfig, edits) == 0) return;
-    if (!await WSLApi().writeWslConfig(config)) {
+    if (!await _configApi.writeWslConfig(config)) {
       Notify.message('wslconfigwritefailed-text'.i18n());
     }
   }

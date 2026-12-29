@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 
 /// Makes a double click on an instance's button count as one click.
 ///
@@ -89,13 +90,16 @@ class ActionGuard extends ChangeNotifier {
   final Map<String, ActionHold> _holds = {};
   final Map<String, (DateTime, DateTime)> _clicks = {};
 
+  /// The same name on another PC is another instance.
+  static String _key(String item) => WslHost.current.key(item);
+
   /// The action [item] is blocked by, or null. [running] is what the list
   /// shows now.
   String? actionOn(String item, {bool? running}) {
-    final hold = _holds[item];
+    final hold = _holds[_key(item)];
     if (hold == null) return null;
     if (hold._left(running) <= Duration.zero) {
-      _holds.remove(item);
+      _holds.remove(_key(item));
       return null;
     }
     return hold.action;
@@ -107,7 +111,7 @@ class ActionGuard extends ChangeNotifier {
   bool isBlocked(String item, String action, {bool? running}) {
     final current = actionOn(item, running: running);
     if (current == null) return false;
-    final hold = _holds[item]!;
+    final hold = _holds[_key(item)]!;
     if (hold._done != null &&
         hold._until == null &&
         !diskActions.contains(current)) {
@@ -120,11 +124,16 @@ class ActionGuard extends ChangeNotifier {
   Duration? timeLeft(String item, {bool? running}) =>
       actionOn(item, running: running) == null
           ? null
-          : _holds[item]!._left(running);
+          : _holds[_key(item)]!._left(running);
 
   /// Blocks [item] for [action]; null when it is blocked already. A disk
   /// action was confirmed in a dialog, so it only yields to another one.
-  ActionHold? begin(String item, String action, {bool? until, bool? running}) {
+  ///
+  /// [listedOn] is the PC of the list the click came from; when another one
+  /// is chosen by now, the click is refused with a message.
+  ActionHold? begin(String item, String action,
+      {bool? until, bool? running, WslHost? listedOn}) {
+    if (listedOn != null && !listedOn.checkChosen()) return null;
     final disk = diskActions.contains(action);
     final current = actionOn(item, running: running);
     if (isBlocked(item, action, running: running) &&
@@ -133,18 +142,19 @@ class ActionGuard extends ChangeNotifier {
     }
     final hold = ActionHold._(
         this, item, action, until, disk ? longCallLimit : callLimit);
-    _holds[item] = hold;
+    _holds[_key(item)] = hold;
     _changed();
     return hold;
   }
 
   /// Runs a disk action on [item] unless one is under way.
   Future<void> run(
-      String item, String action, Future<void> Function() body) async {
-    final hold = begin(item, action);
+      String item, String action, Future<void> Function() body,
+      {WslHost? listedOn}) async {
+    final hold = begin(item, action, listedOn: listedOn);
     if (hold == null) return;
     try {
-      await body();
+      await WslHost.current.run(body);
     } finally {
       hold.done();
     }
@@ -153,13 +163,15 @@ class ActionGuard extends ChangeNotifier {
   /// Runs [body] unless the same [key] was clicked just now or its call has
   /// not returned. For buttons that open something: another click later is
   /// another window, as before.
-  Future<void> once(String key, FutureOr<void> Function() body) async {
+  Future<void> once(String key, FutureOr<void> Function() body,
+      {WslHost? listedOn}) async {
+    if (listedOn != null && !listedOn.checkChosen()) return;
     final now = clock.now();
     final last = _clicks[key];
     if (last != null && !now.isBefore(last.$1) && now.isBefore(last.$2)) return;
     _clicks[key] = (now, now.add(confirmLimit));
     try {
-      await body();
+      await WslHost.current.run(body);
     } finally {
       _clicks[key] = (now, now.add(doubleClick));
     }

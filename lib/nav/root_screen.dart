@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/legacy.dart' show WindowListener, windowManager;
 import 'package:window_manager/window_manager.dart'
     show DragToMoveArea, WindowCaption;
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
 import 'package:wsl2distromanager/api/app_window.dart';
 import 'package:wsl2distromanager/api/background/keep_alive.dart';
@@ -74,6 +75,8 @@ class RootPageState extends State<RootPage> with WindowListener {
     GlobalVariable.aiPanel,
     GlobalVariable.sandboxChat,
     AiService.featuresChanged,
+    // A sandbox chat of the last PC closes, see the builder.
+    WslHost.changed,
   ]);
 
   String status = '';

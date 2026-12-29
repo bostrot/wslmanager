@@ -6,6 +6,7 @@ import 'package:ffi/ffi.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:win32/win32.dart' show MEMORYSTATUSEX, GlobalMemoryStatusEx;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/safe_paths.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_registry.dart';
@@ -316,7 +317,18 @@ Future initPrefs() async {
 class GlobalVariable {
   static final GlobalKey<RootPageState> root = GlobalKey<RootPageState>();
   static GlobalKey<NavigatorState> infobox = GlobalKey<NavigatorState>();
-  static Instances? initialSnapshot;
+
+  /// The last list, shown until a new one is in; none after a switch to
+  /// another PC, whose instances it does not name.
+  static Instances? get initialSnapshot =>
+      _snapshotHost == WslHost.chosen ? _snapshot : null;
+  static set initialSnapshot(Instances? value) {
+    _snapshot = value;
+    _snapshotHost = WslHost.chosen;
+  }
+
+  static Instances? _snapshot;
+  static WslHost? _snapshotHost;
 
   /// Whether the AI chat dock is open. A notifier, not a plain bool, because
   /// the dock now lives in the shell (so a notification bar can sit beside it

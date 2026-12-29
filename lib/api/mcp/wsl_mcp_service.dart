@@ -11,6 +11,7 @@ import 'dart:math';
 
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as io;
+import 'package:wsl2distromanager/api/mcp/tool_host_gate.dart';
 import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/experimental_features.dart';
 import 'package:wsl2distromanager/api/mcp/cloudflare_tunnel_service.dart';
@@ -198,7 +199,8 @@ class WslMcpService {
     return McpServer(
       serverName: 'wsl2-distro-manager',
       serverVersion: currentVersion,
-      tools: buildWslMcpTools(wslApi, _terminalManager!),
+      tools: const ToolHostGate('McpListedHost')
+          .wrap(_mcpHost!, buildWslMcpTools(wslApi, _terminalManager!)),
     );
   }
 

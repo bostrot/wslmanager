@@ -599,7 +599,8 @@ class _PlaybookApplyPageState extends State<PlaybookApplyPage> {
   /// sees what Apply will do.
   late final List<ProvisioningTask> _plan;
 
-  VmBackend get _api => widget.api ?? vmBackend();
+  /// One for the page: the steps go to the PC the instances were read from.
+  late final VmBackend _api = widget.api ?? vmBackend();
 
   @override
   void initState() {
@@ -626,7 +627,7 @@ class _PlaybookApplyPageState extends State<PlaybookApplyPage> {
 
   Future<void> _run() async {
     final instance = _instance;
-    if (instance == null || _running) return;
+    if (instance == null || _running || !_api.host.checkChosen()) return;
     plausible.event(name: _check ? 'playbook_check' : 'playbook_apply');
     // An Apple VM installed from an ISO has no key for the app yet; this
     // installs it once instead of letting every step fail at "Permission

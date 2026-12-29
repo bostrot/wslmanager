@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/components/logging.dart';
 
@@ -35,6 +36,7 @@ class DefaultInstanceService {
   static const Duration refreshEvery = Duration(minutes: 1);
 
   String? _current;
+  WslHost _host = WslHost.current;
   Set<String> _seen = {};
   DateTime? _lastRead;
   bool _reading = false;
@@ -49,7 +51,11 @@ class DefaultInstanceService {
   /// Follow the list's latest instance set; [read] runs
   /// `wsl --list --verbose`. [onChange] fires once the default moved.
   void track(Future<VmCommandOutput> Function() read, List<String> all,
-      {void Function()? onChange, DateTime? now}) {
+      {void Function()? onChange, DateTime? now, WslHost? host}) {
+    if (host != null && host != _host) {
+      reset();
+      _host = host;
+    }
     final at = now ?? DateTime.now();
     final current = all.toSet();
     // Left unrecorded while a read is out, so a change that lands meanwhile

@@ -8,6 +8,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/app.dart';
@@ -45,7 +46,8 @@ class SandboxService {
   /// Registered names carry this prefix so a sandbox is recognisable in the
   /// distro list and never collides with a normal instance.
   static const String prefix = 'wslm-sandbox-';
-  static const String _prefsKey = 'SandboxDistros';
+  static const String _listPref = 'SandboxDistros';
+  String get _prefsKey => _api.host.key(_listPref);
 
   List<String> list() => prefs.getStringList(_prefsKey) ?? <String>[];
 
@@ -155,7 +157,10 @@ class SandboxService {
   /// a cloud-image name on the Apple backend; null = newest Ubuntu). Returns
   /// the registered instance name. Progress is published on [creationStage] /
   /// [creationProgress] so any page (or none) can watch.
-  Future<String> createUbuntuSandbox(String name, {String? image}) async {
+  Future<String> createUbuntuSandbox(String name, {String? image}) =>
+      _api.host.run(() => _create(name, image));
+
+  Future<String> _create(String name, String? image) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) throw ArgumentError('A name is required.');
     if (isCreating) throw StateError('A sandbox is already being created.');
@@ -298,7 +303,20 @@ class SandboxService {
 
   /// Unregisters a sandbox distro, drops it from the list and deletes its
   /// chat transcript.
+  ///
+  /// The list is a setting, not something WSL was asked for, so a name from
+  /// another PC is checked for here.
   Future<void> deleteSandbox(String distro) async {
+    _api.host.requireChosen();
+    if (!isSandbox(distro)) {
+      for (final key in prefs.getKeys()) {
+        final owner = WslHost.ofKey(key, _listPref);
+        if (owner != null &&
+            (prefs.getStringList(key) ?? const []).contains(distro)) {
+          throw WslHostChanged(owner, _api.host);
+        }
+      }
+    }
     // `vmctl delete` refuses a running VM, and a sandbox is left running by
     // its own creation — so stop it first. A WSL distro is unregistered
     // running or not and needs no such step.
@@ -311,7 +329,7 @@ class SandboxService {
     }
     await _api.remove(distro);
     _forget(distro);
-    SandboxChat.dropTranscript(distro);
+    SandboxChat.dropTranscript(distro, _api.host);
   }
 }
 
@@ -332,31 +350,35 @@ class SandboxChat {
   /// One live instance per sandbox, so closing and reopening the panel comes
   /// back to the same conversation instead of a fresh empty one.
   static final Map<String, SandboxChat> _instances = {};
-  factory SandboxChat.of(String distro) =>
-      _instances.putIfAbsent(distro, () => SandboxChat._(distro));
+  factory SandboxChat.of(String distro) => _instances.putIfAbsent(
+      WslHost.current.key(distro), () => SandboxChat._(distro));
 
-  static String _prefsKeyFor(String distro) => 'SandboxChat_$distro';
+  static String _prefsKeyFor(String distro, [WslHost? host]) =>
+      (host ?? WslHost.current).key('SandboxChat_$distro');
 
   /// Sandboxes that have a stored transcript — the "last sessions" list.
   static List<String> sessions() => SandboxService()
       .list()
       .where((d) =>
-          _instances[d]?.history.isNotEmpty == true ||
+          _instances[WslHost.current.key(d)]?.history.isNotEmpty == true ||
           (prefs.getString(_prefsKeyFor(d))?.isNotEmpty ?? false))
       .toList();
 
   /// Deletes the stored transcript (used when the sandbox itself goes).
-  static void dropTranscript(String distro) {
-    _instances.remove(distro);
-    prefs.remove(_prefsKeyFor(distro));
+  static void dropTranscript(String distro, [WslHost? host]) {
+    _instances.remove((host ?? WslHost.current).key(distro));
+    prefs.remove(_prefsKeyFor(distro, host));
   }
 
   final String distro;
+
+  /// The PC the sandbox is on.
+  final WslHost host = WslHost.current;
   final AiService _ai;
   final List<AiMessage> _history = [];
 
   void _load() {
-    final stored = prefs.getString(_prefsKeyFor(distro));
+    final stored = prefs.getString(_prefsKeyFor(distro, host));
     if (stored == null || stored.isEmpty) return;
     try {
       final list = json.decode(stored) as List;
@@ -368,7 +390,7 @@ class SandboxChat {
   }
 
   void _persist() {
-    prefs.setString(_prefsKeyFor(distro),
+    prefs.setString(_prefsKeyFor(distro, host),
         json.encode(_history.map((m) => m.toJson()).toList()));
   }
 
@@ -377,7 +399,7 @@ class SandboxChat {
         // One backend instance for both: the tools and the terminal sessions
         // have to talk to the same host — wsl.exe on Windows, vmctl on macOS.
         ...() {
-          final backend = vmBackend();
+          final backend = host.run(vmBackend);
           return buildSandboxTools(
               backend, WslTerminalManager(wslApi: backend), distro);
         }(),

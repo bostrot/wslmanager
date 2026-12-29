@@ -330,17 +330,19 @@ class DistroListState extends State<DistroList> {
 
   /// Instances whose pending recipe is being installed right now, so the 5s
   /// poll does not launch a second install over the first.
-  final Set<String> _installingRecipes = {};
+  /// Shared by every list: a switch to another PC and back builds a new one.
+  static final Set<String> _installingRecipes = {};
 
   /// For each running instance with a recipe queued at create time, install
   /// it once and clear the queue on success (a not-yet-reachable VM retries
   /// on a later poll). Fire-and-forget: a slow docker pull must not block
   /// the list from rendering.
   void _installPendingRecipes(List<String> running) {
+    final host = widget.api.host;
     for (final instance in running) {
-      if (_installingRecipes.contains(instance)) continue;
-      if (!RecipeService.hasPending(instance)) continue;
-      _installingRecipes.add(instance);
+      if (_installingRecipes.contains(host.key(instance))) continue;
+      if (!RecipeService.hasPending(instance, host)) continue;
+      _installingRecipes.add(host.key(instance));
       () async {
         try {
           Notify.message('installingservice-text'.i18n([instance]),
@@ -356,7 +358,7 @@ class DistroListState extends State<DistroList> {
                   ? InfoBarSeverity.success
                   : InfoBarSeverity.warning);
         } finally {
-          _installingRecipes.remove(instance);
+          _installingRecipes.remove(host.key(instance));
         }
       }();
     }

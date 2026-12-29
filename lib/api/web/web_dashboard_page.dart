@@ -300,7 +300,8 @@ async function api(path, opts = {}) {
   const url = path + (path.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(TOKEN);
   const res = await fetch(url, {
     method: opts.method || 'GET',
-    headers: {'content-type': 'application/json', 'x-dashboard-token': TOKEN},
+    headers: {'content-type': 'application/json', 'x-dashboard-token': TOKEN,
+      ...(state.host.remoteLabel === undefined ? {} : {'x-dashboard-host': state.host.remoteLabel})},
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   if (res.status === 403) { unauthorized = true; setConn('err', 'link not valid'); throw new Error('This link is not valid any more. Open the dashboard from WSL Manager → Settings → Web Dashboard.'); }

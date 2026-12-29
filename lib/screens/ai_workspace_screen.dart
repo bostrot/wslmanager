@@ -1135,7 +1135,12 @@ class _AiWorkspacePageState extends State<AiWorkspacePage> {
     }
     try {
       await _sandbox.deleteSandbox(distro);
-    } catch (_) {}
+    } catch (e) {
+      Notify.message(
+          '${'deletefailed-text'.i18n([distro])} ${friendlyErrorReason(e)}'
+              .trim(),
+          severity: InfoBarSeverity.error);
+    }
     await _refreshSandboxes();
   }
 

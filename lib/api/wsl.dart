@@ -612,7 +612,7 @@ class WSLApi extends VmBackend {
         final out = await runVerb(['--list', '--verbose'],
             timeout: const Duration(seconds: 20));
         return VmCommandOutput(out.exitCode, out.stdout, out.stderr);
-      }, all, onChange: onChange);
+      }, all, onChange: onChange, host: host);
 
   @override
   Future<VmCommandOutput> setDefaultInstance(String distribution) async {

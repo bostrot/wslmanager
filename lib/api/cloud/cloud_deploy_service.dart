@@ -257,12 +257,14 @@ class CloudDeployService {
     this.readyTimeout = const Duration(minutes: 10),
     this.pollInterval = const Duration(seconds: 5),
   })  : _broker = broker ?? ExecutionBroker(shell: shell ?? ProcessShell()),
-        _backend = backend,
+        backend = backend ?? vmBackend(),
         localArchitecture = localArchitecture ?? cloudLocalArchitecture();
 
   final CloudProvider provider;
   final ExecutionBroker _broker;
-  final VmBackend? _backend;
+
+  /// One for the service, so a deploy or a pull ends on the PC it began on.
+  final VmBackend backend;
 
   /// The architecture family ([cloudArchitectureFamily]) of the instances
   /// this machine exports; '' turns the check off. Tests pass their own
@@ -286,8 +288,6 @@ class CloudDeployService {
   /// point it at a directory of their own rather than at the machine running
   /// them, whose keys are not something a test may depend on either way.
   final String? sshDirectoryOverride;
-
-  VmBackend get backend => _backend ?? vmBackend();
 
   /// Whether this host can deploy at all.
   ///
