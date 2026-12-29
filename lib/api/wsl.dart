@@ -488,9 +488,10 @@ class WSLApi extends VmBackend {
       logDebug('wsl ${args.join(' ')} failed: ${result.error}', null, null);
     }
     return WslOutput(result.exitCode, result.stdout, result.stderr,
-        // 255 is ssh itself: the other PC was not reached.
         ran: result.error == null &&
-            !(_useRemoteWsl && result.exitCode == 255));
+            !(_useRemoteWsl &&
+                result.exitCode == 255 &&
+                !remoteCommandAnswered(args, result.stdout, result.stderr)));
   }
 
   Future<Process> _startWsl(
@@ -1919,12 +1920,7 @@ class WSLApi extends VmBackend {
         if (isVhd) '--vhd',
       ], watcher: watcher, cancelSignal: cancelSignal);
     } on CancelledException {
-      try {
-        if (undoable) await _runWsl(['--unregister', distribution]);
-      } catch (_) {
-        // Never registered, or WSL is unreachable; nothing more to undo.
-      }
-      rethrow;
+      throw await _undoImport(distribution, undoable: undoable);
     }
     if (results.exitCode != 0) {
       String errorMsg = utf8Convert(results.stderr ?? []);
@@ -1954,6 +1950,24 @@ class WSLApi extends VmBackend {
       throw InstanceExists(distribution);
     }
     return true;
+  }
+
+  /// Unregisters what a cancelled import may have made, when that is known to
+  /// be its own. The exception to throw says whether something may be left.
+  Future<CancelledException> _undoImport(String distribution,
+      {required bool undoable}) async {
+    if (undoable) {
+      try {
+        final result = await _runWsl(['--unregister', distribution]);
+        // Any other failure means that the name was never registered.
+        if (!_useRemoteWsl || result.exitCode != 255) {
+          return const CancelledException();
+        }
+      } catch (error, stack) {
+        logDebug(error, stack, null);
+      }
+    }
+    return CancelledException(mayRemain: distribution);
   }
 
   /// Runs `wsl <args>` while [watcher] samples its output and [cancelSignal]
@@ -2064,13 +2078,7 @@ class WSLApi extends VmBackend {
         // The import got as far as registering the name on some paths, and a
         // half-imported distro is worse than none: it lists, it will not
         // start, and the same name cannot be used again.
-        try {
-          if (undoable) await _runWsl(['--unregister', distribution]);
-        } catch (_) {
-          // Never registered, or WSL is unreachable — either way the create
-          // is over and this is the last thing it does.
-        }
-        throw const CancelledException();
+        throw await _undoImport(distribution, undoable: undoable);
       }
       return ProcessResult(process.pid, exitCode, stdoutBytes, stderrBytes);
     } finally {
@@ -2715,7 +2723,8 @@ try {
     final installed = await capabilities.load(host: host);
     // Not known is not old: the way below is only for a WSL that said so.
     if (!installed.answered) {
-      throw WslFailure(details: installed.warnings.join('\n'));
+      throw WslVersionUnknown(host.label,
+          details: installed.warnings.join('\n'));
     }
     if (installed.supportsManage) {
       // Only the remote branch has a documented default location to fall back

@@ -671,6 +671,8 @@
   "remotenotset-text": "未設定",
   "syncthispconly-text": "同步僅適用於這部電腦上的執行個體。未做任何變更。",
   "movearchivekept-text": "「%s」的移動在資料儲存後停止。所有資料都在此檔案中：\n%s\n請保留該檔案，直到執行個體恢復正常。",
+  "moveversionunknown-text": "%s 上的 WSL 沒有回報版本，因此未開始移動，也未變更任何內容。請檢查能否連線到該電腦，以及「wsl --version」在其上能否執行。如果那裡的 WSL 版本較舊，請用「wsl --update」更新後再試一次。",
+  "cancelmayremain-text": "無法確認「%s」是否有殘留。請查看執行個體清單，僅當「%s」是新建且不完整時才刪除它。",
   "thispc-text": "這部電腦",
   "wslhostchanged-text": "此項目來自%s，但應用程式現在使用的是%s。未執行任何動作。請從目前的清單重試。",
   "uselocalwsl-text": "使用本機 WSL",

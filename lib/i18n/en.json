@@ -670,6 +670,8 @@
   "remotenotset-text": "not configured",
   "syncthispconly-text": "Sync works only with instances of this PC. Nothing was changed.",
   "movearchivekept-text": "The move of '%s' stopped after its data was saved. Everything is in this file:\n%s\nKeep it until the instance works again.",
+  "moveversionunknown-text": "WSL on %s did not say which version it has, so the move was not started and nothing was changed. Check that this PC can be reached and that \"wsl --version\" works on it. If WSL there is old, update it with \"wsl --update\" and try again.",
+  "cancelmayremain-text": "It could not be checked whether something of '%s' was left behind. Look at the list of instances, and delete '%s' only if it is new and incomplete.",
   "thispc-text": "this PC",
   "wslhostchanged-text": "This entry is from %s, but the app now uses %s. Nothing was done. Please try again from the current list.",
   "uselocalwsl-text": "Use local WSL",

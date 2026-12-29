@@ -123,9 +123,18 @@ bool _failCreate(
 /// Not routed through [_failCreate]: a cancel is the user getting what they
 /// asked for, so it clears the error banner rather than filling it, and the
 /// status bar says so once instead of leaving the spinner turning.
-bool _cancelCreate(ValueNotifier<CreateFailure?>? onError) {
+///
+/// [mayRemain] is the instance to look at when it is not known whether the
+/// stopped import left something behind.
+bool _cancelCreate(ValueNotifier<CreateFailure?>? onError,
+    [String? mayRemain]) {
   onError?.value = null;
-  Notify.message('createcancelled-text'.i18n(),
+  Notify.message(
+      [
+        'createcancelled-text'.i18n(),
+        if (mayRemain != null)
+          'cancelmayremain-text'.i18n([mayRemain, mayRemain]),
+      ].join(' '),
       severity: InfoBarSeverity.warning);
   return false;
 }
@@ -362,8 +371,15 @@ Future<bool> createInstance(
             isVhd: isVhdx,
             onProgress: onProgress == null ? null : report,
             cancelSignal: cancelSignal);
-      } on CancelledException {
-        return _cancelCreate(onError);
+      } on CancelledException catch (e) {
+        return _cancelCreate(onError, e.mayRemain);
+      } catch (e) {
+        final failure = WslFailure.from(e);
+        return _failCreate(
+            '${'createinstancefailed-text'.i18n([label])} ${failure.explanation}'.trim(),
+            onError,
+            diagnosable: true,
+            details: failure.details);
       }
 
       // Check if instance was created then handle postprocessing

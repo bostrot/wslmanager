@@ -21,8 +21,10 @@
 // a version string invents an answer where WSL is already giving a real one, so
 // [WslCapabilities.warnings] carries WSL's own words through to the user.
 
+import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_host.dart';
+import 'package:wsl2distromanager/api/wsl_errors.dart';
 
 /// A `wsl.exe` invocation whose stderr matters as much as its exit code.
 class WslOutput {
@@ -245,6 +247,17 @@ class WslCapabilities {
     }
     return null;
   }
+}
+
+/// A move that did not begin, because WSL on [pc] did not say which version it
+/// is and the way to move depends on that.
+class WslVersionUnknown extends WslFailure {
+  const WslVersionUnknown(this.pc, {super.details});
+
+  final String pc;
+
+  @override
+  String get explanation => 'moveversionunknown-text'.i18n([pc]);
 }
 
 /// Runs the two probes once and remembers the answer.

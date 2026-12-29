@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,37 @@ import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/sync.dart';
 
 import 'mocks.dart';
+
+/// A file that cannot be renamed.
+class _StuckFile implements File {
+  _StuckFile(this._file);
+
+  final File _file;
+
+  @override
+  String get path => _file.path;
+
+  @override
+  Future<bool> exists() => _file.exists();
+
+  @override
+  Future<int> length() => _file.length();
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) => _file.delete();
+
+  @override
+  void writeAsBytesSync(List<int> bytes,
+          {FileMode mode = FileMode.write, bool flush = false}) =>
+      _file.writeAsBytesSync(bytes);
+
+  @override
+  Future<File> rename(String newPath) async =>
+      throw FileSystemException('in use', _file.path);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   late MockShell mockShell;
@@ -161,6 +193,23 @@ void main() {
       await syncOf(40).download();
       expect(urls, hasLength(1));
       expectUntouched();
+    });
+
+    test('when the new disk cannot take the place', () async {
+      await IOOverrides.runZoned(() => syncOf(100).download(),
+          createFile: (path) {
+        final file = Zone.root.run(() => File(path));
+        return path.endsWith('.tmp') ? _StuckFile(file) : file;
+      });
+      expect(urls, hasLength(1));
+      expectUntouched();
+    });
+
+    test('until the new one is complete', () async {
+      await syncOf(100).download();
+      expect(disk.lengthSync(), 100);
+      expect(earlier.readAsStringSync(), 'disk');
+      expect(File('${tempDir.path}/ext4.vhdx.replaced').existsSync(), isFalse);
     });
 
     test('when the download fails', () async {

@@ -32,10 +32,21 @@ class MoveNote {
     ];
   }
 
-  Future<void> save() => _write([...all(), this]);
+  Future<void> save() => _change((notes) => [...notes, this]);
 
-  Future<void> clear() => _write(
-      all().where((note) => note.archive != archive).toList());
+  Future<void> clear() => _change((notes) =>
+      notes.where((note) => note.archive != archive).toList());
+
+  static Future<void> _last = Future.value();
+
+  /// One change after another: each writes the whole list back, so two at the
+  /// same time would lose a note.
+  static Future<void> _change(
+      List<MoveNote> Function(List<MoveNote> notes) change) {
+    final result = _last.then((_) => _write(change(all())));
+    _last = result.catchError((_) {});
+    return result;
+  }
 
   static Future<void> _write(List<MoveNote> notes) async {
     if (notes.isEmpty) {

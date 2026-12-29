@@ -671,6 +671,8 @@
   "remotenotset-text": "未配置",
   "syncthispconly-text": "同步仅适用于这台电脑上的实例。未做任何更改。",
   "movearchivekept-text": "“%s”的移动在数据保存后停止。所有数据都在此文件中：\n%s\n请保留该文件，直到实例恢复正常。",
+  "moveversionunknown-text": "%s 上的 WSL 没有返回版本信息，因此未开始移动，也未更改任何内容。请检查能否连接到该电脑，以及“wsl --version”在其上能否运行。如果那里的 WSL 版本较旧，请用“wsl --update”更新后重试。",
+  "cancelmayremain-text": "无法确认“%s”是否有残留。请查看实例列表，仅当“%s”是新建且不完整时才删除它。",
   "thispc-text": "这台电脑",
   "wslhostchanged-text": "此条目来自%s，但应用现在使用的是%s。未执行任何操作。请从当前列表重试。",
   "uselocalwsl-text": "使用本地 WSL",

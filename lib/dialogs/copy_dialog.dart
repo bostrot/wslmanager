@@ -88,8 +88,12 @@ copyDialog(item, {BuildContext? hostContext}) async {
             await api.stop(item);
             await api.copy(item, inputText);
           }
-        } on CancelledException {
-          Notify.message('copycancelled-text'.i18n([distroLabel(item)]),
+        } on CancelledException catch (e) {
+          final rest = e.mayRemain;
+          Notify.message(
+              rest == null
+                  ? 'copycancelled-text'.i18n([distroLabel(item)])
+                  : 'cancelmayremain-text'.i18n([rest, rest]),
               severity: InfoBarSeverity.warning);
           return;
         } catch (e) {

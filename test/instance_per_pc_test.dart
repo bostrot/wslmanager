@@ -5,7 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/instance_meta.dart';
+import 'package:wsl2distromanager/api/move_note.dart';
+import 'package:wsl2distromanager/api/remote_command.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
+import 'package:wsl2distromanager/api/wsl_capabilities.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
@@ -36,9 +39,12 @@ class SlowImportShell extends SwitchingShell {
   }
 }
 
-/// Another PC that is not reached for the version question alone.
+/// Another PC whose answer to the version question alone is exit code 255.
 class _NoVersionShell extends SwitchingShell {
-  _NoVersionShell() : super('nothing');
+  _NoVersionShell({this.stdout = '', this.stderr = ''}) : super('nothing');
+
+  final String stdout;
+  final String stderr;
 
   @override
   Future<Process> start(String executable, List<String> arguments,
@@ -47,10 +53,19 @@ class _NoVersionShell extends SwitchingShell {
       bool includeParentEnvironment = true,
       bool runInShell = false,
       ProcessStartMode mode = ProcessStartMode.normal}) async {
-    if (arguments.contains('--version')) return MockProcess(exitCode: 255);
+    if (arguments.contains('--version')) {
+      return MockProcess(exitCode: 255, stdout: stdout, stderr: stderr);
+    }
     return super
         .start(executable, arguments, runInShell: runInShell, mode: mode);
   }
+}
+
+class _NoListApi extends WSLApi {
+  _NoListApi({super.shell});
+
+  @override
+  Future<Instances> list(bool showDocker) async => throw Exception('no list');
 }
 
 void main() {
@@ -174,6 +189,17 @@ void main() {
       expect(shell.distros, contains('Other'));
     });
 
+    test('says so when it is not known whether something is left', () async {
+      await begin(remote: false);
+      final cancel = CancelSignal();
+      final shell = SlowImportShell(cancel.cancel)..distros.add('Demo');
+      await expectLater(
+          _NoListApi(shell: shell).copy('Demo', 'Demo-2', cancelSignal: cancel),
+          throwsA(isA<CancelledException>()
+              .having((e) => e.mayRemain, 'mayRemain', 'Demo-2')));
+      expect(shell.pcsOf('--unregister'), isEmpty);
+    });
+
     test('a new copy is still taken back', () async {
       await begin(remote: false);
       final cancel = CancelSignal();
@@ -237,11 +263,57 @@ void main() {
 
     test('unregisters nothing while the version is unknown', () async {
       await begin(remote: true);
-      final shell = _NoVersionShell()..distros.add('Demo');
-      await expectLater(WSLApi(shell: shell).move('Demo', r'E:\there'),
-          throwsA(anything));
-      expect(shell.pcsOf('--unregister'), isEmpty);
+      for (final stderr in ['', 'ssh: connect to host other-pc port 22: gone']) {
+        final shell = _NoVersionShell(stderr: stderr)..distros.add('Demo');
+        await expectLater(
+            WSLApi(shell: shell).move('Demo', r'E:\there'),
+            throwsA(isA<WslVersionUnknown>()
+                .having((e) => e.pc, 'pc', 'me@other-pc')
+                .having((e) => e.explanation, 'explanation', isNotEmpty)));
+        expect(shell.pcsOf('--unregister'), isEmpty);
+        expect(shell.distros, contains('Demo'));
+        WslCapabilityService.instance.reset();
+      }
+    });
+
+    test('works with an old WSL that ends with the exit code of ssh',
+        () async {
+      await begin(remote: true);
+      final shell = _NoVersionShell(stdout: 'Invalid option: --version')
+        ..distros.add('Demo');
+      await WSLApi(shell: shell).move('Demo', r'E:\there');
+      expect(shell.pcsOf('--import'), {'other'});
       expect(shell.distros, contains('Demo'));
     });
+
+    test('and another at the same time each keep their note', () async {
+      await begin(remote: false);
+      const one = MoveNote('One', 'one.ext4');
+      const two = MoveNote('Two', 'two.ext4');
+      await Future.wait([one.save(), two.save()]);
+      expect(MoveNote.all().map((n) => n.archive), ['one.ext4', 'two.ext4']);
+      await Future.wait([one.clear(), two.clear()]);
+      expect(MoveNote.all(), isEmpty);
+    });
+  });
+
+  test('exit code 255 is told apart by what was written', () async {
+    await begin(remote: true);
+    bool answered(String stdout, String stderr) =>
+        remoteCommandAnswered(['--version'], stdout, stderr);
+    expect(answered('Ungültige Option: --version', ''), isTrue);
+    expect(answered('', 'Invalid option: --version'), isTrue);
+    expect(answered('', ''), isFalse);
+    expect(answered('', 'something else'), isFalse);
+    for (final line in [
+      'ssh: Could not resolve hostname other-pc: not known',
+      'me@other-pc: Permission denied (publickey).',
+      'Host key verification failed.',
+      'Connection closed by 192.0.2.1 port 22',
+      'kex_exchange_identification: read: Connection reset by peer',
+    ]) {
+      expect(answered('', line), isFalse, reason: line);
+      expect(answered('half an answer', line), isFalse, reason: line);
+    }
   });
 }

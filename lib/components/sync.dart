@@ -7,6 +7,7 @@ import 'package:shelf/shelf_io.dart' as io;
 import 'package:shelf_static/shelf_static.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
+import 'package:wsl2distromanager/components/logging.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'helpers.dart';
 import 'package:wsl2distromanager/api/number_format.dart';
@@ -120,6 +121,7 @@ class Sync {
     final vhdxPath = folder.file('ext4.vhdx');
     final vhdxPathTmp = folder.file('ext4.vhdx.tmp');
     final vhdxPathOld = folder.file('ext4.vhdx.old');
+    final vhdxPathReplaced = folder.file('ext4.vhdx.replaced');
 
     try {
       await wslApi.shutdown();
@@ -168,14 +170,26 @@ class Sync {
             details: 'Incomplete download: $size of $expected bytes.');
       }
 
+      // The one kept from an earlier download goes last, when both renames
+      // that matter have worked.
+      final replaced = File(vhdxPathReplaced);
       final disk = File(vhdxPath);
-      final replaced = await disk.exists();
-      if (replaced) await disk.rename(vhdxPathOld);
+      if (await disk.exists()) {
+        // From a run whose last step did not work.
+        if (await replaced.exists()) await replaced.rename(vhdxPathOld);
+        await disk.rename(vhdxPathReplaced);
+      }
       try {
         await newDisk.rename(vhdxPath);
       } catch (_) {
-        if (replaced) await File(vhdxPathOld).rename(vhdxPath);
+        if (await replaced.exists()) await replaced.rename(vhdxPath);
         rethrow;
+      }
+      try {
+        if (await replaced.exists()) await replaced.rename(vhdxPathOld);
+      } catch (error, stack) {
+        // The new disk is in place and the replaced one is still there.
+        logDebug(error, stack, null);
       }
     } catch (error) {
       Notify.message(

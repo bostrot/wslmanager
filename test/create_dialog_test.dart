@@ -11,15 +11,43 @@ import 'dart:io';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/cloud_init.dart';
 import 'package:wsl2distromanager/api/docker_image_user.dart';
 import 'package:wsl2distromanager/api/docker_images.dart';
+import 'package:wsl2distromanager/api/move_note.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/create_dialog.dart';
 
 import 'mocks.dart';
+
+/// The name is taken by the time the import begins.
+class _TakenApi extends WSLApi {
+  _TakenApi() : super(shell: MockShell());
+
+  @override
+  Future<dynamic> create(String distribution, String filename,
+          String installPath, Function(String) status,
+          {bool image = false,
+          bool isVhd = false,
+          void Function(CreateProgress)? onProgress,
+          CancelSignal? cancelSignal}) async =>
+      throw InstanceExists(distribution);
+}
+
+/// Stopped while nobody could say whether the name was free.
+class _StoppedApi extends _TakenApi {
+  @override
+  Future<dynamic> create(String distribution, String filename,
+          String installPath, Function(String) status,
+          {bool image = false,
+          bool isVhd = false,
+          void Function(CreateProgress)? onProgress,
+          CancelSignal? cancelSignal}) async =>
+      throw CancelledException(mayRemain: distribution);
+}
 
 void main() {
   late List<String> messages;
@@ -99,6 +127,30 @@ void main() {
       expect(messages.last, '');
       expect(spinners, everyElement(isFalse));
       error.dispose();
+    });
+
+    Future<bool> createWith(WSLApi api, ValueNotifier<CreateFailure?> error) =>
+        createInstance(
+          TextEditingController(text: 'Ubuntu-Test'),
+          TextEditingController(),
+          api,
+          TextEditingController(text: 'Ubuntu'),
+          TextEditingController(),
+          onError: error,
+        );
+
+    test('says why when the name is taken during the create', () async {
+      final error = ValueNotifier<CreateFailure?>(null);
+      expect(await createWith(_TakenApi(), error), isFalse);
+      expect(error.value?.message, contains('distroexists-text'));
+      expect(spinners.last, isFalse);
+    });
+
+    test('says when a stopped create may have left something', () async {
+      final error = ValueNotifier<CreateFailure?>(null);
+      expect(await createWith(_StoppedApi(), error), isFalse);
+      expect(messages.last, contains('cancelmayremain-text'));
+      expect(spinners.last, isFalse);
     });
 
     test('reports an empty name before it touches WSL', () async {
