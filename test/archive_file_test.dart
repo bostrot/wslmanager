@@ -38,7 +38,7 @@ void main() {
         [writeArchive(target, write), writeArchive(target, write)]);
 
     expect(paths.toSet(), hasLength(2));
-    expect(dir.listSync().map((f) => f.path), [target]);
+    expect(dir.listSync().map((f) => f.uri.pathSegments.last), ['Work.tar']);
   });
 
   test('a kept archive has a clear name and the same ending', () {
