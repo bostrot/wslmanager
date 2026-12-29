@@ -1,18 +1,11 @@
-import 'package:flutter/scheduler.dart';
-
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:wsl2distromanager/api/deep_link.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
-import 'package:wsl2distromanager/api/number_format.dart';
-import 'package:wsl2distromanager/api/pricing.dart';
 import 'package:wsl2distromanager/api/purchase_routes.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
-import 'package:wsl2distromanager/components/constants.dart';
-import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/license/license_session.dart';
 import 'package:wsl2distromanager/dialogs/license_devices_dialog.dart';
 import 'package:provider/provider.dart';
 
@@ -37,32 +30,11 @@ class LicenseScreen extends StatefulWidget {
 }
 
 class _LicenseScreenState extends State<LicenseScreen> {
-  bool get _isApple => widget.appleHost ?? isAppleHost;
-
-  /// The ways this host can buy Pro today.
-  List<PurchaseRoute> get _routes =>
-      purchaseRoutesFor(apple: _isApple, storeSellsPro: _storeSellsPro);
-
-  /// Whether the Microsoft Store listing still sells Pro. Read once per
-  /// build rather than per widget so every part of the screen tells the
-  /// same story on the day the listing flips.
-  bool get _storeSellsPro =>
-      widget.storeSellsPro ?? LicenseManager.storeSellsPro;
-
-  bool _isLoading = false;
-  bool _isActivating = false;
-
-  /// What the website cards quote. Starts on the compiled-in US dollar
-  /// amounts so the first frame has a price, and moves to the live prices
-  /// in this machine's currency once the catalogue and the OS region have
-  /// been read. A Store card never uses it: the Store page has its own.
-  PricingQuote _quote = PricingQuote.bundled();
-
-  /// The running sale's last day, written out ("6 January"); empty until
-  /// the quote with the sale in it has loaded.
-  String _saleLastDay = '';
-  final TextEditingController _keyController = TextEditingController();
-  final DeepLinkService _deepLinks = DeepLinkService();
+  late final LicenseSession _session = LicenseSession(
+    host: () => mounted ? context : null,
+    apple: widget.appleHost,
+    storeSellsPro: widget.storeSellsPro,
+  );
 
   @override
   void initState() {
@@ -71,174 +43,17 @@ class _LicenseScreenState extends State<LicenseScreen> {
     // left the number of people who reach the paywall — the denominator for
     // every conversion question about it — unknowable.
     plausible.event(page: 'license');
+    _session.addListener(_changed);
+  }
 
-    // Defer init to avoid setState during build (LicenseManager ChangeNotifier
-    // triggers Provider rebuilds that cascade into this widget's build phase)
-    SchedulerBinding.instance.addPostFrameCallback((_) => _loadStatus());
-
-    // Listened for on every host: a key bought on the website unlocks Pro
-    // anywhere, and only macOS registers the scheme today, so on Windows and
-    // Linux the channel simply has nothing on the other end and both calls
-    // are inert rather than wrong.
-    _deepLinks.listen(_handleLink);
-    SchedulerBinding.instance.addPostFrameCallback((_) async {
-      final pending = await _deepLinks.takePendingLink();
-      if (pending != null) _handleLink(pending);
-    });
+  void _changed() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    _keyController.dispose();
+    _session.dispose();
     super.dispose();
-  }
-
-  /// A `wslmanager://license?key=...` link from the browser after checkout.
-  /// Fills the field as well as activating, so a failure leaves the user
-  /// with something to retry rather than an empty box.
-  void _handleLink(Uri link) {
-    final key = DeepLinkService.licenseKeyOf(link);
-    if (key == null || !mounted) return;
-    _keyController.text = key;
-    _activate();
-  }
-
-  Future<void> _activate() async {
-    final key = _keyController.text.trim();
-    if (key.isEmpty || _isActivating) return;
-
-    setState(() => _isActivating = true);
-    final result = await LicenseManager().activate(key);
-    if (!mounted) return;
-    setState(() => _isActivating = false);
-
-    switch (result) {
-      case LicenseActivation.success:
-        _keyController.clear();
-        Notify.message('activate-success-text'.i18n(),
-            severity: InfoBarSeverity.success);
-        break;
-      case LicenseActivation.invalid:
-      case LicenseActivation.deactivated:
-        Notify.message('activate-invalid-text'.i18n(),
-            severity: InfoBarSeverity.error);
-        break;
-      case LicenseActivation.network:
-        Notify.message('activate-network-text'.i18n(),
-            severity: InfoBarSeverity.warning);
-        break;
-      case LicenseActivation.deviceLimit:
-        // The key is good, the slots are taken: show which, so one can be
-        // freed and this device activated without leaving the dialog.
-        final activated =
-            await showLicenseDevicesDialog(context, key: key, limitReached: true);
-        if (!mounted) return;
-        if (activated) {
-          _keyController.clear();
-          Notify.message('activate-success-text'.i18n(),
-              severity: InfoBarSeverity.success);
-        }
-        break;
-    }
-  }
-
-  /// Asks the service again now, for the "Check again" on a paused licence.
-  Future<void> _recheck() async {
-    final result = await LicenseManager().revalidate();
-    if (!mounted) return;
-    if (result == LicenseActivation.network) {
-      Notify.message('activate-network-text'.i18n(),
-          severity: InfoBarSeverity.warning);
-    }
-  }
-
-  /// Re-reads the entitlement. With [askStore], also asks the Store when
-  /// this user acquired the app — the only evidence a reinstalled Store copy
-  /// has — and waits for the answer, so "Check again" reports what the
-  /// Store said rather than what it said a day ago.
-  Future<void> _loadStatus({bool askStore = false}) async {
-    setState(() {
-      _isLoading = true;
-    });
-    await LicenseManager().init();
-    if (askStore) {
-      await LicenseManager().restoreFromStore(force: true);
-    }
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-    });
-    // Only once the entitlement is known: a Pro user is shown no buy card,
-    // so there is no price to quote and nothing to fetch for them.
-    if (!LicenseManager().isPro) await _loadQuote();
-  }
-
-  /// Whether the quote has been asked for; once is enough per visit, and
-  /// "Check again" re-reads the entitlement without re-asking for prices.
-  bool _quoteRequested = false;
-
-  /// The live prices, in this machine's currency. Never throws and never
-  /// leaves the card empty: the service answers with the last document it
-  /// fetched, or the compiled-in dollars, when the website is unreachable.
-  Future<void> _loadQuote() async {
-    if (_quoteRequested) return;
-    _quoteRequested = true;
-    final quote = await PricingService().quote();
-    final lastDay = await quote.sale?.finalDayText(numberLocale) ?? '';
-    if (!mounted) return;
-    setState(() {
-      _quote = quote;
-      _saleLastDay = lastDay;
-    });
-  }
-
-  /// What a website route is sold at right now: the live quote, or the
-  /// compiled-in dollars until one arrives. Null for the Store, whose own
-  /// page shows the price.
-  LocalizedPrice? _quotedPrice(PurchaseRoute route) {
-    final lookupKey = route.lookupKey;
-    if (lookupKey == null) return null;
-    return _quote[lookupKey] ?? PricingQuote.bundled()[lookupKey];
-  }
-
-  /// The price line for one card: the live quote for a website route, the
-  /// fixed copy for the Store.
-  String _priceLine(PurchaseRoute route) {
-    if (route.lookupKey == null) return route.priceKey.i18n();
-    return route.priceKey.i18n([_quotedPrice(route)?.text ?? '']);
-  }
-
-  /// What a website route costs while a sale covers it, or null. The
-  /// website's buy page applies the discount at checkout on its own.
-  LocalizedPrice? _salePrice(PurchaseRoute route) {
-    final lookupKey = route.lookupKey;
-    if (lookupKey == null) return null;
-    return _quote.salePriceOf(lookupKey);
-  }
-
-  Future<void> _openBuyPage(PurchaseRoute route) async {
-    // Before the launch, not after: the Store and the website are counted
-    // the same way whether or not the handover works, and a throw below
-    // must not lose the click.
-    final price = _salePrice(route) ?? _quotedPrice(route);
-    plausible.event(name: 'license_buy_clicked', props: {
-      'route': route.id.name,
-      'host': _isApple ? 'macos' : 'windows',
-      // What the buyer was quoted, so a click can be set against the
-      // price and the currency it was made at — and a price change can be
-      // read off the clicks rather than guessed from the calendar.
-      if (price != null) 'currency': price.currency,
-      if (price != null) 'amount': '${price.amount}',
-      if (_salePrice(route) != null) 'sale': _quote.sale!.id,
-    });
-
-    // No canLaunchUrl gate: on Windows it reports false for perfectly
-    // launchable https URLs, which silently disabled the one thing this
-    // screen asks the user to do (audit PS-07).
-    try {
-      await launchUrl(Uri.parse(route.url),
-          mode: LaunchMode.externalApplication);
-    } catch (_) {}
   }
 
   @override
@@ -249,7 +64,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
       value: LicenseManager(),
       child: Consumer<LicenseManager>(
         builder: (context, manager, _) {
-          if (_isLoading) {
+          if (_session.loading) {
             return const Center(child: ProgressRing());
           }
 
@@ -295,7 +110,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
                             // Pro — the Store, and the website for buyers who
                             // would rather skip it — so this is a list, not a
                             // single card.
-                            for (final entry in _routes.asMap().entries) ...[
+                            for (final entry in _session.routes.asMap().entries) ...[
                               _buildBuySection(entry.value,
                                   leading: entry.key == 0),
                               const SizedBox(height: 20),
@@ -330,45 +145,23 @@ class _LicenseScreenState extends State<LicenseScreen> {
     );
   }
 
-  /// Why a stored key stopped unlocking Pro, and the one thing to do about
-  /// it. Pausing after the offline grace is never presented as a loss:
-  /// nothing the user made goes anywhere, Pro simply waits for a check-in.
   Widget _buildKeyIssue(LicenseManager manager) {
     final issue = manager.keyIssue;
-    final String title;
-    final String body;
-    Widget? action;
-    switch (issue) {
-      case LicenseKeyIssue.paused:
-        title = 'license-paused-title'.i18n();
-        body = 'license-paused-text'
-            .i18n(['${LicenseManager.offlineGrace.inDays}']);
-        action = Button(
+    final (title, body) = licenseIssueText(issue);
+    final action = switch (issue) {
+      LicenseKeyIssue.paused => Button(
           key: const ValueKey('test-license-paused-recheck'),
-          onPressed: _recheck,
+          onPressed: _session.recheck,
           child: Text('restore-check-text'.i18n()),
-        );
-        break;
-      case LicenseKeyIssue.deviceLimit:
-        title = 'licensedevices-limit-title'.i18n();
-        body = 'license-limit-lost-text'.i18n();
-        action = Button(
+        ),
+      LicenseKeyIssue.deviceLimit => Button(
           key: const ValueKey('test-license-issue-devices'),
           onPressed: () => showLicenseDevicesDialog(context,
               key: manager.licenseKey, limitReached: true),
           child: Text('licensedevices-manage-btn'.i18n()),
-        );
-        break;
-      case LicenseKeyIssue.deactivated:
-        title = 'license-deactivated-title'.i18n();
-        body = 'license-deactivated-text'.i18n();
-        break;
-      case LicenseKeyIssue.invalid:
-      case LicenseKeyIssue.none:
-        title = 'license-invalid-title'.i18n();
-        body = 'license-invalid-text'.i18n();
-        break;
-    }
+        ),
+      _ => null,
+    };
     return InfoBar(
       key: ValueKey('test-license-issue-${issue.name}'),
       title: Text(title),
@@ -384,7 +177,6 @@ class _LicenseScreenState extends State<LicenseScreen> {
   /// "Devices: 2 of 3" with the way into the list, for a key-licensed Pro
   /// install.
   Widget _buildDevicesCard(LicenseManager manager) {
-    final limit = manager.deviceLimit;
     return Card(
       padding: const EdgeInsets.all(20),
       borderRadius: BorderRadius.circular(10),
@@ -401,10 +193,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
                         fontSize: 16, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
                 Text(
-                  limit > 0
-                      ? 'licensedevices-count-text'
-                          .i18n(['${manager.devicesUsed}', '$limit'])
-                      : 'licensedevices-hint-text'.i18n(),
+                  licenseDevicesText(manager),
                   key: const ValueKey('test-license-devices-count'),
                   style: TextStyle(
                       fontSize: 13, color: secondaryTextColor(context)),
@@ -438,28 +227,12 @@ class _LicenseScreenState extends State<LicenseScreen> {
         const SizedBox(width: 8),
         Button(
           key: const ValueKey('test-license-recheck'),
-          onPressed: () async {
-            await _loadStatus(askStore: true);
-            if (!mounted) return;
-            Notify.message(
-                LicenseManager().isPro
-                    ? 'restore-found-text'.i18n()
-                    : restoreNotFoundKeyFor(storeSellsPro: _storeSellsPro)
-                        .i18n(),
-                severity: LicenseManager().isPro
-                    ? InfoBarSeverity.success
-                    : InfoBarSeverity.warning);
-          },
+          onPressed: _session.restore,
           child: Text('restore-check-text'.i18n()),
         ),
         const SizedBox(width: 8),
         HyperlinkButton(
-          onPressed: () async {
-            try {
-              await launchUrl(Uri.parse(githubIssues),
-                  mode: LaunchMode.externalApplication);
-            } catch (_) {}
-          },
+          onPressed: _session.openSupport,
           child: Text('restore-support-text'.i18n()),
         ),
       ],
@@ -564,14 +337,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  isPro
-                      ? (manager.isKeyLicensed
-                          ? 'plan-key-detail'.i18n()
-                          : 'plan-store-detail'.i18n())
-                      : (isAppleHost
-                              ? 'plan-free-detail-vm'
-                              : 'plan-free-detail')
-                          .i18n(),
+                  licensePlanDetailKey(manager, apple: isAppleHost).i18n(),
                   style: const TextStyle(fontSize: 14, height: 1.4),
                 ),
                 if (manager.isKeyLicensed && manager.licenseKey != null) ...[
@@ -604,7 +370,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
   /// with.
   Widget _buildBuySection(PurchaseRoute route, {required bool leading}) {
     final isStore = route.id == PurchaseRouteId.store;
-    final salePrice = _salePrice(route);
+    final salePrice = _session.salePrice(route);
     return Card(
       padding: const EdgeInsets.all(20),
       borderRadius: BorderRadius.circular(10),
@@ -627,12 +393,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
           // buyer's own currency itself.
           if (salePrice != null) ...[
             Text(
-              [
-                'sale-applied-text'
-                    .i18n([_quote.sale!.name, _quote.sale!.percentText]),
-                if (_saleLastDay.isNotEmpty)
-                  'sale-ends-text'.i18n([_saleLastDay]),
-              ].join(' '),
+              _session.saleLine,
               key: const ValueKey('test-license-sale'),
               style: TextStyle(
                   fontSize: 13,
@@ -643,7 +404,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
             Text.rich(
               TextSpan(children: [
                 TextSpan(
-                  text: _quotedPrice(route)?.text ?? '',
+                  text: _session.quotedPrice(route)?.text ?? '',
                   style: TextStyle(
                       fontWeight: FontWeight.normal,
                       color: secondaryTextColor(context),
@@ -659,7 +420,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
             ),
           ] else
             Text(
-              _priceLine(route),
+              _session.priceLine(route),
               key: ValueKey(
                   leading ? 'test-license-price' : 'test-license-web-price'),
               style:
@@ -672,7 +433,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
               key: ValueKey(leading
                   ? 'test-license-store-button'
                   : 'test-license-web-buy-button'),
-              onPressed: () => _openBuyPage(route),
+              onPressed: () => _session.openBuyPage(route),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
@@ -712,7 +473,8 @@ class _LicenseScreenState extends State<LicenseScreen> {
           const SizedBox(height: 4),
           Text(
             activateDetailKeyFor(
-                    apple: _isApple, storeSellsPro: _storeSellsPro)
+                    apple: _session.apple,
+                    storeSellsPro: _session.storeSellsPro)
                 .i18n(),
             style: TextStyle(fontSize: 13, color: secondaryTextColor(context)),
           ),
@@ -722,16 +484,16 @@ class _LicenseScreenState extends State<LicenseScreen> {
               Expanded(
                 child: TextBox(
                   key: const ValueKey('test-license-key-field'),
-                  controller: _keyController,
+                  controller: _session.key,
                   placeholder: 'WSLM-XXXXX-XXXXX-XXXXX-XXXXX',
-                  onSubmitted: (_) => _activate(),
+                  onSubmitted: (_) => _session.activate(),
                 ),
               ),
               const SizedBox(width: 8),
               FilledButton(
                 key: const ValueKey('test-license-activate'),
-                onPressed: _isActivating ? null : _activate,
-                child: _isActivating
+                onPressed: _session.activating ? null : _session.activate,
+                child: _session.activating
                     ? const SizedBox(
                         width: 16, height: 16, child: ProgressRing(strokeWidth: 2))
                     : Text('activate-btn'.i18n()),
@@ -751,31 +513,6 @@ class _LicenseScreenState extends State<LicenseScreen> {
 
   Widget _buildComparisonTable() {
     final accent = FluentTheme.of(context).accentColor;
-    // Each row: [i18n key, included in Free, included in Pro].
-    final rows = <List<Object>>[
-      // On macOS the free tier manages native VMs, and the AI Workspace
-      // (a WSL-only feature) must not be sold there.
-      [
-        isAppleHost
-            ? 'core-vm-management-feature'
-            : 'core-wsl-management-feature',
-        true,
-        true
-      ],
-      ['ai-config-assistant-feature', false, true],
-      // "Smart Recommendations" and "Script Generation" are gone: the first
-      // ships in the free tier and the second does not exist anywhere in the
-      // app, so both rows were selling something other than what Pro is
-      // (audit PS-01).
-      ['error-diagnosis-feature', false, true],
-      // Listed on every host: AppleVmApi sets `aiWorkspace: true`, so the Mac
-      // build does ship it. Hiding the row here sold macOS buyers a Pro tier
-      // with a feature missing that they were in fact paying for.
-      ['ai-workspace-feature', false, true],
-      ['mcp-server-feature', false, true],
-      ['web-dashboard-feature', false, true],
-    ];
-
     const columnWidth = 64.0;
     Widget cell(bool included) => SizedBox(
           width: columnWidth,
@@ -841,18 +578,18 @@ class _LicenseScreenState extends State<LicenseScreen> {
                   ],
                 ),
               ),
-              for (final row in rows)
+              for (final (feature, free) in planFeatures(apple: isAppleHost))
                 Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text((row[0] as String).i18n(),
+                        child: Text(feature.i18n(),
                             style: const TextStyle(fontSize: 12)),
                       ),
-                      cell(row[1] as bool),
-                      cell(row[2] as bool),
+                      cell(free),
+                      cell(true),
                     ],
                   ),
                 ),

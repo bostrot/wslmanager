@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/community_scripts.dart';
@@ -8,14 +6,12 @@ import 'package:wsl2distromanager/components/busy_button.dart';
 import 'package:wsl2distromanager/components/error_view.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
-import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/snippets/community_catalogue.dart';
 import 'package:wsl2distromanager/dialogs/info_dialog.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
-/// Test seam: replaces the catalogue service (and its network).
-CommunityScripts Function() communityScriptsBuilder = () => CommunityScripts();
-
-enum ScriptSort { name, updated }
+export 'package:wsl2distromanager/components/snippets/community_catalogue.dart'
+    show communityScriptsBuilder, ScriptSort;
 
 /// The community script browser.
 ///
@@ -30,140 +26,23 @@ class CommunityPage extends StatefulWidget {
 }
 
 class _CommunityPageState extends State<CommunityPage> {
-  late final CommunityScripts _service;
-  late Future<List<CommunityScript>> _future;
-
-  final List<CommunityScript> _scripts = [];
-  final Set<String> _selected = {};
-  Set<String> _installed = {};
-
-  String _search = '';
-  String _distro = '';
-  ScriptSort _sort = ScriptSort.name;
-  bool _hideInstalled = false;
-
-  bool _downloading = false;
-  int _done = 0;
-  String _loadError = '';
+  final _catalogue = CommunityCatalogue();
 
   @override
   void initState() {
     super.initState();
     plausible.event(page: 'community_scripts');
-    _service = communityScriptsBuilder();
-    _installed = CommunityScripts.installedNames();
-    _future = _load();
+    _catalogue.addListener(_changed);
   }
 
-  Future<List<CommunityScript>> _load({bool force = false}) async {
-    try {
-      final scripts = await _service.list(force: force);
-      _scripts
-        ..clear()
-        ..addAll(scripts);
-      // Dates arrive after the list is already on screen: the catalogue is
-      // useful without them, and they cost one request each.
-      unawaited(_service.loadUpdatedDates(scripts).then((_) {
-        if (mounted) setState(() {});
-      }));
-      return scripts;
-    } catch (err) {
-      _loadError = err.toString();
-      rethrow;
-    }
+  void _changed() {
+    if (mounted) setState(() {});
   }
 
-  void _refresh() {
-    CommunityScripts.clearCache();
-    setState(() {
-      _loadError = '';
-      _selected.clear();
-      _future = _load(force: true);
-    });
-  }
-
-  /// Every distro named by any script, for the filter.
-  List<String> get _distroOptions {
-    final all = <String>{};
-    for (final script in _scripts) {
-      all.addAll(script.distros);
-    }
-    final sorted = all.toList()..sort();
-    return sorted;
-  }
-
-  List<CommunityScript> get _visible {
-    final needle = _search.trim().toLowerCase();
-    final list = _scripts.where((script) {
-      if (_hideInstalled && _installed.contains(script.name)) return false;
-      if (_distro.isNotEmpty &&
-          !script.distros.any((d) => d.toLowerCase() == _distro.toLowerCase())) {
-        return false;
-      }
-      if (needle.isEmpty) return true;
-      return script.name.toLowerCase().contains(needle) ||
-          script.description.toLowerCase().contains(needle) ||
-          script.author.toLowerCase().contains(needle);
-    }).toList();
-
-    list.sort((a, b) {
-      if (_sort == ScriptSort.updated) {
-        final da = a.updatedAt, db = b.updatedAt;
-        // Unknown dates sort last rather than jumbling in among real ones.
-        if (da == null && db == null) return a.name.compareTo(b.name);
-        if (da == null) return 1;
-        if (db == null) return -1;
-        return db.compareTo(da);
-      }
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-    return list;
-  }
-
-  Future<void> _install() async {
-    if (_downloading || _selected.isEmpty) return;
-    final chosen =
-        _scripts.where((script) => _selected.contains(script.name)).toList();
-    setState(() {
-      _downloading = true;
-      _done = 0;
-    });
-
-    for (final script in chosen) {
-      try {
-        await _service.install(script);
-      } catch (err) {
-        if (!mounted) return;
-        setState(() => _downloading = false);
-        Notify.message('${'snippetdownloadfailed-text'.i18n()} $err',
-            severity: InfoBarSeverity.error);
-        return;
-      }
-      if (!mounted) return;
-      setState(() => _done++);
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _downloading = false;
-      _installed = CommunityScripts.installedNames();
-      _selected.clear();
-    });
-    Notify.message('snippetsdownloaded-text'.i18n(),
-        severity: InfoBarSeverity.success);
-  }
-
-  /// "3 days ago" / "2 months ago" — relative beats an absolute date here,
-  /// where the question is "is this still maintained".
-  String _relativeDate(DateTime date) {
-    final days = DateTime.now().difference(date).inDays;
-    if (days <= 0) return 'updatedtoday-text'.i18n();
-    if (days == 1) return 'updatedyesterday-text'.i18n();
-    if (days < 30) return 'updateddaysago-text'.i18n(['$days']);
-    if (days < 365) {
-      return 'updatedmonthsago-text'.i18n(['${(days / 30).floor()}']);
-    }
-    return 'updatedyearsago-text'.i18n(['${(days / 365).floor()}']);
+  @override
+  void dispose() {
+    _catalogue.dispose();
+    super.dispose();
   }
 
   @override
@@ -185,7 +64,7 @@ class _CommunityPageState extends State<CommunityPage> {
                   key: const ValueKey('test-community-refresh'),
                   label: 'refresh-text'.i18n(),
                   icon: FluentIcons.refresh,
-                  onPressed: _downloading ? null : _refresh,
+                  onPressed: _catalogue.downloading ? null : _catalogue.refresh,
                 ),
               ],
             ),
@@ -198,16 +77,15 @@ class _CommunityPageState extends State<CommunityPage> {
           ],
         ),
       ),
-      content: FutureBuilder<List<CommunityScript>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+      content: Builder(
+        builder: (context) {
+          if (_catalogue.loading) {
             return const Center(child: ProgressRing());
           }
-          if (snapshot.hasError) {
+          if (_catalogue.loadError != null) {
             return _errorState(context);
           }
-          final visible = _visible;
+          final visible = _catalogue.visible;
           if (visible.isEmpty) {
             return Center(
               child: Text('noresultsfound-text'.i18n(),
@@ -253,25 +131,25 @@ class _CommunityPageState extends State<CommunityPage> {
               padding: EdgeInsets.only(left: 8.0),
               child: Icon(FluentIcons.search, size: 12),
             ),
-            onChanged: (value) => setState(() => _search = value),
+            onChanged: (value) => _catalogue.search = value,
           ),
         ),
         const SizedBox(width: 10),
         ComboBox<String>(
           key: const ValueKey('test-community-distro'),
-          value: _distro,
+          value: _catalogue.distro,
           placeholder: Text('alldistros-text'.i18n()),
           items: [
             ComboBoxItem(value: '', child: Text('alldistros-text'.i18n())),
-            for (final distro in _distroOptions)
+            for (final distro in _catalogue.distroOptions)
               ComboBoxItem(value: distro, child: Text(distro)),
           ],
-          onChanged: (value) => setState(() => _distro = value ?? ''),
+          onChanged: (value) => _catalogue.distro = value ?? '',
         ),
         const SizedBox(width: 10),
         ComboBox<ScriptSort>(
           key: const ValueKey('test-community-sort'),
-          value: _sort,
+          value: _catalogue.sort,
           items: [
             ComboBoxItem(
                 value: ScriptSort.name, child: Text('sortbyname-text'.i18n())),
@@ -280,13 +158,13 @@ class _CommunityPageState extends State<CommunityPage> {
                 child: Text('sortbyupdated-text'.i18n())),
           ],
           onChanged: (value) =>
-              setState(() => _sort = value ?? ScriptSort.name),
+              _catalogue.sort = value ?? ScriptSort.name,
         ),
         const SizedBox(width: 10),
         Checkbox(
-          checked: _hideInstalled,
+          checked: _catalogue.hideInstalled,
           onChanged: (value) =>
-              setState(() => _hideInstalled = value ?? false),
+              _catalogue.hideInstalled = value ?? false,
           content: Text('hideinstalled-text'.i18n()),
         ),
       ],
@@ -294,8 +172,8 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   Widget _scriptCard(BuildContext context, CommunityScript script) {
-    final installed = _installed.contains(script.name);
-    final selected = _selected.contains(script.name);
+    final installed = _catalogue.isInstalled(script);
+    final selected = _catalogue.selected.contains(script.name);
     final accent = FluentTheme.of(context).accentColor;
 
     // HoverButton, not GestureDetector: a card is the only way to select a
@@ -304,9 +182,7 @@ class _CommunityPageState extends State<CommunityPage> {
     return HoverButton(
       onPressed: installed
           ? null
-          : () => setState(() {
-                if (!_selected.remove(script.name)) _selected.add(script.name);
-              }),
+          : () => _catalogue.toggle(script),
       builder: (context, states) => FocusBorder(
         focused: states.isFocused,
         child: Container(
@@ -380,7 +256,7 @@ class _CommunityPageState extends State<CommunityPage> {
                 const SizedBox(width: 8),
                 if (script.updatedAt != null)
                   Text(
-                    _relativeDate(script.updatedAt!),
+                    relativeDate(script.updatedAt!),
                     style: TextStyle(
                         fontSize: 11, color: secondaryTextColor(context)),
                   )
@@ -424,12 +300,12 @@ class _CommunityPageState extends State<CommunityPage> {
             const SizedBox(height: 10),
             Button(
               key: const ValueKey('test-community-retry'),
-              onPressed: _refresh,
+              onPressed: _catalogue.refresh,
               child: Text('retry-text'.i18n()),
             ),
-            if (_loadError.isNotEmpty) ...[
+            if (_catalogue.loadError?.isNotEmpty ?? false) ...[
               const SizedBox(height: 8),
-              ErrorDetails(details: _loadError),
+              ErrorDetails(details: _catalogue.loadError!),
             ],
           ],
         ),
@@ -444,30 +320,30 @@ class _CommunityPageState extends State<CommunityPage> {
         children: [
           ClickableUrl(
             clickEvent: "community_actions_url_clicked",
-            url: 'https://github.com/bostrot/wsl-scripts#contribute',
+            url: communityContributeUrl,
             text: 'shareyourquickaction-text'.i18n(),
           ),
           const Spacer(),
-          if (_downloading)
+          if (_catalogue.downloading)
             Padding(
               padding: const EdgeInsets.only(right: 12.0),
               child: Text(
                 'downloadingsnippets-text'
-                    .i18n(['${_done + 1}', '${_selected.length}']),
+                    .i18n(['${_catalogue.done + 1}', '${_catalogue.selected.length}']),
                 key: const ValueKey('test-community-progress'),
                 style:
                     TextStyle(fontSize: 12, color: secondaryTextColor(context)),
               ),
             )
-          else if (_selected.isNotEmpty)
+          else if (_catalogue.selected.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: 12.0),
-              child: Text('nselected-text'.i18n(['${_selected.length}']),
+              child: Text('nselected-text'.i18n(['${_catalogue.selected.length}']),
                   style: TextStyle(
                       fontSize: 12, color: secondaryTextColor(context))),
             ),
           Button(
-            onPressed: _downloading ? null : () => router.pop(),
+            onPressed: _catalogue.downloading ? null : () => router.pop(),
             child: Text('close-text'.i18n()),
           ),
           const SizedBox(width: 8),
@@ -476,8 +352,8 @@ class _CommunityPageState extends State<CommunityPage> {
             filled: true,
             label: 'download-text'.i18n(),
             busyLabel: 'downloading-text'.i18n(),
-            busy: _downloading,
-            onPressed: (_downloading || _selected.isEmpty) ? null : _install,
+            busy: _catalogue.downloading,
+            onPressed: (_catalogue.downloading || _catalogue.selected.isEmpty) ? null : _catalogue.installSelected,
           ),
         ],
       ),

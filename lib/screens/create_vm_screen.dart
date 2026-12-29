@@ -1,16 +1,14 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
-import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
 import 'package:wsl2distromanager/api/apple/vm_image_catalog.dart';
 import 'package:wsl2distromanager/api/recipes/recipe_catalog.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
-import 'package:wsl2distromanager/api/cloud_init.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
-import 'package:wsl2distromanager/api/wsl.dart' show formatTransferSize;
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/busy_button.dart';
 import 'package:wsl2distromanager/components/cloud_init_picker.dart';
+import 'package:wsl2distromanager/components/create_vm.dart';
 import 'package:wsl2distromanager/components/error_view.dart';
 import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/form_card.dart';
@@ -19,19 +17,13 @@ import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/suggest_on_focus.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
+export 'package:wsl2distromanager/components/create_vm.dart' show VmBootKind;
+
 /// Test seam: replaces the backend used by the page.
 AppleVmApi Function() appleVmApiBuilder = () {
   final backend = vmBackend();
   return backend is AppleVmApi ? backend : AppleVmApi();
 };
-
-/// What a new Linux VM boots from. The two are one exclusive choice on the
-/// page: a cloud image (or any raw disk image, e.g. an exported template)
-/// seeds the disk and comes up ready to use, an installer ISO is attached
-/// and the user clicks through a normal install. They used to be two
-/// free-form fields, with the catalog's cloud images listed under the
-/// installer box (bostrot/ai-tasks#5).
-enum VmBootKind { cloudImage, installerIso }
 
 /// Create-page for native VMs on macOS (Apple Virtualization framework).
 ///
@@ -126,70 +118,48 @@ class _CreateVmPageState extends State<CreateVmPage> {
     }
   }
 
-  int _intOf(TextEditingController controller, int fallback) =>
-      int.tryParse(controller.text.trim()) ?? fallback;
-
-  /// The account cloud-init will create, checked the way `useradd` would.
-  /// vmctl refuses anything else — the name reaches an ssh target and the
-  /// `.command` script Terminal opens — so say so under the field rather
-  /// than let the create fail with the helper's English-only complaint.
-  static final RegExp _guestUserPattern = RegExp(r'^[a-z_][a-z0-9_-]{0,31}$');
-
   Future<void> _create() async {
     final api = appleVmApiBuilder();
-    final name = sanitizeDistroName(_name.text.trim());
-    if (name.isEmpty) {
-      setState(() => _nameError = 'errorentername-text'.i18n());
-      return;
-    }
-    final user = _user.text.trim();
-    if (_guestOs == 'linux' &&
-        user.isNotEmpty &&
-        !_guestUserPattern.hasMatch(user)) {
-      setState(() {
-        _nameError = null;
-        _userError = 'vminvaliduser-text'.i18n();
-      });
-      return;
-    }
-    try {
-      final existing = (await api.list(true)).all;
-      if (existing.any((e) => e.toLowerCase() == name.toLowerCase())) {
-        setState(() => _nameError = 'distroexists-text'.i18n());
+    final request = VmCreateRequest(
+      name: _name.text,
+      macos: _guestOs == 'macos',
+      user: _user.text,
+      bootKind: _bootKind,
+      bootSource:
+          (_bootKind == VmBootKind.installerIso ? _iso : _image).text,
+      restoreImage: _restoreImage.text,
+      diskSize: _diskSize.text,
+      cpus: _cpus.text,
+      memory: _memory.text,
+      recipeId: _recipeId,
+      cloudInitName: _cloudInitName,
+    );
+    final problem = await checkVmCreate(api, request);
+    if (problem != null) {
+      if (problem.field == VmCreateField.cloudInit) {
+        Notify.message(problem.message, severity: InfoBarSeverity.error);
         return;
       }
-    } catch (_) {
-      // The helper may be unavailable; creation below reports that properly.
-    }
-
-    // A Linux VM with nothing to boot from boots into nothing: EFI finds no
-    // boot option and the guest powers off within seconds. Require a boot
-    // source rather than let the user create a VM that can only fail (macOS
-    // guests always install from a restore image). Only the chosen kind
-    // counts — whatever was typed under the other choice is ignored.
-    final isIso = _bootKind == VmBootKind.installerIso;
-    final bootSource = (isIso ? _iso : _image).text.trim();
-    if (_guestOs == 'linux' && bootSource.isEmpty) {
+      if (!mounted) return;
       setState(() {
-        _nameError = null;
-        _userError = null;
-        _bootSourceError = 'vmbootsourcerequired-text'.i18n();
+        switch (problem.field) {
+          case VmCreateField.name:
+            _nameError = problem.message;
+          case VmCreateField.user:
+            _nameError = null;
+            _userError = problem.message;
+          case VmCreateField.bootSource:
+            _nameError = null;
+            _userError = null;
+            _bootSourceError = problem.message;
+          case VmCreateField.cloudInit:
+            break;
+        }
       });
       return;
     }
 
-    // The picker shows "None" for a configuration deleted since it was
-    // chosen, but the choice is still held here; the Windows page refuses
-    // that create, and so does this one, rather than seed nothing in
-    // silence.
-    final cloudInit =
-        _cloudInitName.isEmpty ? null : CloudInitStore.instance.byName(_cloudInitName);
-    if (_cloudInitName.isNotEmpty && cloudInit == null) {
-      Notify.message('cloudinitmissing-text'.i18n([_cloudInitName]),
-          severity: InfoBarSeverity.error);
-      return;
-    }
-
+    if (!mounted) return;
     setState(() {
       _nameError = null;
       _userError = null;
@@ -202,128 +172,48 @@ class _CreateVmPageState extends State<CreateVmPage> {
       _creating = true;
     });
 
-    // A catalog pick downloads (or reuses) the file first; a plain path
-    // goes straight through. The catalog entry's own kind decides how the
-    // file is used (a cloud image seeds the disk, an ISO is attached), so a
-    // catalog name pasted under the wrong choice still boots correctly.
-    var isoPath = isIso ? bootSource : '';
-    var imagePath = isIso ? '' : bootSource;
-    final catalogEntry =
-        _guestOs == 'linux' ? VmImageCatalog.entryFor(bootSource) : null;
-    if (catalogEntry != null) {
-      final token = CancelSignal();
-      _cancelSignal = token;
-      try {
-        final downloadedPath = await vmImageCatalogBuilder().download(
-          catalogEntry,
-          cancelSignal: token,
-          onProgress: (received, total) {
-            if (!mounted) return;
-            setState(() {
-              _downloadFraction =
-                  total > 0 ? (received / total).clamp(0.0, 1.0) : null;
-              _downloadLabel = total > 0
-                  ? 'downloadingsized-text'.i18n([
-                      formatPercent(received / total),
-                      formatTransferSize(received),
-                      formatTransferSize(total),
-                    ])
-                  : 'downloadingsize-text'
-                      .i18n([formatTransferSize(received)]);
-            });
-          },
-        );
-        if (catalogEntry.isCloudImage) {
-          imagePath = downloadedPath;
-          isoPath = '';
-        } else {
-          isoPath = downloadedPath;
-          imagePath = '';
-        }
-      } on CancelledException {
-        Notify.message('');
-        if (mounted) setState(() => _creating = false);
-        return;
-      } catch (error) {
-        Notify.message(
-            'downloadfailedreason-text'.i18n([catalogEntry.name, '$error']),
-            severity: InfoBarSeverity.error);
-        if (mounted) setState(() => _creating = false);
-        return;
-      } finally {
-        _cancelSignal = null;
-        if (mounted) {
-          setState(() {
-            _downloadLabel = null;
-            _downloadFraction = null;
-          });
-        }
-      }
-    }
-
-    Notify.message('creatinginstance-text'.i18n([name]), loading: true);
-    try {
-      if (_guestOs == 'macos') {
-        await api.createMacosVm(
-          name,
-          restoreImagePath: _restoreImage.text.trim(),
-          diskSizeGb: _intOf(_diskSize, 64),
-          cpus: _intOf(_cpus, 4),
-          memoryGb: _intOf(_memory, 8),
-          onProgress: _reportCreateProgress,
-          onStatus: _reportCreateStatus,
-        );
+    var reason = '';
+    final result = await createVm(
+      api,
+      request,
+      onCancelable: (signal) {
+        _cancelSignal = signal;
+        if (signal != null || !mounted) return;
+        setState(() {
+          _downloadLabel = null;
+          _downloadFraction = null;
+        });
+      },
+      onDownload: (label, fraction) {
+        if (!mounted) return;
+        setState(() {
+          _downloadLabel = label;
+          _downloadFraction = fraction;
+        });
+      },
+      onProgress: _reportCreateProgress,
+      onStatus: _reportCreateStatus,
+      onError: (_, details) => reason = details,
+    );
+    if (!mounted) return;
+    if (result == VmCreateResult.created) {
+      if (router.canPop()) {
+        router.pop();
       } else {
-        await api.createLinuxVm(
-          name,
-          isoPath: isoPath,
-          imagePath: imagePath,
-          diskSizeGb: _intOf(_diskSize, 32),
-          cpus: _intOf(_cpus, 2),
-          memoryGb: _intOf(_memory, 4),
-          user: user.isEmpty ? 'user' : user,
-          // Only a cloud image reads the seed; an installer ISO does not.
-          userData: isIso ? null : cloudInit?.content,
-        );
-      }
-      if (_recipeId.isNotEmpty) {
-        // A fresh VM is not reachable yet; the recipe installs on the first
-        // run once the guest answers (home list applies pending recipes).
-        await prefs.setString('PendingRecipe_$name', _recipeId);
-      }
-      Notify.message(
-          _recipeId.isEmpty
-              ? 'vmcreated-text'.i18n([name])
-              : 'vmcreatedwithservice-text'.i18n(
-                  [name, RecipeCatalog.byId(_recipeId)?.name ?? _recipeId]),
-          severity: InfoBarSeverity.success);
-      if (mounted) {
-        if (router.canPop()) {
-          router.pop();
-        } else {
-          router.goNamed('home');
-        }
-      }
-    } catch (error) {
-      Notify.message('${'vmcreatefailed-text'.i18n([name])} $error',
-          severity: InfoBarSeverity.error);
-      if (mounted) {
-        setState(() {
-          _createError = '$error';
-          _createErrorName = name;
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _creating = false;
-          _createLabel = null;
-          _createFraction = null;
-          _createDetail = null;
-          _createPhase = null;
-        });
+        router.goNamed('home');
       }
     }
+    setState(() {
+      if (result == VmCreateResult.failed) {
+        _createError = reason;
+        _createErrorName = request.instance;
+      }
+      _creating = false;
+      _createLabel = null;
+      _createFraction = null;
+      _createDetail = null;
+      _createPhase = null;
+    });
   }
 
   /// One step the helper reported, turned into the page's progress bar and
@@ -331,7 +221,7 @@ class _CreateVmPageState extends State<CreateVmPage> {
   /// where the user necessarily waits.
   void _reportCreateProgress(VmCreateProgress update) {
     if (!mounted) return;
-    final label = _createProgressLabel(update);
+    final label = vmCreateProgressLabel(update);
     setState(() {
       // Only on a *change* of step: the line naming the restore image is
       // printed just before the download step is announced, and belongs to
@@ -354,38 +244,6 @@ class _CreateVmPageState extends State<CreateVmPage> {
     if (!mounted) return;
     setState(() => _createDetail = line);
     if (_createLabel == null) Notify.message(line, loading: true);
-  }
-
-  /// "Downloading the macOS restore image 42% (6.0 GB / 14.2 GB)" and the
-  /// like: the step in words, then whatever numbers it has.
-  static String _createProgressLabel(VmCreateProgress update) {
-    String step;
-    switch (update.phase) {
-      case VmCreatePhase.lookup:
-        step = 'vmcreatelookup-text'.i18n();
-        break;
-      case VmCreatePhase.download:
-        step = 'vmcreatedownload-text'.i18n();
-        break;
-      case VmCreatePhase.prepare:
-        step = 'vmcreateprepare-text'.i18n();
-        break;
-      case VmCreatePhase.install:
-        step = 'vmcreateinstall-text'.i18n();
-        break;
-    }
-    final fraction = update.fraction;
-    final received = update.received;
-    final total = update.total;
-    // A download the server sent no length for has bytes and no percent;
-    // saying how much has arrived still tells the user it is moving.
-    if (fraction == null) {
-      return received == null ? step : '$step ${formatTransferSize(received)}';
-    }
-    final percent = formatPercent(fraction);
-    if (received == null || total == null) return '$step $percent';
-    return '$step $percent '
-        '(${formatTransferSize(received)} / ${formatTransferSize(total)})';
   }
 
   /// The boot-source choice for a Linux guest: two radio buttons and one

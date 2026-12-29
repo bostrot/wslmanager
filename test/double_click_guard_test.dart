@@ -191,6 +191,22 @@ void main() {
     });
   }
 
+  testWidgets('a calm double click on the name starts it, two clicks do not',
+      (tester) async {
+    await show(tester);
+    final name = tester.getCenter(inRow('alpine', find.text('alpine')));
+    await click(tester, name);
+    await tester.pump(const Duration(milliseconds: 550));
+    await click(tester, name);
+    expect(backend.calls, isEmpty);
+    await wait(tester, 1);
+    await click(tester, name);
+    await tester.pump(const Duration(milliseconds: 280));
+    await click(tester, name);
+    expect(backend.calls, ['start alpine']);
+    await drain(tester);
+  });
+
   testWidgets('other rows stay usable while one starts', (tester) async {
     await show(tester);
     await click(tester, tester.getCenter(start('alpine')));

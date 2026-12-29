@@ -10,6 +10,7 @@ import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/transfer_status.dart';
 
@@ -44,31 +45,48 @@ class Templates {
     plausible.event(name: "wsl_saveastemplate");
     final target = getTemplatePath().file('$templateName.$extension');
     final api = wslApi;
+    final title = 'savingtemplate-text'.i18n([templateName]);
     if (api is WSLApi) {
       // An export only reads the distro, so stopping it is always safe.
       final cancelSignal = CancelSignal();
-      final status = TransferStatus(
-          title: 'savingtemplate-text'.i18n([templateName]),
-          cancelSignal: cancelSignal)
-        ..show();
+      final job = LongJob(
+          item: name,
+          host: wslApi.host,
+          kind: JobKind.template,
+          label: title,
+          steps: const [JobStep.export],
+          cancelSignal: cancelSignal);
+      final status =
+          TransferStatus(title: title, cancelSignal: cancelSignal, job: job);
+      longJobs.begin(job);
+      status.show();
       try {
         await api.export(name, target,
             onProgress: status.update, cancelSignal: cancelSignal);
       } on CancelledException {
+        longJobs.end(job);
         Notify.message('templatecancelled-text'.i18n([distroLabel(name)]),
             severity: InfoBarSeverity.warning);
         return;
       } catch (e) {
-        Notify.message(
-            'templatefailed-text'
-                .i18n([distroLabel(name), friendlyErrorText(e)]),
-            severity: InfoBarSeverity.error);
+        final message = 'templatefailed-text'
+            .i18n([distroLabel(name), friendlyErrorText(e)]);
+        longJobs.fail(job, message, reason: WslFailure.from(e));
+        Notify.message(message, severity: InfoBarSeverity.error);
         return;
       }
+      longJobs.end(job);
     } else {
-      Notify.message('savingtemplate-text'.i18n([templateName]),
-          loading: true);
-      await wslApi.export(name, target);
+      final job = LongJob(
+          item: name,
+          host: wslApi.host,
+          kind: JobKind.template,
+          label: title,
+          steps: const [JobStep.export]);
+      await longJobs.run(job, () {
+        job.tell(title, loading: true);
+        return wslApi.export(name, target);
+      });
     }
     templates ??= [];
     templates.add(templateName);
@@ -91,12 +109,7 @@ class Templates {
     Notify.message('creatinginstance-text'.i18n([targetName]), loading: true);
 
     try {
-      final result = await wslApi.import(
-          targetName,
-          // Another PC has a default folder of its own.
-          wslApi.isRemote ? '' : getInstancePath(targetName).path,
-          getTemplateFilePath(templateName));
-      final output = result.trim();
+      final output = await importTemplate(templateName, targetName);
       Notify.message(output.isNotEmpty ? output : 'createdinstance-text'.i18n(),
           severity: InfoBarSeverity.success);
     } catch (e) {
@@ -106,6 +119,16 @@ class Templates {
           severity: InfoBarSeverity.error);
     }
   }
+
+  /// The new instance itself, for [useTemplate] and the page that adds one.
+  /// Throws when it did not work.
+  Future<String> importTemplate(String templateName, String newName) async =>
+      (await wslApi.import(
+              newName,
+              // Another PC has a default folder of its own.
+              wslApi.isRemote ? '' : getInstancePath(newName).path,
+              getTemplateFilePath(templateName)))
+          .trim();
 
   /// Delete a template by [name] and update the SharedPreferences.
   /// [Warning] This will also delete the template file.

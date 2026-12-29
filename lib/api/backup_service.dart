@@ -48,6 +48,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:localization/localization.dart';
 import 'package:path/path.dart' as p;
 import 'package:wsl2distromanager/api/archive_file.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
@@ -264,13 +265,19 @@ class BackupService {
 
   /// Export [instances] into [directory], one archive each, plus a manifest.
   ///
-  /// Every instance is shut down first: `wsl --export` of a running distro
-  /// reads a disk that is still being written to, and a backup is the last
-  /// place to accept that risk. Failures are per instance — see the header.
+  /// Every instance is shut down when its turn comes: `wsl --export` of a
+  /// running distro reads a disk that is still being written to, and a backup
+  /// is the last place to accept that risk. One that was off at the
+  /// beginning, or has been off since, and runs at its turn was started by
+  /// somebody meanwhile: it is in use, is left alone and is named.
+  /// Failures are per instance — see the header.
+  ///
+  /// [leaveOut] is asked when the turn of an instance comes.
   Future<BackupOutcome> backup({
     required String directory,
     required List<String> instances,
     CancelSignal? cancel,
+    bool Function(String instance)? leaveOut,
     void Function(BackupStep step)? onStep,
   }) async {
     final outcome = BackupOutcome();
@@ -289,6 +296,20 @@ class BackupService {
       running = List<String>.from(instances);
     }
 
+    BackupStep step(String name, BackupStage stage, {String reason = ''}) =>
+        BackupStep(
+          instance: name,
+          index: instances.indexOf(name) + 1,
+          total: instances.length,
+          stage: stage,
+          reason: reason,
+        );
+
+    // Seen off at some point of this run.
+    final wasOff = {
+      for (final name in instances)
+        if (!running.contains(name)) name,
+    };
     final usedNames = <String>{};
     for (var i = 0; i < instances.length; i++) {
       final name = instances[i];
@@ -297,39 +318,11 @@ class BackupService {
         break;
       }
 
-      BackupStep step(BackupStage stage, {String reason = ''}) => BackupStep(
-            instance: name,
-            index: i + 1,
-            total: instances.length,
-            stage: stage,
-            reason: reason,
-          );
-
+      if (leaveOut?.call(name) ?? false) continue;
       final file = _archiveFileName(name, usedNames);
       final target = p.join(directory, file);
-      try {
-        if (running.contains(name)) {
-          onStep?.call(step(BackupStage.stopping));
-          await backend.stop(name);
-        }
-        onStep?.call(step(BackupStage.exporting));
-        await backend.export(name, target);
 
-        // An export that wrote nothing is the failure mode that hurts most
-        // here: it looks like a backup right up until the restore on the
-        // other machine, months later.
-        final written = File(target);
-        final size = written.existsSync() ? written.lengthSync() : 0;
-        if (size <= 0) throw kEmptyArchive;
-
-        entries.add(BackupEntry(
-            name: name,
-            file: file,
-            bytes: size,
-            meta: InstanceMeta.read(name).toJson()));
-        outcome.succeeded.add(name);
-        onStep?.call(step(BackupStage.done));
-      } catch (e) {
+      void failed(String reason) {
         // The backend only ever puts a complete archive at [target], so what
         // is there now is the one an earlier run made: it stays, and stays
         // listed. An empty file is no archive to anybody.
@@ -344,9 +337,47 @@ class BackupService {
         } on FileSystemException catch (_) {
           // The failure being reported is the one that matters.
         }
-        final reason = friendlyErrorReason(e);
         outcome.failed[name] = reason;
-        onStep?.call(step(BackupStage.failed, reason: reason));
+        onStep?.call(step(name, BackupStage.failed, reason: reason));
+      }
+
+      if (i > 0) {
+        try {
+          running = await backend.listRunning();
+        } catch (_) {
+          // What was known before is the best there is.
+        }
+      }
+      if (running.contains(name) && wasOff.contains(name)) {
+        failed('backupinuse-text'.i18n());
+        continue;
+      }
+      wasOff.addAll(instances.where((other) => !running.contains(other)));
+
+      try {
+        if (running.contains(name)) {
+          onStep?.call(step(name, BackupStage.stopping));
+          await backend.stop(name);
+        }
+        onStep?.call(step(name, BackupStage.exporting));
+        await backend.export(name, target);
+
+        // An export that wrote nothing is the failure mode that hurts most
+        // here: it looks like a backup right up until the restore on the
+        // other machine, months later.
+        final written = File(target);
+        final size = written.existsSync() ? written.lengthSync() : 0;
+        if (size <= 0) throw kEmptyArchive;
+
+        entries.add(BackupEntry(
+            name: name,
+            file: file,
+            bytes: size,
+            meta: InstanceMeta.read(name, backend.host).toJson()));
+        outcome.succeeded.add(name);
+        onStep?.call(step(name, BackupStage.done));
+      } catch (e) {
+        failed(friendlyErrorReason(e));
       }
     }
 
@@ -464,7 +495,7 @@ class BackupService {
         // folder that names one twice cannot import it over itself.
         existing = [...existing, entry.name];
         final meta = InstanceMeta.fromJson(entry.meta);
-        if (!meta.isEmpty) await InstanceMeta.write(entry.name, meta);
+        if (!meta.isEmpty) await InstanceMeta.write(entry.name, meta, backend.host);
         outcome.succeeded.add(entry.name);
         onStep?.call(step(BackupStage.done));
       } catch (e) {

@@ -1,24 +1,10 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:wsl2distromanager/api/containers/container_models.dart';
-import 'package:wsl2distromanager/api/containers/container_ports.dart';
 import 'package:wsl2distromanager/api/containers/container_service.dart';
-import 'package:wsl2distromanager/dialogs/create_container_dialog.dart';
 import 'package:wsl2distromanager/components/empty_state.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
-import 'package:wsl2distromanager/components/notify.dart';
-import 'package:wsl2distromanager/dialogs/base_dialog.dart';
-
-/// Everything one load of the screen needs, so a single FutureBuilder covers
-/// the three states that matter: no engine, an engine that will not answer,
-/// and a list of containers.
-class ContainerSnapshot {
-  final List<ContainerEngine> engines;
-  final List<ContainerInfo> containers;
-
-  const ContainerSnapshot({required this.engines, required this.containers});
-}
+import 'package:wsl2distromanager/components/tools/container_session.dart';
 
 /// The Containers screen.
 ///
@@ -41,178 +27,37 @@ class ContainersPage extends StatefulWidget {
 }
 
 class _ContainersPageState extends State<ContainersPage> {
-  late final ContainerService _service = widget.service ?? ContainerService();
-  late Future<ContainerSnapshot> _snapshot;
-
-  /// Containers with an action in flight, so their row's buttons stay
-  /// disabled until the engine has answered. A second click on Stop while
-  /// the first is still running makes the engine print an error about a
-  /// container that is already stopping.
-  final Set<String> _busy = {};
+  late final ContainerSession _session =
+      ContainerSession(service: widget.service, openUrl: widget.openUrl);
 
   @override
-  void initState() {
-    super.initState();
-    _snapshot = _load();
-  }
-
-  Future<ContainerSnapshot> _load() async {
-    final engines = await _service.availableEngines();
-    if (engines.isEmpty) {
-      return const ContainerSnapshot(engines: [], containers: []);
-    }
-    final containers = await _service.listAll();
-    return ContainerSnapshot(engines: engines, containers: containers);
-  }
-
-  void _reload({bool rescanEngines = false}) {
-    if (rescanEngines) _service.invalidateEngineCache();
-    if (!mounted) return;
-    setState(() {
-      _snapshot = _load();
-    });
-  }
-
-  /// Run one engine action and reload. Failures land in the status bar with
-  /// the engine's own wording — "port is already allocated" is worth reading
-  /// and a generic "action failed" is not.
-  Future<void> _act(
-    ContainerInfo container,
-    Future<void> Function() action,
-    String okMessage,
-  ) async {
-    final key = '${container.engine.executable}/${container.ref}';
-    if (_busy.contains(key)) return;
-    setState(() => _busy.add(key));
-    try {
-      await action();
-      Notify.message(okMessage);
-    } catch (e) {
-      Notify.message('$e', severity: InfoBarSeverity.error);
-    } finally {
-      if (mounted) {
-        setState(() => _busy.remove(key));
-        _reload();
-      }
-    }
-  }
-
-  Future<void> _openPort(PublishedPort port) async {
-    var opened = false;
-    try {
-      // No canLaunchUrl gate: on Windows it says false for working http URLs.
-      opened = await (widget.openUrl?.call(port.url) ??
-          launchUrl(port.url, mode: LaunchMode.externalApplication));
-    } catch (_) {}
-    if (!opened) {
-      Notify.message('openportfailed-text'.i18n(['${port.url}']),
-          severity: InfoBarSeverity.error);
-    }
-  }
-
-  /// [host] is this page's own context: `dialog()` and `showDialog` default
-  /// to the *home* screen's key, which is not mounted while this screen is
-  /// the body (audit ST-04).
-  void _showLogs(BuildContext host, ContainerInfo container) async {
-    String text;
-    try {
-      text = await _service.logs(container.engine, container.ref);
-    } catch (e) {
-      Notify.message('$e', severity: InfoBarSeverity.error);
-      return;
-    }
-    if (!mounted || !host.mounted) return;
-    showDialog(
-      context: host,
-      builder: (context) => ContentDialog(
-        key: const ValueKey('test-container-logs-dialog'),
-        constraints: const BoxConstraints(maxWidth: 720),
-        title: Text('containerlogs-text'.i18n([container.ref])),
-        content: SizedBox(
-          height: 360,
-          child: SingleChildScrollView(
-            child: SelectableText(
-              text.isEmpty ? 'nologs-text'.i18n() : text,
-              style: const TextStyle(fontFamily: 'Consolas', fontSize: 12),
-            ),
-          ),
-        ),
-        actions: [
-          Button(
-            child: Text('close-text'.i18n()),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _confirmRemove(BuildContext host, ContainerInfo container) {
-    dialog(
-      hostContext: host,
-      item: container.ref,
-      title: 'deletecontainerquestion-text'.i18n([container.ref]),
-      body: 'deletecontainerbody-text'.i18n(),
-      submitText: 'delete-text'.i18n(),
-      submitInput: false,
-      submitStyle: ButtonStyle(
-        backgroundColor: WidgetStateProperty.all(Colors.red),
-        foregroundColor: WidgetStateProperty.all(Colors.white),
-      ),
-      onSubmit: (_) async {
-        await _act(
-          container,
-          // A running container is only removed after the user asked for it
-          // by name in this dialog; without the force flag the engine would
-          // refuse and the answer would be an error nobody can act on.
-          // A paused container is refused the same way.
-          () => _service.remove(container.engine, container.ref,
-              force: container.state.isRunning ||
-                  container.state == ContainerState.paused),
-          'deletedcontainer-text'.i18n([container.ref]),
-        );
-      },
-    );
-  }
-
-  /// Open the create form, carrying the engines this screen already probed so
-  /// the dialog does not pay for a second probe.
-  void _create(BuildContext host, ContainerSnapshot data) {
-    showCreateContainerDialog(
-      host,
-      service: _service,
-      engines: data.engines,
-      active: _service.preferredEngine,
-      onCreated: _reload,
-    );
+  void dispose() {
+    _session.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     // One builder over the whole screen, not just the list: the Create button
     // is only usable once an engine has been found, and that answer arrives
-    // with the same snapshot the rows come from.
-    return FutureBuilder<ContainerSnapshot>(
+    // with the same load the rows come from.
+    return ListenableBuilder(
       key: const ValueKey('test-container-list'),
-      future: _snapshot,
-      builder: (context, snapshot) {
-        final data = snapshot.hasError ? null : snapshot.data;
-        return Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _header(context, data),
-              Expanded(child: _body(context, snapshot)),
-            ],
-          ),
-        );
-      },
+      listenable: _session,
+      builder: (context, _) => Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _header(context),
+            Expanded(child: _body(context)),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _header(BuildContext context, ContainerSnapshot? data) {
-    final canCreate = data != null && data.engines.isNotEmpty;
+  Widget _header(BuildContext context) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -236,7 +81,8 @@ class _ContainersPageState extends State<ContainersPage> {
         ),
         FilledButton(
           key: const ValueKey('test-containers-create'),
-          onPressed: canCreate ? () => _create(context, data) : null,
+          onPressed:
+              _session.canCreate ? () => _session.create(context) : null,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -249,7 +95,7 @@ class _ContainersPageState extends State<ContainersPage> {
         const SizedBox(width: 8),
         Button(
           key: const ValueKey('test-containers-refresh'),
-          onPressed: () => _reload(rescanEngines: true),
+          onPressed: () => _session.reload(rescan: true),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -263,20 +109,20 @@ class _ContainersPageState extends State<ContainersPage> {
     );
   }
 
-  Widget _body(BuildContext context, AsyncSnapshot<ContainerSnapshot> snapshot) {
-    if (snapshot.hasError) {
+  Widget _body(BuildContext context) {
+    if (_session.error != null) {
       return EmptyState(
         key: const ValueKey('test-containers-error'),
         icon: FluentIcons.error,
         title: 'containerenginefailed-text'.i18n(),
-        body: '${snapshot.error}',
+        body: '${_session.error}',
       );
     }
-    final data = snapshot.data;
-    if (data == null) {
+    final engines = _session.engines;
+    if (engines == null) {
       return const Center(child: ProgressRing());
     }
-    if (data.engines.isEmpty) {
+    if (engines.isEmpty) {
       return EmptyState(
         key: const ValueKey('test-containers-no-engine'),
         icon: FluentIcons.blocked,
@@ -284,7 +130,8 @@ class _ContainersPageState extends State<ContainersPage> {
         body: 'nocontainerenginehint-text'.i18n(),
       );
     }
-    if (data.containers.isEmpty) {
+    final containers = _session.containers;
+    if (containers.isEmpty) {
       return EmptyState(
         key: const ValueKey('test-containers-empty'),
         icon: FluentIcons.package,
@@ -293,63 +140,24 @@ class _ContainersPageState extends State<ContainersPage> {
       );
     }
     return ListView.builder(
-      itemCount: data.containers.length,
-      itemBuilder: (context, index) => _row(context, data.containers[index]),
+      itemCount: containers.length,
+      itemBuilder: (context, index) => _row(context, containers[index]),
     );
   }
 
-  /// Running and stopped cover most rows; a container the engine keeps
-  /// restarting, or one that is paused, used to read as plainly "running".
-  String _stateLabel(ContainerState state) {
-    switch (state) {
-      case ContainerState.restarting:
-        return 'restarting-text'.i18n();
-      case ContainerState.paused:
-        return 'paused-text'.i18n();
-      default:
-        return (state.isRunning ? 'running-text' : 'stopped-text').i18n();
-    }
-  }
-
-  String _healthLabel(ContainerHealth health) {
-    switch (health) {
-      case ContainerHealth.healthy:
-        return 'healthy-text'.i18n();
-      case ContainerHealth.unhealthy:
-        return 'unhealthy-text'.i18n();
-      case ContainerHealth.starting:
-        return 'healthstarting-text'.i18n();
-      case ContainerHealth.none:
-        return '';
-    }
-  }
-
-  /// The colour that answers "is this one broken" before any text is read,
-  /// on the same scale as the Kubernetes rows: red for a failing health
-  /// check, amber for anything in between, green for running, grey for off.
   Color _stateColor(BuildContext context, ContainerInfo container) {
     final brightness = FluentTheme.of(context).brightness;
-    if (container.health == ContainerHealth.unhealthy ||
-        container.state == ContainerState.dead) {
-      return destructiveColor(context);
-    }
-    if (container.health == ContainerHealth.starting ||
-        container.state == ContainerState.restarting ||
-        container.state == ContainerState.paused) {
-      return Colors.orange.defaultBrushFor(brightness);
-    }
-    if (container.state.isRunning) {
-      return Colors.green.defaultBrushFor(brightness);
-    }
-    return disabledTextColor(context);
+    return switch (ContainerSession.lookOf(container)) {
+      ContainerLook.bad => destructiveColor(context),
+      ContainerLook.between => Colors.orange.defaultBrushFor(brightness),
+      ContainerLook.good => Colors.green.defaultBrushFor(brightness),
+      ContainerLook.off => disabledTextColor(context),
+    };
   }
 
   Widget _row(BuildContext context, ContainerInfo container) {
-    final busy = _busy.contains('${container.engine.executable}/${container.ref}');
+    final busy = _session.isBusy(container);
     final running = container.state.isRunning;
-    // The engines refuse `start` for a paused container, so its toggle
-    // resumes it instead.
-    final paused = container.state == ContainerState.paused;
     // Image, engine and ports say which of two same-named containers this is;
     // the state word is in the header where the eye already is. The engine's
     // own status goes last: "Restarting (1) 4 seconds ago" or "Exited (137)"
@@ -360,11 +168,7 @@ class _ContainersPageState extends State<ContainersPage> {
       if (container.ports.isNotEmpty) container.ports,
       container.status,
     ].where((part) => part.isNotEmpty).join(' · ');
-    final health = container.health;
-    final headline = [
-      _stateLabel(container.state),
-      if (health != ContainerHealth.none) _healthLabel(health),
-    ].join(' · ');
+    final headline = ContainerSession.stateLabel(container);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0),
@@ -405,47 +209,19 @@ class _ContainersPageState extends State<ContainersPage> {
           children: [
             Button(
               key: ValueKey('test-container-toggle-${container.ref}'),
-              onPressed: busy
-                  ? null
-                  : () => _act(
-                        container,
-                        () => running
-                            ? _service.stop(container.engine, container.ref)
-                            : paused
-                                ? _service.unpause(
-                                    container.engine, container.ref)
-                                : _service.start(
-                                    container.engine, container.ref),
-                        (running
-                                ? 'stoppedcontainer-text'
-                                : paused
-                                    ? 'resumedcontainer-text'
-                                    : 'startedcontainer-text')
-                            .i18n([container.ref]),
-                      ),
+              onPressed: busy ? null : () => _session.toggle(container),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(running ? FluentIcons.stop : FluentIcons.play),
                   const SizedBox(width: 10),
-                  Text((running
-                          ? 'stop-text'
-                          : paused
-                              ? 'resume-text'
-                              : 'start-text')
-                      .i18n()),
+                  Text(ContainerSession.toggleLabel(container)),
                 ],
               ),
             ),
             Button(
               key: ValueKey('test-container-restart-${container.ref}'),
-              onPressed: busy
-                  ? null
-                  : () => _act(
-                        container,
-                        () => _service.restart(container.engine, container.ref),
-                        'restartedcontainer-text'.i18n([container.ref]),
-                      ),
+              onPressed: busy ? null : () => _session.restart(container),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -455,29 +231,26 @@ class _ContainersPageState extends State<ContainersPage> {
                 ],
               ),
             ),
-            // Nothing listens behind a stopped or paused container's ports.
-            if (running)
-              for (final port in publishedPorts(container.ports,
-                  remoteHost: _service.remoteHost))
-                Tooltip(
-                  message: '${port.url}',
-                  child: Button(
-                    key: ValueKey(
-                        'test-container-open-${container.ref}-${port.hostPort}'),
-                    onPressed: busy ? null : () => _openPort(port),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(FluentIcons.open_in_new_window),
-                        const SizedBox(width: 10),
-                        Text('openport-text'.i18n(['${port.hostPort}'])),
-                      ],
-                    ),
+            for (final port in _session.portsOf(container))
+              Tooltip(
+                message: '${port.url}',
+                child: Button(
+                  key: ValueKey(
+                      'test-container-open-${container.ref}-${port.hostPort}'),
+                  onPressed: busy ? null : () => _session.openPort(port),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(FluentIcons.open_in_new_window),
+                      const SizedBox(width: 10),
+                      Text('openport-text'.i18n(['${port.hostPort}'])),
+                    ],
                   ),
                 ),
+              ),
             Button(
               key: ValueKey('test-container-logs-${container.ref}'),
-              onPressed: busy ? null : () => _showLogs(context, container),
+              onPressed: busy ? null : () => _session.showLogs(context, container),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -492,7 +265,7 @@ class _ContainersPageState extends State<ContainersPage> {
               style: ButtonStyle(
                 foregroundColor: WidgetStateProperty.all(destructiveColor(context)),
               ),
-              onPressed: busy ? null : () => _confirmRemove(context, container),
+              onPressed: busy ? null : () => _session.confirmRemove(context, container),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

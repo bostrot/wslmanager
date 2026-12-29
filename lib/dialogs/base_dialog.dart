@@ -50,6 +50,20 @@ dialog({
       // the page underneath as well.
       var closed = false;
       return StatefulBuilder(builder: (context, setState) {
+        void submit() {
+          if (closed) return;
+          final message = validateInput?.call(controller.text);
+          if (message != null) {
+            setState(() => validation = message);
+            return;
+          }
+          closed = true;
+          Navigator.pop(context);
+          if (onSubmit != null) {
+            onSubmit(controller.text);
+          }
+        }
+
         return ContentDialog(
           constraints: const BoxConstraints(maxHeight: 500.0, maxWidth: 500.0),
           title: centerText ? Center(child: Text(title)) : Text(title),
@@ -75,6 +89,8 @@ dialog({
                           autofocus: true,
                           controller: controller,
                           placeholder: placeholder,
+                          onSubmitted:
+                              submitText == '' ? null : (_) => submit(),
                           onChanged: (_) {
                             if (validation != null) {
                               setState(() => validation = null);
@@ -103,19 +119,7 @@ dialog({
             submitText != ''
                 ? FilledButton(
                     style: submitStyle,
-                    onPressed: () {
-                      if (closed) return;
-                      final message = validateInput?.call(controller.text);
-                      if (message != null) {
-                        setState(() => validation = message);
-                        return;
-                      }
-                      closed = true;
-                      Navigator.pop(context);
-                      if (onSubmit != null) {
-                        onSubmit(controller.text);
-                      }
-                    },
+                    onPressed: submit,
                     child: Text(submitText))
                 : Container(),
             // The safe action takes the initial focus. This dialog confirms

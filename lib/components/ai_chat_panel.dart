@@ -31,10 +31,10 @@ import 'package:wsl2distromanager/api/quick_actions.dart';
 import 'package:wsl2distromanager/api/sandbox_service.dart';
 import 'package:wsl2distromanager/api/todo_store.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
-import 'package:wsl2distromanager/components/beta_badge.dart';
-import 'package:wsl2distromanager/components/named_button.dart';
+import 'package:wsl2distromanager/components/ai_chat_look.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
+import 'package:wsl2distromanager/components/settings/open_settings.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
 class AiChatPanel extends StatefulWidget {
@@ -80,20 +80,8 @@ class AiChatPanel extends StatefulWidget {
   /// different heights (user-reported).
   static const double controlSize = 32;
 
-  /// The corner radius those controls share. Containers that hold one of
-  /// them (the composer card) add their inset, so the corners stay
-  /// concentric.
-  static const double controlRadius = 8;
-
-  /// Message bubbles' corner radius; the corner nearest the speaker is
-  /// tightened to [controlRadius] / 2 so the bubble points at its side.
-  static const double bubbleRadius = 12;
-
-  /// Body text in bubbles and the composer.
+  /// Body text in bubbles and the composer, in Classic.
   static const double bodyFontSize = 13;
-
-  /// Secondary text: tool chips, task rows, the run status.
-  static const double metaFontSize = 12;
 
   /// The widest the transcript and composer get when the dock is expanded.
   static const double readableWidth = 820;
@@ -103,6 +91,8 @@ class AiChatPanel extends StatefulWidget {
 }
 
 class _AiChatPanelState extends State<AiChatPanel> {
+  ChatLook get _look => ChatLook.of(context);
+
   final AiService _ai = AiService();
   final LicenseManager _license = LicenseManager();
   final TodoStore _todos = TodoStore.instance;
@@ -173,6 +163,7 @@ class _AiChatPanelState extends State<AiChatPanel> {
     setState(() => _sendFailed = false);
     _scrollToBottom();
   }
+
   List<AiMessage> get _transcript =>
       _sandbox?.history ?? _ai.conversationHistory;
 
@@ -432,21 +423,27 @@ class _AiChatPanelState extends State<AiChatPanel> {
         // buttons used to mix 12 and 14px glyphs with 4 and 8px gaps, so the
         // row looked hand-placed (user-reported).
         Container(
-          height: 48,
+          height: 48 * _look.grow,
           padding: const EdgeInsets.only(left: 14, right: 8),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: surfaceBorderColor(context),
+                color: _look.line,
                 width: 1,
               ),
             ),
           ),
           child: Row(
             children: [
-              Icon(_sandbox == null ? FluentIcons.chat : FluentIcons.cube_shape,
-                  size: 16, color: FluentTheme.of(context).accentColor),
-              const SizedBox(width: 8),
+              if (_look.titleIcon) ...[
+                Icon(
+                    _sandbox == null
+                        ? _look.icon(ChatIcon.chat)
+                        : _look.icon(ChatIcon.sandbox),
+                    size: _look.iconSize(16),
+                    color: _look.title),
+                const SizedBox(width: 8),
+              ],
               // The badge hugs the title; the leftover space sits between
               // the pair and the action buttons, not inside it. One Expanded
               // rather than a Flexible title beside a Spacer: those split the
@@ -456,20 +453,10 @@ class _AiChatPanelState extends State<AiChatPanel> {
                 child: Row(
                   children: [
                     Flexible(
-                      child: Text(
-                        _sandbox == null
-                            ? 'ai-assistant-title'.i18n()
-                            : 'sandbox-chat-title'
-                                .i18n([_shortSandboxName(_sandbox!.distro)]),
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
+                      child: _title(),
                     ),
                     const SizedBox(width: 6),
-                    const BetaBadge(),
+                    _look.badge,
                   ],
                 ),
               ),
@@ -478,9 +465,10 @@ class _AiChatPanelState extends State<AiChatPanel> {
               // it is filed under "Previous chats" (ai-tasks#104).
               if (_hasSessions)
                 _PanelIconButton(
+                  size: _look.headerButton,
                   key: const ValueKey('test-chat-new'),
                   label: 'ai-new-chat-text'.i18n(),
-                  icon: FluentIcons.add,
+                  icon: _look.icon(ChatIcon.add),
                   onPressed: (_busy || history.isEmpty) ? null : _newChat,
                 ),
               // Switch between the app assistant, sandbox sessions and the
@@ -489,14 +477,15 @@ class _AiChatPanelState extends State<AiChatPanel> {
               _sessionsButton(context),
               if (widget.onToggleExpanded != null)
                 _PanelIconButton(
+                  size: _look.headerButton,
                   key: const ValueKey('test-chat-expand'),
                   label: (widget.expanded
                           ? 'ai-chat-collapse-text'
                           : 'ai-chat-expand-text')
                       .i18n(),
                   icon: widget.expanded
-                      ? FluentIcons.back_to_window
-                      : FluentIcons.full_screen,
+                      ? _look.icon(ChatIcon.collapse)
+                      : _look.icon(ChatIcon.expand),
                   // The chrome glyphs are drawn larger in the font; 12px
                   // matches the others' optical size.
                   iconSize: 12,
@@ -508,9 +497,10 @@ class _AiChatPanelState extends State<AiChatPanel> {
               // undo, and the control stayed live over an empty history
               // (audit PS-35).
               _PanelIconButton(
+                size: _look.headerButton,
                 key: const ValueKey('test-chat-clear'),
                 label: 'clearchat-text'.i18n(),
-                icon: FluentIcons.delete,
+                icon: _look.icon(ChatIcon.clear),
                 onPressed: history.isEmpty
                     ? null
                     : () => dialog(
@@ -521,8 +511,10 @@ class _AiChatPanelState extends State<AiChatPanel> {
                           submitText: 'clear-text'.i18n(),
                           submitInput: false,
                           submitStyle: ButtonStyle(
-                            backgroundColor: WidgetStateProperty.all(Colors.red),
-                            foregroundColor: WidgetStateProperty.all(Colors.white),
+                            backgroundColor:
+                                WidgetStateProperty.all(Colors.red),
+                            foregroundColor:
+                                WidgetStateProperty.all(Colors.white),
                           ),
                           onSubmit: (_) {
                             _sandbox == null
@@ -534,9 +526,10 @@ class _AiChatPanelState extends State<AiChatPanel> {
               ),
               if (widget.onClose != null)
                 _PanelIconButton(
+                  size: _look.headerButton,
                   key: const ValueKey('test-chat-close'),
                   label: 'close-text'.i18n(),
-                  icon: FluentIcons.chrome_close,
+                  icon: _look.icon(ChatIcon.close),
                   iconSize: 12,
                   onPressed: widget.onClose,
                 ),
@@ -554,16 +547,12 @@ class _AiChatPanelState extends State<AiChatPanel> {
         if (!_ai.hasAiConfigured && _blockedReasonKey == null)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: InfoBar(
+            child: _look.notice(
               key: const ValueKey('test-aichat-needs-key'),
-              title: Text(_ai.configRequiredKey.i18n()),
+              text: _ai.configRequiredKey.i18n(),
               severity: InfoBarSeverity.info,
-              // The dock is at most 360px wide, so the sentence always wraps;
-              // the short layout's Wrap has no run spacing and put the button
-              // hard against the last line of text.
-              isLong: true,
               action: Button(
-                onPressed: () => navigateGuarded('settings'),
+                onPressed: () => openSettings('ai'),
                 child: Text('opensettings-text'.i18n()),
               ),
             ),
@@ -579,8 +568,8 @@ class _AiChatPanelState extends State<AiChatPanel> {
                       _AssistantAvatar(
                         size: 48,
                         icon: _sandbox == null
-                            ? FluentIcons.chat
-                            : FluentIcons.cube_shape,
+                            ? _look.icon(ChatIcon.chat)
+                            : _look.icon(ChatIcon.sandbox),
                       ),
                       const SizedBox(height: 12),
                       Padding(
@@ -591,9 +580,9 @@ class _AiChatPanelState extends State<AiChatPanel> {
                                   : 'sandbox-chat-hint-text')
                               .i18n(),
                           style: TextStyle(
-                            fontSize: AiChatPanel.bodyFontSize,
+                            fontSize: _look.bodySize,
                             height: 1.4,
-                            color: secondaryTextColor(context),
+                            color: _look.textQuiet,
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -649,17 +638,20 @@ class _AiChatPanelState extends State<AiChatPanel> {
         if (_blockedReasonKey != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: InfoBar(
+            child: _look.notice(
               key: const ValueKey('test-aichat-blocked'),
-              title: Text(_blockedReasonKey!.i18n()),
+              text: _blockedReasonKey!.i18n(),
               severity: InfoBarSeverity.warning,
-              isLong: true,
               onClose: _unblock,
               action: Button(
                 key: const ValueKey('test-aichat-blocked-action'),
                 onPressed: () {
                   if (_blockedRouteName == 'license') {
                     trackUpgradeClick('ai_chat');
+                  }
+                  if (_blockedRouteName == 'settings') {
+                    openSettings('ai');
+                    return;
                   }
                   navigateGuarded(_blockedRouteName!);
                 },
@@ -673,11 +665,10 @@ class _AiChatPanelState extends State<AiChatPanel> {
         if (_sendFailed)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: InfoBar(
+            child: _look.notice(
               key: const ValueKey('test-aichat-failed'),
-              title: Text('ai-error-text'.i18n()),
+              text: 'ai-error-text'.i18n(),
               severity: InfoBarSeverity.error,
-              isLong: true,
               onClose: () => setState(() => _sendFailed = false),
               action: Button(
                 key: const ValueKey('test-aichat-retry'),
@@ -716,8 +707,8 @@ class _AiChatPanelState extends State<AiChatPanel> {
                                     : "${'ai-generating-text'.i18n()} · $status",
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                    fontSize: AiChatPanel.metaFontSize,
-                                    color: secondaryTextColor(context)),
+                                    fontSize: _look.metaSize,
+                                    color: _look.textQuiet),
                               ),
                             ),
                           ),
@@ -744,13 +735,13 @@ class _AiChatPanelState extends State<AiChatPanel> {
                             buttonKey:
                                 const ValueKey('test-chat-cancel-request'),
                             label: 'ai-stop-text'.i18n(),
-                            icon: FluentIcons.stop,
+                            icon: _look.icon(ChatIcon.stop),
                             onPressed: _cancelRun,
                           )
                         : _ComposerButton(
                             buttonKey: const ValueKey('test-chat-send'),
                             label: 'ai-send-text'.i18n(),
-                            icon: FluentIcons.send,
+                            icon: _look.icon(ChatIcon.send),
                             onPressed: _inputController.text.trim().isNotEmpty
                                 ? _sendMessage
                                 : null,
@@ -763,8 +754,8 @@ class _AiChatPanelState extends State<AiChatPanel> {
                     child: Text(
                       'ai-send-hint-text'.i18n([AiChatPanel.sendModifierLabel]),
                       style: TextStyle(
-                        fontSize: 11,
-                        color: secondaryTextColor(context),
+                        fontSize: _look.smallSize,
+                        color: _look.textQuiet,
                       ),
                     ),
                   ),
@@ -801,9 +792,10 @@ class _AiChatPanelState extends State<AiChatPanel> {
     return FlyoutTarget(
       controller: _sessionsFlyout,
       child: _PanelIconButton(
+        size: _look.headerButton,
         key: const ValueKey('test-chat-sessions'),
         label: 'ai-sessions-text'.i18n(),
-        icon: FluentIcons.history,
+        icon: _look.icon(ChatIcon.history),
         onPressed: () => _sessionsFlyout.showFlyout(
           builder: (context) => _sessionsMenu(),
         ),
@@ -811,92 +803,104 @@ class _AiChatPanelState extends State<AiChatPanel> {
     );
   }
 
-  MenuFlyout _sessionsMenu() {
+  Widget _sessionsMenu() {
     final sandboxes = SandboxService().list();
     final withHistory = SandboxChat.sessions().toSet();
     final previous = _hasSessions ? _sessions.list() : const <AiChatSession>[];
-    return MenuFlyout(
-      items: [
+    return _look.menu([
+      MenuFlyoutItem(
+        selected: _sandbox == null,
+        leading: _sandbox == null
+            ? Icon(_look.icon(ChatIcon.selected), size: _look.iconSize(12))
+            : const SizedBox.square(dimension: 12.0),
+        text: Text('ai-assistant-title'.i18n()),
+        onPressed: () => GlobalVariable.sandboxChat.value = null,
+      ),
+      if (sandboxes.isNotEmpty) const MenuFlyoutSeparator(),
+      for (final distro in sandboxes)
         MenuFlyoutItem(
-          selected: _sandbox == null,
-          leading: _sandbox == null
-              ? const Icon(FluentIcons.check_mark, size: 12.0)
+          selected: _sandbox?.distro == distro,
+          leading: _sandbox?.distro == distro
+              ? Icon(_look.icon(ChatIcon.selected), size: _look.iconSize(12))
               : const SizedBox.square(dimension: 12.0),
-          text: Text('ai-assistant-title'.i18n()),
-          onPressed: () => GlobalVariable.sandboxChat.value = null,
+          text: Text(withHistory.contains(distro)
+              ? _shortSandboxName(distro)
+              : "${_shortSandboxName(distro)} — "
+                  "${'sandbox-session-new-text'.i18n()}"),
+          onPressed: () => GlobalVariable.sandboxChat.value = distro,
         ),
-        if (sandboxes.isNotEmpty) const MenuFlyoutSeparator(),
-        for (final distro in sandboxes)
+      // The chats "New chat" filed away. Reopening one puts the running
+      // conversation in their place, so nothing is lost either way.
+      if (previous.isNotEmpty) ...[
+        const MenuFlyoutSeparator(),
+        MenuFlyoutItemBuilder(
+          key: const ValueKey('test-chat-history-header'),
+          builder: (context) => Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: Text(
+              'ai-chat-history-text'.i18n(),
+              style: TextStyle(
+                fontSize: _look.smallSize,
+                fontWeight: FontWeight.w600,
+                color: _look.textQuiet,
+              ),
+            ),
+          ),
+        ),
+        for (final session in previous)
           MenuFlyoutItem(
-            selected: _sandbox?.distro == distro,
-            leading: _sandbox?.distro == distro
-                ? const Icon(FluentIcons.check_mark, size: 12.0)
-                : const SizedBox.square(dimension: 12.0),
-            text: Text(withHistory.contains(distro)
-                ? _shortSandboxName(distro)
-                : "${_shortSandboxName(distro)} — "
-                    "${'sandbox-session-new-text'.i18n()}"),
-            onPressed: () => GlobalVariable.sandboxChat.value = distro,
-          ),
-        // The chats "New chat" filed away. Reopening one puts the running
-        // conversation in their place, so nothing is lost either way.
-        if (previous.isNotEmpty) ...[
-          const MenuFlyoutSeparator(),
-          MenuFlyoutItemBuilder(
-            key: const ValueKey('test-chat-history-header'),
-            builder: (context) => Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: Text(
-                'ai-chat-history-text'.i18n(),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: secondaryTextColor(context),
-                ),
-              ),
+            key: ValueKey('test-chat-history-${session.id}'),
+            leading: const SizedBox.square(dimension: 12.0),
+            text: Text(
+              session.title.isEmpty
+                  ? 'ai-chat-untitled-text'.i18n()
+                  : session.title,
+              overflow: TextOverflow.ellipsis,
             ),
+            onPressed: _busy ? null : () => _openChat(session.id),
           ),
-          for (final session in previous)
-            MenuFlyoutItem(
-              key: ValueKey('test-chat-history-${session.id}'),
-              leading: const SizedBox.square(dimension: 12.0),
-              text: Text(
-                session.title.isEmpty
-                    ? 'ai-chat-untitled-text'.i18n()
-                    : session.title,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onPressed: _busy ? null : () => _openChat(session.id),
-            ),
-        ],
       ],
+    ]);
+  }
+
+  Widget _title() {
+    final sandbox = _sandbox;
+    final title = Text(
+      sandbox == null
+          ? 'ai-assistant-title'.i18n()
+          : 'sandbox-chat-title'.i18n([_shortSandboxName(sandbox.distro)]),
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontWeight: FontWeight.w600,
+        fontSize: _look.titleSize,
+      ),
     );
+    // A sandbox can have a name too long to be made small enough.
+    return sandbox == null ? _look.fitTitle(title) : title;
   }
 
   Widget _buildTasksSection(BuildContext context) {
     final items = _todos.items;
-    final theme = FluentTheme.of(context);
     final header = SizedBox(
-      height: 40,
+      height: 40 * _look.grow,
       child: Padding(
         padding: const EdgeInsets.only(left: 14, right: 8),
         child: Row(
           children: [
             Icon(
               _tasksExpanded
-                  ? FluentIcons.chevron_down
-                  : FluentIcons.chevron_right,
-              size: 10,
-              color: secondaryTextColor(context),
+                  ? _look.icon(ChatIcon.unfolded)
+                  : _look.icon(ChatIcon.folded),
+              size: _look.iconSize(10),
+              color: _look.textQuiet,
             ),
             const SizedBox(width: 8),
-            Icon(FluentIcons.task_list,
-                size: 14, color: secondaryTextColor(context)),
+            Icon(_look.icon(ChatIcon.tasks),
+                size: _look.iconSize(14), color: _look.textQuiet),
             const SizedBox(width: 8),
             Text('ai-tasks-title'.i18n(),
-                style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: AiChatPanel.metaFontSize)),
+                style: TextStyle(
+                    fontWeight: FontWeight.w600, fontSize: _look.metaSize)),
             const SizedBox(width: 8),
             if (items.isNotEmpty)
               // Open over total, as a count pill rather than loose text.
@@ -904,26 +908,21 @@ class _AiChatPanelState extends State<AiChatPanel> {
                 key: const ValueKey('test-chat-tasks-count'),
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                 decoration: BoxDecoration(
-                  color: _todos.hasOpen
-                      ? theme.accentColor.withValues(alpha: 0.15)
-                      : subtleFillColor(context),
+                  color: _todos.hasOpen ? _look.countFill : _look.soft,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text('${_todos.openCount}/${items.length}',
                     style: TextStyle(
-                        fontSize: 11,
+                        fontSize: _look.smallSize,
                         fontWeight: FontWeight.w600,
-                        color: _todos.hasOpen
-                            ? theme.accentColor
-                                .defaultBrushFor(theme.brightness)
-                            : secondaryTextColor(context))),
+                        color: _todos.hasOpen ? _look.count : _look.textQuiet)),
               ),
             const Spacer(),
             if (_todos.hasOpen)
               _PanelIconButton(
                 key: const ValueKey('test-chat-work-tasks'),
                 label: 'ai-tasks-work-text'.i18n(),
-                icon: FluentIcons.play,
+                icon: _look.icon(ChatIcon.work),
                 iconSize: 12,
                 onPressed: _isLoading ? null : _workOnTasks,
               ),
@@ -952,9 +951,7 @@ class _AiChatPanelState extends State<AiChatPanel> {
           builder: (context, states) => FocusBorder(
             focused: states.isFocused,
             child: ColoredBox(
-              color: states.isHovered
-                  ? subtleFillColor(context)
-                  : Colors.transparent,
+              color: states.isHovered ? _look.soft : Colors.transparent,
               child: header,
             ),
           ),
@@ -973,7 +970,7 @@ class _AiChatPanelState extends State<AiChatPanel> {
                     Padding(
                       padding: const EdgeInsets.only(left: 4),
                       child: SizedBox(
-                        height: AiChatPanel.controlSize,
+                        height: AiChatPanel.controlSize * _look.grow,
                         child: Row(
                           children: [
                             Checkbox(
@@ -987,20 +984,18 @@ class _AiChatPanelState extends State<AiChatPanel> {
                                 t.text,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: AiChatPanel.metaFontSize,
+                                  fontSize: _look.metaSize,
                                   decoration: t.done
                                       ? TextDecoration.lineThrough
                                       : null,
-                                  color: t.done
-                                      ? secondaryTextColor(context)
-                                      : null,
+                                  color: t.done ? _look.textQuiet : null,
                                 ),
                               ),
                             ),
                             _PanelIconButton(
                               key: ValueKey('test-chat-task-delete-${t.id}'),
                               label: 'delete-text'.i18n(),
-                              icon: FluentIcons.clear,
+                              icon: _look.icon(ChatIcon.remove),
                               iconSize: 10,
                               onPressed: () => _todos.remove(t.id),
                             ),
@@ -1023,7 +1018,7 @@ class _AiChatPanelState extends State<AiChatPanel> {
                     action: _PanelIconButton(
                       key: const ValueKey('test-chat-task-add'),
                       label: 'ai-tasks-add-hint-text'.i18n(),
-                      icon: FluentIcons.add,
+                      icon: _look.icon(ChatIcon.add),
                       onPressed: _todoInputController.text.trim().isEmpty
                           ? null
                           : addTask,
@@ -1033,14 +1028,14 @@ class _AiChatPanelState extends State<AiChatPanel> {
               ),
             ),
           ),
-        Container(height: 1, color: surfaceBorderColor(context)),
+        Container(height: 1, color: _look.line),
       ],
     );
   }
 
   TextStyle get _noteStyle => TextStyle(
-        fontSize: 11.5,
-        color: secondaryTextColor(context),
+        fontSize: _look.noteSize,
+        color: _look.textQuiet,
       );
 
   /// What happened on the machine mid-run, as a compact chip under the
@@ -1054,15 +1049,14 @@ class _AiChatPanelState extends State<AiChatPanel> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: subtleFillColor(context),
-              border: Border.all(color: surfaceBorderColor(context)),
-              borderRadius:
-                  BorderRadius.circular(AiChatPanel.controlRadius - 2),
+              color: _look.soft,
+              border: Border.all(color: _look.line),
+              borderRadius: BorderRadius.circular(_look.controlRadius - 2),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 11, color: secondaryTextColor(context)),
+                Icon(icon, size: _look.iconSize(11), color: _look.textQuiet),
                 const SizedBox(width: 6),
                 Flexible(child: body),
               ],
@@ -1079,7 +1073,7 @@ class _AiChatPanelState extends State<AiChatPanel> {
   Widget _buildSnippetNote(String name) {
     final exists = QuickAction().names().contains(name);
     return _noteChip(
-      FluentIcons.code,
+      _look.icon(ChatIcon.snippet),
       exists
           ? Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -1096,7 +1090,7 @@ class _AiChatPanelState extends State<AiChatPanel> {
                     if (mounted) setState(() {});
                   },
                   child: Text('ai-run-snippet-open-text'.i18n(),
-                      style: const TextStyle(fontSize: 11)),
+                      style: TextStyle(fontSize: _look.smallSize)),
                 ),
               ],
             )
@@ -1111,24 +1105,21 @@ class _AiChatPanelState extends State<AiChatPanel> {
     // user can see what the assistant actually did on their machine.
     if (msg.role == 'tool') {
       return _noteChip(
-        FluentIcons.developer_tools,
+        _look.icon(ChatIcon.tool),
         Text('ai-ran-tool-text'.i18n([msg.content]),
             overflow: TextOverflow.ellipsis, style: _noteStyle),
       );
     }
-    final theme = FluentTheme.of(context);
     final isUser = msg.role == 'user';
-    const round = Radius.circular(AiChatPanel.bubbleRadius);
-    const tight = Radius.circular(AiChatPanel.controlRadius / 2);
-    const body = TextStyle(fontSize: AiChatPanel.bodyFontSize, height: 1.45);
+    final round = Radius.circular(_look.bubbleRadius);
+    final tight = Radius.circular(_look.controlRadius / 2);
+    final body = TextStyle(
+        fontFamily: _look.replyFont, fontSize: _look.bodySize, height: 1.45);
     final bubble = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
-        color: isUser
-            ? theme.accentColor.withValues(
-                alpha: theme.brightness == Brightness.dark ? 0.32 : 0.14)
-            : cardFillColor(context),
-        border: isUser ? null : Border.all(color: surfaceBorderColor(context)),
+        color: isUser ? _look.own : _look.card,
+        border: isUser ? null : Border.all(color: _look.line),
         // The corner at the speaker's side is tightened, so the bubble
         // points at who said it — that replaces the user's avatar.
         borderRadius: BorderRadius.only(
@@ -1153,10 +1144,10 @@ class _AiChatPanelState extends State<AiChatPanel> {
                 h3: body.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
                 blockSpacing: 8,
                 code: TextStyle(
-                  fontSize: AiChatPanel.metaFontSize,
+                  fontSize: _look.metaSize,
                   fontFamily: _CodeBlockBuilder.monoFamily,
                   fontFamilyFallback: _CodeBlockBuilder.fallbackFor(context),
-                  backgroundColor: subtleFillColor(context),
+                  backgroundColor: _look.soft,
                 ),
                 // [_CodeBlockBuilder] draws the block's box; a second one
                 // from the style sheet framed it twice.
@@ -1179,8 +1170,9 @@ class _AiChatPanelState extends State<AiChatPanel> {
             const SizedBox(width: 40)
           else ...[
             _AssistantAvatar(
-              icon:
-                  _sandbox == null ? FluentIcons.chat : FluentIcons.cube_shape,
+              icon: _sandbox == null
+                  ? _look.icon(ChatIcon.chat)
+                  : _look.icon(ChatIcon.sandbox),
             ),
             const SizedBox(width: 8),
           ],
@@ -1355,14 +1347,15 @@ class _CodeBlockBuilder extends MarkdownElementBuilder {
           margin: const EdgeInsets.symmetric(vertical: 4),
           padding: const EdgeInsets.fromLTRB(10, 9, 36, 9),
           decoration: BoxDecoration(
-            color: subtleFillColor(context),
-            border: Border.all(color: surfaceBorderColor(context)),
-            borderRadius: BorderRadius.circular(AiChatPanel.controlRadius - 2),
+            color: ChatLook.of(context).soft,
+            border: Border.all(color: ChatLook.of(context).line),
+            borderRadius:
+                BorderRadius.circular(ChatLook.of(context).controlRadius - 2),
           ),
           child: Text(
             code,
             style: TextStyle(
-              fontSize: AiChatPanel.metaFontSize,
+              fontSize: ChatLook.of(context).metaSize,
               height: 1.4,
               fontFamily: monoFamily,
               fontFamilyFallback: fallbackFor(context),
@@ -1374,7 +1367,7 @@ class _CodeBlockBuilder extends MarkdownElementBuilder {
           right: 2,
           child: _PanelIconButton(
             label: 'copy-text'.i18n(),
-            icon: FluentIcons.copy,
+            icon: ChatLook.of(context).icon(ChatIcon.copy),
             iconSize: 12,
             size: 28,
             onPressed: () {
@@ -1419,15 +1412,15 @@ class _PanelIconButton extends StatelessWidget {
       child: Tooltip(
         message: label,
         child: SizedBox.square(
-          dimension: size,
+          dimension: size * ChatLook.of(context).grow,
           child: IconButton(
-            icon: Icon(icon, size: iconSize),
+            icon: Icon(icon, size: ChatLook.of(context).iconSize(iconSize)),
             onPressed: onPressed,
             style: ButtonStyle(
               padding: const WidgetStatePropertyAll(EdgeInsets.zero),
               shape: WidgetStatePropertyAll(RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.circular(AiChatPanel.controlRadius))),
+                  borderRadius: BorderRadius.circular(
+                      ChatLook.of(context).controlRadius))),
               backgroundColor: WidgetStateProperty.resolveWith((states) =>
                   states.isDisabled
                       ? Colors.transparent
@@ -1464,17 +1457,17 @@ class _ComposerButton extends StatelessWidget {
       child: Tooltip(
         message: label,
         child: SizedBox.square(
-          dimension: AiChatPanel.controlSize,
+          dimension: AiChatPanel.controlSize * ChatLook.of(context).grow,
           child: FilledButton(
             key: buttonKey,
             onPressed: onPressed,
             style: ButtonStyle(
               padding: const WidgetStatePropertyAll(EdgeInsets.zero),
               shape: WidgetStatePropertyAll(RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.circular(AiChatPanel.controlRadius))),
+                  borderRadius: BorderRadius.circular(
+                      ChatLook.of(context).controlRadius))),
             ),
-            child: Icon(icon, size: 14),
+            child: Icon(icon, size: ChatLook.of(context).iconSize(14)),
           ),
         ),
       ),
@@ -1503,18 +1496,17 @@ class _InputCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = FluentTheme.of(context);
+    final look = ChatLook.of(context);
     return AnimatedContainer(
       duration: theme.fasterAnimationDuration,
       padding: const EdgeInsets.all(inset - 1),
       decoration: BoxDecoration(
-        color: theme.resources.controlFillColorDefault,
+        color: look.boxFill,
         border: Border.all(
-          color: focused
-              ? theme.accentColor.defaultBrushFor(theme.brightness)
-              : theme.resources.controlStrongStrokeColorDefault
-                  .withValues(alpha: 0.35),
+          color: focused ? look.boxFocus : look.boxLine,
         ),
-        borderRadius: BorderRadius.circular(AiChatPanel.controlRadius + inset),
+        borderRadius:
+            BorderRadius.circular(ChatLook.of(context).controlRadius + inset),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1560,7 +1552,7 @@ class _CardTextBox extends StatelessWidget {
       maxLines: maxLines,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
-      style: const TextStyle(fontSize: AiChatPanel.bodyFontSize, height: 1.4),
+      style: TextStyle(fontSize: ChatLook.of(context).bodySize, height: 1.4),
       padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
       decoration: const WidgetStatePropertyAll(BoxDecoration(
         color: Colors.transparent,
@@ -1583,16 +1575,16 @@ class _AssistantAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = FluentTheme.of(context).accentColor;
+    final look = ChatLook.of(context);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.15),
+        color: look.markFill,
         borderRadius: BorderRadius.circular(size / 3),
       ),
       alignment: Alignment.center,
-      child: Icon(icon, size: size / 2, color: accent),
+      child: Icon(icon, size: size / 2, color: look.mark),
     );
   }
 }

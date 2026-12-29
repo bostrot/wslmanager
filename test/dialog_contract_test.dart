@@ -120,6 +120,25 @@ void main() {
     expect(find.text('title'), findsNothing);
   });
 
+  testWidgets('Enter in the box is the submit button', (tester) async {
+    final submitted = <String>[];
+    await pumpAndOpen(
+      tester,
+      validateInput: (text) => text.isEmpty ? 'name it first' : null,
+      onSubmit: submitted.add,
+    );
+    await tester.enterText(find.byType(TextBox), '');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('name it first'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextBox), 'new-name');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(submitted, ['new-name']);
+    expect(find.text('title'), findsNothing);
+  });
+
   test('the dead createDialog() stayed dead (CI-28)', () {
     final src = File('lib/dialogs/create_dialog.dart').readAsStringSync();
     expect(src, isNot(contains('createDialog()')),

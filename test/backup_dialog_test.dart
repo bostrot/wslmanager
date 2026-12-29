@@ -52,7 +52,7 @@ class _StubService extends BackupService {
   Future<BackupOutcome> backup({
     required String directory,
     required List<String> instances,
-    CancelSignal? cancel,
+    bool Function(String)? leaveOut, CancelSignal? cancel,
     void Function(BackupStep step)? onStep,
   }) async {
     backedUpTo = directory;

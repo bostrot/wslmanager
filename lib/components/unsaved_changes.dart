@@ -27,7 +27,8 @@ class UnsavedChangesGuard {
   /// Drop [guard], but only while it is still the registered one, so a screen
   /// disposing after its replacement registered cannot clear the new guard.
   static void release(Future<bool> Function() guard) {
-    if (identical(_guard, guard)) _guard = null;
+    // Not `identical`: naming a method twice gives two equal closures.
+    if (_guard == guard) _guard = null;
   }
 
   /// Forget any guard. For tests and for the paths that have already committed.

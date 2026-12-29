@@ -1,15 +1,11 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
-import 'package:re_editor/re_editor.dart';
-import 'package:re_highlight/languages/yaml.dart';
-import 'package:re_highlight/languages/bash.dart';
 import 'package:wsl2distromanager/api/cloud_init.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/busy_button.dart';
 import 'package:wsl2distromanager/components/empty_state.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
-import 'package:wsl2distromanager/components/notify.dart';
-import 'package:wsl2distromanager/dialogs/base_dialog.dart';
+import 'package:wsl2distromanager/components/tools/documents.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 import 'package:wsl2distromanager/screens/actions_screen.dart' show Editor;
 
@@ -27,6 +23,7 @@ class CloudInitPage extends StatefulWidget {
 }
 
 class _CloudInitPageState extends State<CloudInitPage> {
+  static const _kind = CloudInitKind();
   final CloudInitStore _store = CloudInitStore.instance;
 
   @override
@@ -38,40 +35,6 @@ class _CloudInitPageState extends State<CloudInitPage> {
   // The list follows the store on its own; nothing here needs a setState.
   Future<void> _open({CloudInitConfig? existing}) =>
       router.pushNamed('cloudinit-editor', extra: existing);
-
-  /// A copy under a free name, so a working configuration can be varied
-  /// without retyping it.
-  Future<void> _duplicate(CloudInitConfig item) async {
-    var name = '${item.name}-copy';
-    var n = 2;
-    while (_store.byName(name) != null) {
-      name = '${item.name}-copy$n';
-      n++;
-    }
-    await _store.save(CloudInitConfig(
-      name: name,
-      description: item.description,
-      content: item.content,
-    ));
-  }
-
-  void _confirmDelete(BuildContext context, CloudInitConfig item) {
-    dialog(
-      item: item,
-      // This page is not the home screen, so the dialog needs a context
-      // of its own (audit ST-04).
-      hostContext: context,
-      title: 'deletecloudinitquestion-text'.i18n([item.name]),
-      body: 'deletecloudinitbody-text'.i18n(),
-      submitText: 'delete-text'.i18n(),
-      submitInput: false,
-      submitStyle: ButtonStyle(
-        backgroundColor: WidgetStateProperty.all(Colors.red),
-        foregroundColor: WidgetStateProperty.all(Colors.white),
-      ),
-      onSubmit: (_) => _store.remove(item.name),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +138,7 @@ class _CloudInitPageState extends State<CloudInitPage> {
                 child: IconButton(
                   key: ValueKey('test-cloudinit-duplicate-${item.name}'),
                   icon: const Icon(FluentIcons.copy),
-                  onPressed: () => _duplicate(item),
+                  onPressed: () => _kind.duplicate(CloudInitKind.documentOf(item)),
                 ),
               ),
             ),
@@ -186,7 +149,8 @@ class _CloudInitPageState extends State<CloudInitPage> {
                   key: ValueKey('test-cloudinit-delete-${item.name}'),
                   icon: Icon(FluentIcons.delete,
                       color: destructiveColor(context)),
-                  onPressed: () => _confirmDelete(context, item),
+                  onPressed: () => _kind.askDelete(
+                      context, CloudInitKind.documentOf(item)),
                 ),
               ),
             ),
@@ -223,101 +187,33 @@ class CloudInitEditorPage extends StatefulWidget {
 }
 
 class _CloudInitEditorPageState extends State<CloudInitEditorPage> {
-  final _name = TextEditingController();
-  final _description = TextEditingController();
-  final _content = CodeLineEditingController();
+  late final DocumentDraft _draft = DocumentDraft(
+    const CloudInitKind(),
+    widget.existing == null
+        ? null
+        : CloudInitKind.documentOf(widget.existing!),
+  )..addListener(_changed);
   // Required by the shared Editor's signature; it does not read it.
   final _scroll = ScrollController();
-
-  String? _error;
-  bool _saving = false;
-
-  /// Whether the document is a `#!` script rather than YAML — the
-  /// highlighter follows it. Kept as state and updated off the controller
-  /// after the frame, because the editor notifies its controller while it
-  /// is building, where a plain listener-driven rebuild is not allowed.
-  bool _isScript = false;
-
-  final CloudInitStore _store = CloudInitStore.instance;
 
   @override
   void initState() {
     super.initState();
     plausible.event(page: 'cloud_init_editor');
-    final existing = widget.existing;
-    if (existing != null) {
-      _name.text = existing.name;
-      _description.text = existing.description;
-      _content.text = existing.content;
-    } else {
-      _content.text = kCloudInitStarter;
-    }
-    _isScript = _documentIsScript();
-    _content.addListener(_syncLanguage);
+    _draft;
   }
 
   @override
   void dispose() {
-    _content.removeListener(_syncLanguage);
-    _name.dispose();
-    _description.dispose();
-    _content.dispose();
+    _draft.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  bool _documentIsScript() =>
-      _content.codeLines.length > 0 &&
-      _content.codeLines.first.text.trimLeft().startsWith('#!');
-
-  void _syncLanguage() {
-    if (_documentIsScript() == _isScript) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final isScript = _documentIsScript();
-      if (isScript != _isScript) setState(() => _isScript = isScript);
-    });
-  }
-
-  String? _validate() {
-    final name = _name.text.trim();
-    if (name.isEmpty) return 'cloudinitnamerequired-text'.i18n();
-    if (!isValidCloudInitName(name)) return 'cloudinitnameinvalid-text'.i18n();
-    if (name != widget.existing?.name && _store.byName(name) != null) {
-      return 'cloudinitnametaken-text'.i18n();
-    }
-    final problem = validateCloudInitUserData(_content.text);
-    if (problem != null) {
-      return problem.detail.isEmpty
-          ? problem.key.i18n()
-          : problem.key.i18n([problem.detail]);
-    }
-    return null;
-  }
+  void _changed() => setState(() {});
 
   Future<void> _save() async {
-    final problem = _validate();
-    if (problem != null) {
-      setState(() => _error = problem);
-      return;
-    }
-    setState(() {
-      _error = null;
-      _saving = true;
-    });
-    await _store.save(
-      CloudInitConfig(
-        name: _name.text.trim(),
-        description: _description.text.trim(),
-        content: _content.text,
-      ),
-      previousName: widget.existing?.name,
-    );
-    if (!mounted) return;
-    setState(() => _saving = false);
-    Notify.message('cloudinitsaved-text'.i18n(),
-        severity: InfoBarSeverity.success);
-    _leave();
+    if (await _draft.save() && mounted) _leave();
   }
 
   /// Back to the list: a pop when the editor was pushed from it, the list
@@ -364,7 +260,7 @@ class _CloudInitEditorPageState extends State<CloudInitEditorPage> {
             // cloud-init also takes, chosen off the first line and
             // following it as the user types.
             Editor(
-              contentController: _content,
+              contentController: _draft.content,
               scrollController: _scroll,
               lineNumbers: '',
               lineNum: 1,
@@ -372,15 +268,12 @@ class _CloudInitEditorPageState extends State<CloudInitEditorPage> {
               hint: '#cloud-config',
               heightFactor: 0.55,
               editorKey: const ValueKey('test-cloudinit-editor'),
-              languages: {
-                _isScript ? 'bash' : 'yaml': CodeHighlightThemeMode(
-                    mode: _isScript ? langBash : langYaml),
-              },
+              languages: _draft.languages,
             ),
-            if (_error != null)
+            if (_draft.error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8.0),
-                child: Text(_error!,
+                child: Text(_draft.error!,
                     key: const ValueKey('test-cloudinit-error'),
                     style: TextStyle(
                         color: destructiveColor(context), fontSize: 12)),
@@ -394,7 +287,7 @@ class _CloudInitEditorPageState extends State<CloudInitEditorPage> {
           children: [
             const Spacer(),
             Button(
-              onPressed: _saving ? null : _leave,
+              onPressed: _draft.saving ? null : _leave,
               child: Text('close-text'.i18n()),
             ),
             const SizedBox(width: 8),
@@ -403,8 +296,8 @@ class _CloudInitEditorPageState extends State<CloudInitEditorPage> {
               filled: true,
               label: 'save-text'.i18n(),
               busyLabel: 'save-text'.i18n(),
-              busy: _saving,
-              onPressed: _saving ? null : _save,
+              busy: _draft.saving,
+              onPressed: _draft.saving ? null : _save,
             ),
           ],
         ),
@@ -434,11 +327,8 @@ class _CloudInitEditorPageState extends State<CloudInitEditorPage> {
                 label: 'name-text'.i18n(),
                 child: TextBox(
                   key: const ValueKey('test-cloudinit-name'),
-                  controller: _name,
+                  controller: _draft.name,
                   placeholder: 'dev-tools',
-                  onChanged: (_) {
-                    if (_error != null) setState(() => _error = null);
-                  },
                 ),
               ),
             ),
@@ -448,7 +338,7 @@ class _CloudInitEditorPageState extends State<CloudInitEditorPage> {
                 label: 'description-text'.i18n(),
                 child: TextBox(
                   key: const ValueKey('test-cloudinit-description'),
-                  controller: _description,
+                  controller: _draft.description,
                 ),
               ),
             ),

@@ -6,6 +6,8 @@ import 'package:localization/localization.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/components/welcome.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/dialogs/info_dialog.dart';
 
@@ -17,6 +19,12 @@ import 'package:wsl2distromanager/dialogs/info_dialog.dart';
 /// the AI question does, rather than opening on top of the welcome.
 Future<void> firststartDialog() {
   plausible.event(page: 'changelog');
+
+  // The new design says it on its first page, beside what to do first.
+  if (DesignChoice.isNext) {
+    Welcome.open();
+    return Future.value();
+  }
 
   // Get root context by Key
   final context = GlobalVariable.infobox.currentContext!;

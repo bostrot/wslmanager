@@ -7,6 +7,7 @@ import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/action_guard.dart';
+import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/transfer_status.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
@@ -53,7 +54,7 @@ copyDialog(item, {BuildContext? hostContext}) async {
         }
         return null;
       },
-      onSubmit: (inputText) => actionGuard.run(item, 'copy', () async {
+      onSubmit: (inputText) => actionGuard.run(api.host.key(item), 'copy', () async {
         // The same sanitiser Create uses (audit CI-05).
         inputText = sanitizeDistroName(inputText);
         final useRemoteWsl = api.isRemote;
@@ -62,10 +63,27 @@ copyDialog(item, {BuildContext? hostContext}) async {
         // A copy writes a staging file and a distro nobody had before, so it
         // can be undone at any point; the bar offers Cancel throughout.
         final cancelSignal = CancelSignal();
-        final status = TransferStatus(
-          title: 'copyingto-text'.i18n([distroLabel(item), inputText]),
+        final title = 'copyingto-text'.i18n([distroLabel(item), inputText]);
+        final hasDisk = (prefs.getString(key('Path_$item')) ?? '').isNotEmpty;
+        final job = LongJob(
+          item: item,
+          host: api.host,
+          kind: JobKind.copy,
+          label: title,
           cancelSignal: api is WSLApi ? cancelSignal : null,
-        )..show();
+          steps: api is! WSLApi
+              ? const [JobStep.stop, JobStep.copyDisk]
+              : hasDisk
+                  ? const [JobStep.stop, JobStep.copyDisk, JobStep.import]
+                  : const [JobStep.export, JobStep.import],
+        );
+        final status = TransferStatus(
+          title: title,
+          cancelSignal: api is WSLApi ? cancelSignal : null,
+          job: job,
+        );
+        longJobs.begin(job);
+        status.show();
 
         try {
           if (api is WSLApi) {
@@ -86,9 +104,11 @@ copyDialog(item, {BuildContext? hostContext}) async {
             // Other backends clone through export/import; the source must not
             // be running while its disk is copied.
             await api.stop(item);
+            job.at(JobStep.copyDisk);
             await api.copy(item, inputText);
           }
         } on CancelledException catch (e) {
+          longJobs.end(job);
           final rest = e.mayRemain;
           Notify.message(
               rest == null
@@ -97,11 +117,13 @@ copyDialog(item, {BuildContext? hostContext}) async {
               severity: InfoBarSeverity.warning);
           return;
         } catch (e) {
-          Notify.message(
-              'copyfailed-text'.i18n([distroLabel(item), friendlyErrorText(e)]),
-              severity: InfoBarSeverity.error);
+          final message =
+              'copyfailed-text'.i18n([distroLabel(item), friendlyErrorText(e)]);
+          longJobs.fail(job, message, reason: WslFailure.from(e));
+          Notify.message(message, severity: InfoBarSeverity.error);
           return;
         }
+        longJobs.end(job);
 
         // Every backend throws on a failed export, import or disk copy, and
         // that is caught above. Matching 'Error' in the output as well only

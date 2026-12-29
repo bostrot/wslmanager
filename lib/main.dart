@@ -29,6 +29,8 @@ import 'package:wsl2distromanager/api/windows_terminal_service.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/logging.dart';
+import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/design/design_theme.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
 import 'theme.dart';
@@ -342,49 +344,58 @@ class WSLManager extends StatelessWidget {
           return const Locale('en', '');
         }
 
-        return FluentApp.router(
-          title: appTitle,
-          themeMode: appTheme.mode,
-          debugShowCheckedModeBanner: false,
-          color: appTheme.color,
-          darkTheme: buildAppTheme(
-            brightness: Brightness.dark,
-            accentColor: appTheme.color,
-            tenFootScreen: is10footScreen(context),
-          ),
-          theme: buildAppTheme(
-            brightness: Brightness.light,
-            accentColor: appTheme.color,
-            tenFootScreen: is10footScreen(context),
-          ),
-          locale: appTheme.locale,
-          // Numbers follow the language the app settles on, so a German UI
-          // writes "1,50 GB" (lib/api/number_format.dart).
-          localeResolutionCallback: (locale, supportedLocales) =>
-              useNumberLocale(resolveLocale(locale, supportedLocales)),
-          localizationsDelegates: [
-            LocalJsonLocalization.delegate,
-          ],
-          supportedLocales: supportedLocalesList,
-          builder: (context, child) {
-            return CjkFontFallback(
-              child: Directionality(
-                textDirection: appTheme.textDirection,
-                child: NavigationPaneTheme(
-                  data: NavigationPaneThemeData(
-                    backgroundColor: appTheme.windowEffect !=
-                            flutter_acrylic.WindowEffect.disabled
-                        ? Colors.transparent
-                        : null,
-                  ),
-                  child: MaterialThemeBridge(child: child!),
-                ),
+        return ValueListenableBuilder(
+          valueListenable: DesignChoice.changed,
+          builder: (context, _, __) {
+            final buildTheme =
+                DesignChoice.isNext ? buildNextTheme : buildAppTheme;
+            return FluentApp.router(
+              title: appTitle,
+              themeMode: appTheme.mode,
+              debugShowCheckedModeBanner: false,
+              color: appTheme.color,
+              darkTheme: buildTheme(
+                brightness: Brightness.dark,
+                accentColor: appTheme.color,
+                tenFootScreen: is10footScreen(context),
               ),
+              theme: buildTheme(
+                brightness: Brightness.light,
+                accentColor: appTheme.color,
+                tenFootScreen: is10footScreen(context),
+              ),
+              locale: appTheme.locale,
+              // Numbers follow the language the app settles on, so a German UI
+              // writes "1,50 GB" (lib/api/number_format.dart).
+              localeResolutionCallback: (locale, supportedLocales) =>
+                  useNumberLocale(resolveLocale(locale, supportedLocales)),
+              localizationsDelegates: [
+                LocalJsonLocalization.delegate,
+              ],
+              supportedLocales: supportedLocalesList,
+              builder: (context, child) {
+                return DesignTokensLayer(
+                  child: CjkFontFallback(
+                    child: Directionality(
+                      textDirection: appTheme.textDirection,
+                      child: NavigationPaneTheme(
+                        data: NavigationPaneThemeData(
+                          backgroundColor: appTheme.windowEffect !=
+                                  flutter_acrylic.WindowEffect.disabled
+                              ? Colors.transparent
+                              : null,
+                        ),
+                        child: MaterialThemeBridge(child: child!),
+                      ),
+                    ),
+                  ),
+                );
+              },
+              routeInformationParser: router.routeInformationParser,
+              routerDelegate: router.routerDelegate,
+              routeInformationProvider: router.routeInformationProvider,
             );
           },
-          routeInformationParser: router.routeInformationParser,
-          routerDelegate: router.routerDelegate,
-          routeInformationProvider: router.routeInformationProvider,
         );
       },
     );

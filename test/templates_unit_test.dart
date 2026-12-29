@@ -10,6 +10,7 @@ import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/templates.dart';
 import 'package:wsl2distromanager/api/transfer_progress.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
@@ -23,6 +24,9 @@ class MockWSLApi implements WSLApi {
 
   @override
   bool get isRemote => false;
+
+  @override
+  WslHost get host => WslHost.thisPc;
 
   @override
   Future<String> export(String distroName, String path,

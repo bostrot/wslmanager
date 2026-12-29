@@ -26,36 +26,19 @@
 // [WslCapabilities.supportsManage] and says so when it is missing, rather than
 // failing at the point of use with wsl.exe's own "Invalid command line option".
 
-import 'dart:io';
-
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
-import 'package:wsl2distromanager/api/wsl_capabilities.dart';
-import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/instance_disk.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+
+export 'package:wsl2distromanager/components/instance_disk.dart';
 
 /// How the disk dialog reaches WSL. The seam widget tests replace to keep
 /// `wsl.exe` out of them, matching `settings_dialog.dart`'s `wslApiBuilder`.
 WSLApi Function() diskApiBuilder = () => WSLApi();
-
-/// A `--manage --resize` argument, or null when [text] is not one.
-///
-/// `disk-space.md:52-58` is explicit that **decimals are unsupported** —
-/// `2.5TB` is rejected by wsl.exe — so this refuses them here, where the reason
-/// can be shown, rather than letting the user find out from a failed command.
-String? normalizeResizeSize(String text) {
-  final match =
-      RegExp(r'^\s*(\d+)\s*(B|M|MB|G|GB|T|TB)?\s*$', caseSensitive: false)
-          .firstMatch(text);
-  if (match == null) return null;
-  final amount = int.tryParse(match.group(1)!);
-  if (amount == null || amount <= 0) return null;
-  final unit = (match.group(2) ?? 'GB').toUpperCase();
-  return '$amount$unit';
-}
 
 void diskDialog(String item) {
   final context = GlobalVariable.infobox.currentContext!;
@@ -89,55 +72,25 @@ class DiskDialogContent extends StatefulWidget {
 class DiskDialogContentState extends State<DiskDialogContent> {
   final TextEditingController _resizeController = TextEditingController();
 
-  WslDiskUsage? _usage;
-  int? _allocatedBytes;
-  WslCapabilities? _capabilities;
-  bool _loading = true;
-  bool _busy = false;
+  late final InstanceDisk _disk =
+      InstanceDisk(widget.item, () => diskApiBuilder());
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _disk.load();
+    _disk.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
+    _disk.dispose();
     _resizeController.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
-
-    // Allocated comes from the file, resolved through findVhdxPath rather than
-    // the stale `Path_` preference — the registry is what WSL itself reads.
-    final vhdxPath = findVhdxPath(widget.item);
-    int? allocated;
-    if (vhdxPath != null) {
-      try {
-        allocated = File(vhdxPath).lengthSync();
-      } on FileSystemException {
-        allocated = null;
-      }
-    }
-
-    // Through the API instance rather than the app-wide singleton, so a test's
-    // fake wsl.exe is the one that decides whether `--manage` is offered.
-    final api = diskApiBuilder();
-    final capabilities = await api.capabilities.load(host: api.host);
-    final usage = await api.diskUsage(widget.item);
-
-    if (!mounted) return;
-    setState(() {
-      _allocatedBytes = allocated;
-      _capabilities = capabilities;
-      _usage = usage;
-      _loading = false;
-    });
-  }
-
-  bool get _canManage => _capabilities?.supportsManage ?? false;
+  bool get _canManage => _disk.canManage;
+  bool get _busy => _disk.busy;
 
   Future<void> _resize() async {
     final size = normalizeResizeSize(_resizeController.text);
@@ -145,70 +98,22 @@ class DiskDialogContentState extends State<DiskDialogContent> {
       Notify.message('resizediskinvalid-text'.i18n());
       return;
     }
-
-    setState(() => _busy = true);
-    Notify.message('resizingdisk-text'.i18n([distroLabel(widget.item)]),
-        loading: true);
-
-    // `disk-space.md:52` requires the VM to be shut down first, and the failure
-    // when it is not is a locked-file error that says nothing about why.
-    final api = diskApiBuilder();
-    try {
-      await api.shutdown();
-    } catch (e) {
-      // Going on would fail on a locked disk and hide why.
-      if (mounted) setState(() => _busy = false);
-      Notify.message('resizediskfailed-text'.i18n([friendlyErrorReason(e)]),
-          severity: InfoBarSeverity.error);
-      return;
-    }
-    final result = await api.manageResize(widget.item, size);
-
-    if (!mounted) return;
-    setState(() => _busy = false);
-    Notify.message(
-        result.ok
-            ? 'resizeddisk-text'.i18n([distroLabel(widget.item), size])
-            : 'resizediskfailed-text'.i18n([result.text]),
-        severity: result.ok ? InfoBarSeverity.success : InfoBarSeverity.error);
-    if (result.ok) await _load();
+    if (await _disk.resize(size) && mounted) await _disk.load();
   }
 
   Future<void> _setSparse(bool sparse) async {
-    setState(() => _busy = true);
-    Notify.message('settingsparse-text'.i18n(), loading: true);
-
-    final api = diskApiBuilder();
-    try {
-      await api.stop(widget.item);
-    } catch (e) {
-      // Going on would fail on a locked disk and hide why.
-      if (mounted) setState(() => _busy = false);
-      Notify.message('sparsefailed-text'.i18n([friendlyErrorReason(e)]),
-          severity: InfoBarSeverity.error);
-      return;
-    }
-    final result = await api.manageSetSparse(widget.item, sparse);
-
-    if (!mounted) return;
-    setState(() => _busy = false);
-    Notify.message(
-        result.ok
-            ? 'sparseset-text'.i18n([sparse ? 'true' : 'false'])
-            : 'sparsefailed-text'.i18n([result.text]),
-        severity: result.ok ? InfoBarSeverity.success : InfoBarSeverity.error);
-    if (result.ok) await _load();
+    if (await _disk.setSparse(sparse) && mounted) await _disk.load();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
+    if (_disk.loading) {
       return const SizedBox(height: 200, child: Center(child: ProgressRing()));
     }
 
     final theme = FluentTheme.of(context);
-    final usage = _usage;
-    final allocated = _allocatedBytes;
+    final usage = _disk.usage;
+    final allocated = _disk.allocated;
 
     return SingleChildScrollView(
       child: Column(

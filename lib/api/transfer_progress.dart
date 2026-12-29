@@ -75,7 +75,8 @@ class TransferProgress {
 
   /// The detail line under the bar, e.g.
   /// `1.20 GB of 4.00 GB · 30% · 52.0 MB/s · about 0:55 left · 0:24 elapsed`.
-  String describe() {
+  /// Without the percentage where that stands beside it already.
+  String describe({bool percent = true}) {
     final parts = <String>[];
     final b = bytes;
     final t = _usableTotal;
@@ -83,7 +84,7 @@ class TransferProgress {
       if (t != null) {
         parts.add((totalIsEstimate ? 'transfer-ofupto-text' : 'transfer-of-text')
             .i18n([formatTransferSize(b), formatTransferSize(t)]));
-        if (!totalIsEstimate) parts.add(formatPercent(fraction!));
+        if (percent && !totalIsEstimate) parts.add(formatPercent(fraction!));
       } else {
         parts.add('transfer-written-text'.i18n([formatTransferSize(b)]));
       }
@@ -98,6 +99,20 @@ class TransferProgress {
     return parts.join(' · ');
   }
 }
+
+/// `168 MB of 400 MB · 12 MB/s · about 0:20 left`, as far as it is known.
+String describeAmount(int count, int total, double speed) => [
+      if (total > 0)
+        'transfer-of-text'
+            .i18n([formatTransferSize(count), formatTransferSize(total)])
+      else
+        formatTransferSize(count),
+      if (speed > 0) '${formatTransferSize(speed.round())}/s',
+      if (speed > 0 && total > count)
+        'transfer-eta-text'.i18n([
+          formatElapsed(Duration(seconds: ((total - count) / speed).ceil()))
+        ]),
+    ].join(' · ');
 
 /// Size of the file at [path] as it is being written, 0 before it exists,
 /// null when it cannot be read at all.

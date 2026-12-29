@@ -4,6 +4,25 @@ import 'package:plausible_analytics/navigator_observer.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/unsaved_changes.dart';
+import 'package:wsl2distromanager/design/ai/next_ai_tools_page.dart';
+import 'package:wsl2distromanager/design/design_choice.dart';
+import 'package:wsl2distromanager/design/add/add_page.dart';
+import 'package:wsl2distromanager/design/add/add_vm_page.dart';
+import 'package:wsl2distromanager/design/home/next_home_page.dart';
+import 'package:wsl2distromanager/design/pro/next_pro_page.dart';
+import 'package:wsl2distromanager/design/settings/next_settings_page.dart';
+import 'package:wsl2distromanager/design/snippets/next_snippet_editor_page.dart';
+import 'package:wsl2distromanager/design/snippets/next_snippets_page.dart';
+import 'package:wsl2distromanager/components/tools/documents.dart';
+import 'package:wsl2distromanager/design/tools/more_tools_page.dart';
+import 'package:wsl2distromanager/design/tools/next_cloud_page.dart';
+import 'package:wsl2distromanager/design/tools/next_disk_page.dart';
+import 'package:wsl2distromanager/design/tools/next_document_editor_page.dart';
+import 'package:wsl2distromanager/design/tools/next_documents_page.dart';
+import 'package:wsl2distromanager/design/tools/next_containers_page.dart';
+import 'package:wsl2distromanager/design/tools/next_kubernetes_page.dart';
+import 'package:wsl2distromanager/design/tools/next_playbook_apply_page.dart';
+import 'package:wsl2distromanager/design/tools/next_templates_page.dart';
 import 'package:wsl2distromanager/nav/root_screen.dart';
 import 'package:wsl2distromanager/screens/ai_workspace_screen.dart';
 import 'package:wsl2distromanager/screens/actions_screen.dart';
@@ -65,6 +84,17 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 String? experimentalRedirect(ExperimentalFeature feature) =>
     ExperimentalFeatures.isVisible(feature) ? null : '/';
 
+/// One address, two layouts. Follows a switch of the design at once; the
+/// router alone would keep the page it has already built.
+Widget perDesign({
+  required Widget Function() classic,
+  required Widget Function() next,
+}) =>
+    ValueListenableBuilder(
+      valueListenable: DesignChoice.changed,
+      builder: (context, _, __) => DesignChoice.isNext ? next() : classic(),
+    );
+
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
 final router = GoRouter(
   navigatorKey: rootNavigatorKey,
@@ -85,38 +115,77 @@ final router = GoRouter(
         GoRoute(
           path: '/',
           name: 'home',
-          builder: (context, state) => const HomePage(
-            title: "WSL Manager",
+          builder: (context, state) => perDesign(
+            classic: () => const HomePage(title: "WSL Manager"),
+            next: () => const NextHomePage(),
           ),
+        ),
+
+        /// More tools: a page of the new design. Classic has all of it in
+        /// its pane.
+        GoRoute(
+          path: '/tools',
+          name: 'tools',
+          redirect: (context, state) => DesignChoice.isNext ? null : '/',
+          builder: (context, state) => const MoreToolsPage(),
+        ),
+
+        /// The disks Linux has: a page of the new design. Classic opens a
+        /// dialog from its pane.
+        GoRoute(
+          path: '/disk',
+          name: 'disk',
+          redirect: (context, state) =>
+              DesignChoice.isNext && vmBackend().features.mountDisk
+                  ? null
+                  : '/',
+          builder: (context, state) => const NextDiskPage(),
         ),
 
         /// Settings
         GoRoute(
           path: '/settings',
           name: 'settings',
-          builder: (context, state) => const SettingsPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const SettingsPage(),
+            next: () => NextSettingsPage(
+              page: state.uri.queryParameters['page'],
+              at: state.uri.queryParameters['at'],
+            ),
+          ),
         ),
 
         /// Quick Actions
         GoRoute(
           path: '/quickactions',
           name: 'quickactions',
-          builder: (context, state) => const QuickPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const QuickPage(),
+            next: () => const NextSnippetsPage(),
+          ),
         ),
 
         /// Snippet editor
         GoRoute(
           path: '/snippet',
           name: 'snippet',
-          builder: (context, state) =>
-              SnippetEditorPage(existing: state.extra as QuickActionItem?),
+          builder: (context, state) {
+            final existing = state.extra as QuickActionItem?;
+            return perDesign(
+              classic: () => SnippetEditorPage(existing: existing),
+              next: () => NextSnippetEditorPage(existing: existing),
+            );
+          },
         ),
 
         /// Community scripts browser
         GoRoute(
           path: '/community',
           name: 'community',
-          builder: (context, state) => const CommunityPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const CommunityPage(),
+            next: () => const NextSnippetsPage(community: true),
+          ),
         ),
 
         /// Playbooks: an instance's state as code, applied to existing
@@ -126,7 +195,10 @@ final router = GoRouter(
           name: 'playbooks',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.playbooks),
-          builder: (context, state) => const PlaybooksPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const PlaybooksPage(),
+            next: () => const NextDocumentsPage(PlaybookKind()),
+          ),
         ),
 
         /// Playbook editor — a step into one playbook, so a push.
@@ -135,8 +207,17 @@ final router = GoRouter(
           name: 'playbook-editor',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.playbooks),
-          builder: (context, state) =>
-              PlaybookEditorPage(existing: state.extra as Playbook?),
+          builder: (context, state) {
+            final existing = state.extra as Playbook?;
+            return perDesign(
+              classic: () => PlaybookEditorPage(existing: existing),
+              next: () => NextDocumentEditorPage(
+                const PlaybookKind(),
+                existing:
+                    existing == null ? null : PlaybookKind.documentOf(existing),
+              ),
+            );
+          },
         ),
 
         /// Applying a playbook to an instance — pushed from the list. The
@@ -148,8 +229,13 @@ final router = GoRouter(
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.playbooks) ??
               (state.extra is Playbook ? null : '/playbooks'),
-          builder: (context, state) =>
-              PlaybookApplyPage(playbook: state.extra as Playbook),
+          builder: (context, state) {
+            final playbook = state.extra as Playbook;
+            return perDesign(
+              classic: () => PlaybookApplyPage(playbook: playbook),
+              next: () => NextPlaybookApplyPage(playbook: playbook),
+            );
+          },
         ),
 
         /// Containers (Docker / Podman on the host)
@@ -158,7 +244,10 @@ final router = GoRouter(
           name: 'containers',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.containers),
-          builder: (context, state) => const ContainersPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const ContainersPage(),
+            next: () => const NextContainersPage(),
+          ),
         ),
 
         /// Kubernetes (clusters from the host's kubeconfig)
@@ -167,7 +256,10 @@ final router = GoRouter(
           name: 'kubernetes',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.kubernetes),
-          builder: (context, state) => const KubernetesPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const KubernetesPage(),
+            next: () => const NextKubernetesPage(),
+          ),
         ),
 
         /// Cloud servers at a provider (deploy an instance, pull it back)
@@ -176,7 +268,10 @@ final router = GoRouter(
           name: 'cloud',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.cloud),
-          builder: (context, state) => const CloudPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const CloudPage(),
+            next: () => const NextCloudPage(),
+          ),
         ),
 
         /// Cloud-init configurations (bostrot/ai-tasks#76)
@@ -185,7 +280,10 @@ final router = GoRouter(
           name: 'cloudinit',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.cloudInit),
-          builder: (context, state) => const CloudInitPage(),
+          builder: (context, state) => perDesign(
+            classic: () => const CloudInitPage(),
+            next: () => const NextDocumentsPage(CloudInitKind()),
+          ),
         ),
 
         /// Cloud-init editor — a step into one configuration, so a push.
@@ -194,29 +292,48 @@ final router = GoRouter(
           name: 'cloudinit-editor',
           redirect: (context, state) =>
               experimentalRedirect(ExperimentalFeature.cloudInit),
-          builder: (context, state) =>
-              CloudInitEditorPage(existing: state.extra as CloudInitConfig?),
+          builder: (context, state) {
+            final existing = state.extra as CloudInitConfig?;
+            return perDesign(
+              classic: () => CloudInitEditorPage(existing: existing),
+              next: () => NextDocumentEditorPage(
+                const CloudInitKind(),
+                existing: existing == null
+                    ? null
+                    : CloudInitKind.documentOf(existing),
+              ),
+            );
+          },
         ),
 
         /// Templates
         GoRoute(
           path: '/templates',
           name: 'templates',
-          builder: (context, state) => const TemplatePage(),
+          builder: (context, state) => perDesign(
+            classic: () => const TemplatePage(),
+            next: () => const NextTemplatesPage(),
+          ),
         ),
 
         /// License / Pro
         GoRoute(
           path: '/license',
           name: 'license',
-          builder: (context, state) => const LicenseScreen(),
+          builder: (context, state) => perDesign(
+            classic: () => const LicenseScreen(),
+            next: () => const NextProPage(),
+          ),
         ),
 
         /// AI Workspace
         GoRoute(
           path: '/ai-workspace',
           name: 'ai-workspace',
-          builder: (context, state) => const AiWorkspacePage(),
+          builder: (context, state) => perDesign(
+            classic: () => const AiWorkspacePage(),
+            next: () => const NextAiToolsPage(),
+          ),
         ),
 
         /// Create a new instance — a WSL distro when the active backend is
@@ -225,16 +342,23 @@ final router = GoRouter(
         GoRoute(
           path: '/addinstance',
           name: 'addinstance',
-          builder: (context, state) => vmBackend() is AppleVmApi
-              ? const CreateVmPage()
-              : const CreatePage(),
+          builder: (context, state) => perDesign(
+            classic: () => vmBackend() is AppleVmApi
+                ? const CreateVmPage()
+                : const CreatePage(),
+            next: () =>
+                vmBackend() is AppleVmApi ? const AddVmPage() : const AddPage(),
+          ),
         ),
 
         /// Custom distro packaging (`.wsl`, wsl-distribution.conf)
         GoRoute(
           path: '/package',
           name: 'package',
-          builder: (context, state) => const PackagePage(),
+          builder: (context, state) => perDesign(
+            classic: () => const PackagePage(),
+            next: () => const NextTemplatesPage(packages: true),
+          ),
         ),
       ],
     ),

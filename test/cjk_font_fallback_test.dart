@@ -164,7 +164,7 @@ void main() {
       // Dialogs and the status bar are pushed below the app's builder, so
       // that is the one place that covers every screen.
       final main = File('lib/main.dart').readAsStringSync();
-      expect(main, contains('return CjkFontFallback('));
+      expect(main, contains('child: CjkFontFallback('));
     });
   });
 

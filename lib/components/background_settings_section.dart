@@ -5,9 +5,8 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/background/autostart.dart';
 import 'package:wsl2distromanager/api/background/keep_alive.dart';
 import 'package:wsl2distromanager/api/background/tray_service.dart';
-import 'package:wsl2distromanager/api/license_manager.dart';
-import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/settings/background_settings.dart';
 
 /// The "Tray and startup" section of Settings: the notification-area icon
 /// and what the window's minimize and close buttons do with it, starting
@@ -44,69 +43,26 @@ class BackgroundSettingsSection extends StatefulWidget {
 }
 
 class BackgroundSettingsSectionState extends State<BackgroundSettingsSection> {
-  final TrayService _tray = TrayService.instance;
-  late final Autostart _autostart = widget.autostart ??
-      autostartFor(packaged: LicenseManager().isStorePackaged);
-  late final KeepAliveService _keepAlive =
-      widget.keepAlive ?? KeepAliveService.instance;
-
-  AutostartState? _autostartState;
-  List<String>? _instances;
+  late final BackgroundSettings _background = BackgroundSettings(
+    autostart: widget.autostart,
+    keepAlive: widget.keepAlive,
+    loadInstances: widget.loadInstances,
+  )..addListener(_rebuild);
+  TrayService get _tray => _background.tray;
+  KeepAliveService get _keepAlive => _background.keepAlive;
 
   @override
   void initState() {
     super.initState();
-    _keepAlive.addListener(_changed);
-    unawaited(_load());
+    unawaited(_background.load());
   }
+
+  void _rebuild() => setState(() {});
 
   @override
   void dispose() {
-    _keepAlive.removeListener(_changed);
+    _background.dispose();
     super.dispose();
-  }
-
-  void _changed() {
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _load() async {
-    final state = await _autostart.state();
-    List<String> instances = const [];
-    if (_keepAlive.isSupported) {
-      try {
-        instances = await (widget.loadInstances ?? _defaultInstances)();
-      } catch (_) {}
-    }
-    if (!mounted) return;
-    setState(() {
-      _autostartState = state;
-      _instances = instances;
-    });
-  }
-
-  static Future<List<String>> _defaultInstances() async {
-    final list = await vmBackend().list(false);
-    return list.all.where((name) => name != 'wslNotInstalled').toList();
-  }
-
-  Future<void> _setAutostart(bool value) async {
-    final state = await _autostart.setEnabled(value);
-    if (mounted) setState(() => _autostartState = state);
-  }
-
-  String? _autostartHint(AutostartState? state) {
-    switch (state) {
-      case AutostartState.disabledByUser:
-        return 'autostart-disabledbyuser-text'.i18n();
-      case AutostartState.disabledByPolicy:
-      case AutostartState.enabledByPolicy:
-        return 'autostart-policy-text'.i18n();
-      case AutostartState.unavailable:
-        return 'autostart-unavailable-text'.i18n();
-      default:
-        return null;
-    }
   }
 
   Widget _toggle({
@@ -139,12 +95,7 @@ class BackgroundSettingsSectionState extends State<BackgroundSettingsSection> {
     final hintStyle =
         TextStyle(color: secondaryTextColor(context), fontSize: 12);
     final trayOn = _tray.enabled;
-    final autostartState = _autostartState;
-    final autostartOn = autostartState == AutostartState.enabled;
-    // Only an off switch the app is allowed to turn on, or an on one it may
-    // turn off, is live.
-    final autostartChangeable = autostartState == AutostartState.enabled ||
-        autostartState == AutostartState.disabled;
+    final instances = _background.instances;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,52 +105,34 @@ class BackgroundSettingsSectionState extends State<BackgroundSettingsSection> {
           label: 'tray-icon-text'.i18n(),
           checked: trayOn,
           info: 'tray-icon-info-text'.i18n(),
-          onChanged: (value) async {
-            await _tray.setEnabled(value);
-            _changed();
-          },
+          onChanged: _background.setTray,
         ),
         _toggle(
           key: BackgroundSettingsSection.minimizeKey,
           label: 'tray-minimize-text'.i18n(),
           checked: _tray.minimizeToTray,
-          onChanged: trayOn
-              ? (value) async {
-                  await _tray.setMinimizeToTray(value);
-                  _changed();
-                }
-              : null,
+          onChanged: trayOn ? _background.setMinimizeToTray : null,
         ),
         _toggle(
           key: BackgroundSettingsSection.closeKey,
           label: 'tray-close-text'.i18n(),
           checked: _tray.closeToTray,
           info: 'tray-close-info-text'.i18n(),
-          onChanged: trayOn
-              ? (value) async {
-                  await _tray.setCloseToTray(value);
-                  _changed();
-                }
-              : null,
+          onChanged: trayOn ? _background.setCloseToTray : null,
         ),
         _toggle(
           key: BackgroundSettingsSection.autostartKey,
           label: 'autostart-text'.i18n(),
-          checked:
-              autostartOn || autostartState == AutostartState.enabledByPolicy,
-          info: _autostartHint(autostartState) ?? 'autostart-info-text'.i18n(),
-          onChanged: autostartChangeable ? _setAutostart : null,
+          checked: _background.startsWithWindows,
+          info: _background.autostartHint ?? 'autostart-info-text'.i18n(),
+          onChanged:
+              _background.canSetAutostart ? _background.setAutostart : null,
         ),
         _toggle(
           key: BackgroundSettingsSection.startHiddenKey,
           label: 'autostart-hidden-text'.i18n(),
           checked: _tray.startHidden,
-          onChanged: trayOn
-              ? (value) async {
-                  await _tray.setStartHidden(value);
-                  _changed();
-                }
-              : null,
+          onChanged: trayOn ? _background.setStartHidden : null,
         ),
         Padding(
           padding: const EdgeInsets.all(8.0),
@@ -213,13 +146,13 @@ class BackgroundSettingsSectionState extends State<BackgroundSettingsSection> {
                 const SizedBox(height: 6.0),
                 if (!_keepAlive.isSupported)
                   Text('keepalive-unsupported-text'.i18n(), style: hintStyle)
-                else if (_instances == null)
+                else if (instances == null)
                   const SizedBox.square(
                       dimension: 16, child: ProgressRing(strokeWidth: 2))
-                else if (_instances!.isEmpty)
+                else if (instances.isEmpty)
                   Text('keepalive-none-text'.i18n(), style: hintStyle)
                 else
-                  for (final name in _instances!)
+                  for (final name in instances)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4.0),
                       child: Row(children: [

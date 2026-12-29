@@ -174,6 +174,12 @@ void main() {
     await begin(remote: false);
     final shell = SwitchingShell('--export', toRemote: true)
       ..distros.addAll(['One', 'Two']);
+    shell.onCommand = (line) {
+      // What is stopped is not in the list of what runs.
+      if (line.contains('--terminate')) {
+        shell.distros.remove(line.split(' ').last);
+      }
+    };
     final outcome = await BackupService(backend: WSLApi(shell: shell))
         .backup(directory: '${dir.path}/b', instances: ['One', 'Two']);
     expect(outcome.succeeded, ['One', 'Two']);

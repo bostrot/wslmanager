@@ -28,6 +28,9 @@ class FakeContainerShell implements Shell {
   /// Commands that never answer, so the service's timeout can be exercised.
   final Set<String> hangs = {};
 
+  /// How long a command takes, same keys.
+  final Map<String, Duration> slow = {};
+
   /// Every child handed back by [start], so a test can assert a timed-out
   /// command was actually reaped rather than merely stopped being awaited.
   final List<MockProcess> started = [];
@@ -89,7 +92,7 @@ class FakeContainerShell implements Shell {
       exitCode: exitCodes[key] ?? 0,
       stdout: responses[key] ?? '',
       stderr: errors[key] ?? '',
-      delay: hangs.contains(key) ? const Duration(minutes: 5) : null,
+      delay: hangs.contains(key) ? const Duration(minutes: 5) : slow[key],
     );
     started.add(process);
     return process;

@@ -3,6 +3,7 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/templates.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/tools/template_commands.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
@@ -25,63 +26,8 @@ class _TemplatePageState extends State<TemplatePage> {
     _templates = Templates().getTemplates();
   }
 
-  void editTemplateDialog(String name) {
-    final context = GlobalVariable.infobox.currentContext!;
-    final nameController = TextEditingController(text: name);
-    final descriptionController =
-        TextEditingController(text: Templates().getTemplateDescription(name));
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return ContentDialog(
-          title: Text('edittemplate-text'.i18n()),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              InfoLabel(
-                label: 'name-text'.i18n(),
-                child: TextBox(
-                  controller: nameController,
-                ),
-              ),
-              const SizedBox(height: 10),
-              InfoLabel(
-                label: 'description-text'.i18n(),
-                child: TextBox(
-                  controller: descriptionController,
-                  placeholder: 'descriptionhint-text'.i18n(),
-                  maxLines: 3,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            Button(
-              child: Text('save-text'.i18n()),
-              onPressed: () async {
-                Navigator.pop(context);
-                String newName = nameController.text;
-                String description = descriptionController.text;
-
-                if (newName.isNotEmpty) {
-                  await Templates().renameTemplate(name, newName);
-                  await Templates()
-                      .setTemplateDescription(newName, description);
-                  setState(() {
-                    _templates = Templates().getTemplates();
-                  });
-                }
-              },
-            ),
-            Button(
-              child: Text('cancel-text'.i18n()),
-              onPressed: () => Navigator.pop(context),
-            ),
-          ],
-        );
-      },
-    );
+  void _reload() {
+    if (mounted) setState(() => _templates = Templates().getTemplates());
   }
 
   @override
@@ -239,7 +185,8 @@ class _TemplatePageState extends State<TemplatePage> {
                               Text('edittemplate-text'.i18n()),
                             ],
                           ),
-                          onPressed: () => editTemplateDialog(name),
+                          onPressed: () => showTemplateDialog(context, name,
+                              onSaved: _reload),
                         ),
                       ],
                     ),
@@ -259,27 +206,8 @@ class _TemplatePageState extends State<TemplatePage> {
                           Text('deletetemplate-text'.i18n()),
                         ],
                       ),
-                      onPressed: () {
-                        // A template is an archive file, not a WSL instance.
-                        // This asked "Delete instance … permanently? / If you
-                        // delete this Distro …" — the distro string, reused
-                        // for a third kind of object (audit ST-38).
-                        dialog(
-                            item: name,
-                            title: 'deletetemplatequestion-text'.i18n([name]),
-                            body: 'deletetemplatebody-text'.i18n(),
-                            submitText: 'delete-text'.i18n(),
-                            submitInput: false,
-                            submitStyle: ButtonStyle(
-                              backgroundColor: WidgetStateProperty.all(Colors.red),
-                              foregroundColor: WidgetStateProperty.all(Colors.white),
-                            ),
-                            onSubmit: (inputText) async {
-                              await Templates().deleteTemplate(name);
-                              _templates.remove(name);
-                              setState(() {});
-                            });
-                      },
+                      onPressed: () => askDeleteTemplate(context, name,
+                          onDeleted: _reload),
                     ),
                   ],
                 ),

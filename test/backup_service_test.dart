@@ -32,11 +32,21 @@ class _FakeBackend extends ScriptedBackend {
   /// Instances whose export throws instead of writing.
   Set<String> failExport = {};
 
+  /// Instances that cannot be stopped.
+  Set<String> failStop = {};
+
+  /// Started by somebody during the export of the first.
+  List<String> startedMeanwhile = [];
+
+  /// Stopped and started by somebody during the export of the key.
+  Map<String, String> goesOff = {}, goesOn = {};
+
+  /// Everything in its order.
+  final List<String> log = [];
+
   /// Instances whose export writes an empty file — the truncated export the
   /// service has to catch.
   Set<String> emptyExport = {};
-
-  bool failStop = false;
 
   final List<String> stopped = [];
   final List<List<String>> imports = [];
@@ -62,8 +72,9 @@ class _FakeBackend extends ScriptedBackend {
 
   @override
   Future<String> stop(String distribution) async {
-    if (failStop) throw Exception('stop refused');
+    if (failStop.contains(distribution)) throw Exception('stop refused');
     stopped.add(distribution);
+    log.add('stop $distribution');
     running = running.where((name) => name != distribution).toList();
     return '';
   }
@@ -72,6 +83,14 @@ class _FakeBackend extends ScriptedBackend {
   Future<String> export(String distribution, String location,
       {String? format}) async {
     exported.add(distribution);
+    running = [...running, ...startedMeanwhile];
+    startedMeanwhile = [];
+    log.add('export $distribution');
+    running = [
+      for (final name in running)
+        if (name != goesOff[distribution]) name,
+      if (goesOn[distribution] case final name?) name,
+    ];
     if (failExport.contains(distribution)) {
       throw Exception('export refused');
     }
@@ -112,8 +131,8 @@ void main() {
     if (tempDir.existsSync()) await tempDir.delete(recursive: true);
   });
 
-  Map<String, dynamic> readManifest() => json.decode(
-      File('${backupDir.path}/${BackupService.manifestFileName}')
+  Map<String, dynamic> readManifest() =>
+      json.decode(File('${backupDir.path}/${BackupService.manifestFileName}')
           .readAsStringSync()) as Map<String, dynamic>;
 
   group('backup', () {
@@ -148,6 +167,70 @@ void main() {
       // Only the running one: stopping an instance that is already off is a
       // wsl.exe round trip for nothing.
       expect(backend.stopped, ['Ubuntu']);
+    });
+
+    test('leaves one alone that was started again before its turn', () async {
+      backend.startedMeanwhile = ['alpine'];
+
+      final outcome = await service.backup(
+        directory: backupDir.path,
+        instances: ['Ubuntu', 'alpine'],
+      );
+
+      expect(backend.exported, ['Ubuntu']);
+      expect(backend.stopped, isEmpty);
+      expect(outcome.failed.keys, ['alpine']);
+    });
+
+    test('stops each one when its turn comes', () async {
+      backend.running = ['Ubuntu', 'alpine'];
+      final outcome = await service.backup(
+          directory: backupDir.path, instances: ['Ubuntu', 'alpine']);
+      expect(backend.log,
+          ['stop Ubuntu', 'export Ubuntu', 'stop alpine', 'export alpine']);
+      expect(outcome.failed, isEmpty);
+    });
+
+    test('one that was stopped and started again since is left alone',
+        () async {
+      backend
+        ..running = ['Ubuntu', 'work']
+        ..goesOff = {'Ubuntu': 'work'}
+        ..goesOn = {'alpine': 'work'};
+      final outcome = await service.backup(
+          directory: backupDir.path, instances: ['Ubuntu', 'alpine', 'work']);
+      expect(backend.stopped, ['Ubuntu']);
+      expect(backend.running, ['work']);
+      expect(outcome.succeeded, ['Ubuntu', 'alpine']);
+      expect(outcome.failed.keys, ['work']);
+    });
+
+    test('one that somebody stopped before its turn is backed up', () async {
+      backend
+        ..running = ['Ubuntu', 'alpine']
+        ..goesOff = {'Ubuntu': 'alpine'};
+      final outcome = await service.backup(
+          directory: backupDir.path, instances: ['Ubuntu', 'alpine']);
+      expect(backend.stopped, ['Ubuntu']);
+      expect(outcome.succeeded, ['Ubuntu', 'alpine']);
+    });
+
+    test('one that does not stop keeps its older archive', () async {
+      final older = File('${backupDir.path}/Ubuntu.ext4')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('a good one');
+      backend
+        ..running = ['Ubuntu']
+        ..failStop = {'Ubuntu'};
+
+      final outcome = await service.backup(
+        directory: backupDir.path,
+        instances: ['Ubuntu', 'alpine'],
+      );
+
+      expect(outcome.failed.keys, ['Ubuntu']);
+      expect(outcome.succeeded, ['alpine']);
+      expect(older.readAsStringSync(), 'a good one');
     });
 
     test('keeps the file name legal and the instance name intact', () async {
@@ -206,9 +289,8 @@ void main() {
 
       // Ubuntu.ext4 is still in the folder, so the manifest still names it;
       // a restore reads the manifest and never looks at the files.
-      final names = (readManifest()['instances'] as List)
-          .map((e) => e['name'])
-          .toList();
+      final names =
+          (readManifest()['instances'] as List).map((e) => e['name']).toList();
       expect(names, containsAll(['Ubuntu', 'alpine']));
       expect(names.length, 2);
     });
@@ -243,13 +325,14 @@ void main() {
         ..writeAsStringSync('older');
       backend
         ..running = ['Ubuntu']
-        ..failStop = true;
+        ..failStop = {'Ubuntu'};
 
       final outcome = await service
           .backup(directory: backupDir.path, instances: ['Ubuntu']);
 
       expect(outcome.failed.keys, ['Ubuntu']);
       expect(archive.readAsStringSync(), 'older');
+      expect((readManifest()['instances'] as List).single['name'], 'Ubuntu');
     });
 
     test('cancelling stops before the next instance starts', () async {
@@ -478,8 +561,7 @@ void main() {
     final manifest = await service.inspect(backupDir.path);
 
     expect(service.isForeign(manifest), false);
-    expect(
-        BackupService(backend: ScriptedBackend()).isForeign(manifest), true);
+    expect(BackupService(backend: ScriptedBackend()).isForeign(manifest), true);
     // A folder with no manifest claims no backend, so there is nothing to
     // disagree with.
     expect(service.isForeign(const BackupManifest(entries: [])), false);

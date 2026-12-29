@@ -4,19 +4,21 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/vm/instance_changes.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
-import 'package:wsl2distromanager/api/recipes/recipe_service.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:wsl2distromanager/components/ai_diagnosis.dart';
 import 'package:wsl2distromanager/components/error_view.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
-import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/dialogs.dart';
 import 'package:wsl2distromanager/nav/keyboard_shortcuts.dart';
 import 'package:wsl2distromanager/nav/router.dart';
+import 'instance_actions.dart';
+import 'instance_feed.dart';
 import 'list_item.dart';
 import 'helpers.dart';
+
+export 'instance_feed.dart' show filterInstances, kActionFollowUpReload;
 
 /// The widget of distros in the main page. This is being refreshed every 5
 /// seconds using the reloadEvery5Seconds() function.
@@ -32,17 +34,6 @@ class DistroList extends StatefulWidget {
 /// From this many instances on, the list gets a name filter. Below it every
 /// row is already on screen and the box would only push them down.
 const kInstanceFilterThreshold = 6;
-
-/// The instances whose name contains [query], ignoring case and the
-/// surrounding whitespace. An empty query keeps them all.
-List<String> filterInstances(List<String> names, String query) {
-  final needle = query.trim().toLowerCase();
-  if (needle.isEmpty) return names;
-  return names.where((n) => n.toLowerCase().contains(needle)).toList();
-}
-
-/// How long after a row action the list takes its second look.
-const kActionFollowUpReload = Duration(milliseconds: 1500);
 
 class DistroListState extends State<DistroList> {
   Map<String, bool> hover = {};
@@ -215,37 +206,8 @@ class DistroListState extends State<DistroList> {
     if (inFilter) return false;
     final row = _selected == null ? null : _rows[_selected];
     if (row == null || !row.mounted) return false;
-    if ((key == LogicalKeyboardKey.enter ||
-            key == LogicalKeyboardKey.numpadEnter) &&
-        noModifierHeld()) {
-      if (!_listHoldsKeyboard()) return false;
-      row.openOrStart();
-      return true;
-    }
-    if (key == LogicalKeyboardKey.keyT && onlyCommandHeld(shift: true)) {
-      row.openTerminalShortcut();
-      return true;
-    }
-    if (key == LogicalKeyboardKey.keyS && onlyCommandHeld(shift: true)) {
-      row.stopShortcut();
-      return true;
-    }
-    if (key == LogicalKeyboardKey.f2 && noModifierHeld()) {
-      row.rename();
-      return true;
-    }
-    if (key == LogicalKeyboardKey.keyD && onlyCommandHeld()) {
-      row.duplicate();
-      return true;
-    }
-    final delete = macShortcuts
-        ? key == LogicalKeyboardKey.backspace && onlyCommandHeld()
-        : key == LogicalKeyboardKey.delete && noModifierHeld();
-    if (delete) {
-      row.delete();
-      return true;
-    }
-    return false;
+    return runInstanceKey(key, row.actions,
+        enterAllowed: _listHoldsKeyboard());
   }
 
   /// Ctrl+F (Cmd+F on a Mac) jumps to the filter, F5 reloads the list now
@@ -328,60 +290,7 @@ class DistroListState extends State<DistroList> {
     );
   }
 
-  /// Instances whose pending recipe is being installed right now, so the 5s
-  /// poll does not launch a second install over the first.
-  final Set<String> _installingRecipes = {};
-
-  /// For each running instance with a recipe queued at create time, install
-  /// it once and clear the queue on success (a not-yet-reachable VM retries
-  /// on a later poll). Fire-and-forget: a slow docker pull must not block
-  /// the list from rendering.
-  void _installPendingRecipes(List<String> running) {
-    for (final instance in running) {
-      if (_installingRecipes.contains(instance)) continue;
-      if (!RecipeService.hasPending(instance)) continue;
-      _installingRecipes.add(instance);
-      () async {
-        try {
-          Notify.message('installingservice-text'.i18n([instance]),
-              loading: true);
-          final result =
-              await RecipeService(backend: widget.api).applyPending(instance);
-          if (result == null) return;
-          Notify.message(
-              result.ok
-                  ? 'installedservice-text'.i18n([instance, result.surface])
-                  : 'installservicefailed-text'.i18n([instance, result.error]),
-              severity: result.ok
-                  ? InfoBarSeverity.success
-                  : InfoBarSeverity.warning);
-        } finally {
-          _installingRecipes.remove(instance);
-        }
-      }();
-    }
-  }
-
-  /// Consecutive [VmBackend.list] failures. One blip — a helper briefly
-  /// starved while a VM image is being copied, a wsl.exe hiccup — must not
-  /// replace the whole page with an error view when a known-good list
-  /// exists; only a persistent failure earns that.
-  int _listFailureStreak = 0;
-
-  Future<Instances> _listWithGrace() async {
-    try {
-      final result = await widget.api.list(showDocker);
-      _listFailureStreak = 0;
-      return result;
-    } catch (_) {
-      _listFailureStreak++;
-      final cached = widget.api.lastDistroList;
-      if (_listFailureStreak < 3 && cached.all.isNotEmpty) {
-        return cached;
-      }
-      rethrow;
-    }
-  }
+  late final InstanceFeed _feed = InstanceFeed(widget.api);
 
   /// The second look a row action gets, see [_reloadAfterAction].
   Timer? _followUpReload;
@@ -419,7 +328,7 @@ class DistroListState extends State<DistroList> {
     // List as FutureBuilder with WSLApi
     return FutureBuilder<Instances>(
       key: const ValueKey('test-distro-list'),
-      future: _listWithGrace(),
+      future: _feed.load(showDocker),
       initialData: GlobalVariable.initialSnapshot,
       builder: (context, snapshot) {
         // Update every 20 seconds
@@ -430,7 +339,7 @@ class DistroListState extends State<DistroList> {
           List<String> running = snapshot.data?.running ?? [];
           // A service chosen at create time installs the first time its
           // instance is running (a VM has to boot first).
-          _installPendingRecipes(running);
+          _feed.installPendingRecipes(running);
           // A started instance gets its IP looked up once; the row shows it
           // when the answer is in.
           widget.api.trackAddresses(running, onChange: () {
