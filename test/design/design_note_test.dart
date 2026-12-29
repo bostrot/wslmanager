@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wsl2distromanager/api/pricing.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/unsaved_changes.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 import 'package:wsl2distromanager/design/design_note.dart';
 import 'package:wsl2distromanager/design/shell/next_shell.dart';
@@ -21,8 +22,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await prefs.remove(DesignChoice.prefKey);
     await prefs.remove(DesignNote.prefKey);
+    await prefs.remove(DesignNote.startsKey);
     if (!knownBefore) await prefs.remove('version');
-    DesignNote.started(knownBefore ? currentVersion : null);
     await tester.pumpWidget(const WSLManager());
     await settle(tester);
   }
@@ -50,6 +51,79 @@ void main() {
     await closeDesign(tester);
   });
 
+  testWidgets('it ends by itself, and a sale has its turn', (tester) async {
+    await pumpDesign(tester);
+    PricingService.saleOverride = () async => pretendSale;
+    await start(tester);
+    Future<void> startAgain() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(const WSLManager());
+      await settle(tester);
+    }
+
+    // Nobody sees it there, so these do not count.
+    DesignNote.startedHidden = true;
+    addTearDown(() => DesignNote.startedHidden = false);
+    for (var i = 0; i < 5; i++) {
+      DesignNote.started(currentVersion);
+    }
+    DesignNote.startedHidden = false;
+    for (var i = 1; i < DesignNote.startsShown; i++) {
+      await startAgain();
+      expect(keyed('test-design-note'), findsOneWidget);
+    }
+    await startAgain();
+    expect(keyed('test-design-note'), findsNothing);
+    expect(keyed('test-sale-banner'), findsOneWidget);
+    await closeDesign(tester);
+  });
+
+  testWidgets('can be closed in the column with symbols only', (tester) async {
+    await pumpDesign(tester, size: const Size(1000, 500), text: 2);
+    await start(tester);
+    expect(keyed('test-design-note'), findsNothing);
+    expect(takeProblems(tester), isEmpty);
+    await expectPicture(tester, 'design-note-symbols');
+    await pressKey(tester, 'test-design-note-close');
+    expect(keyed('test-design-note-button'), findsNothing);
+    expect(router.state.uri.path, '/');
+    expect(prefs.getString(DesignNote.prefKey), 'done');
+    await closeDesign(tester);
+  });
+
+  testWidgets('is still there for somebody who stays with unsaved changes',
+      (tester) async {
+    await pumpDesign(tester);
+    await start(tester);
+    var leave = false;
+    Future<bool> ask() async => leave;
+    UnsavedChangesGuard.register(ask);
+    addTearDown(() => UnsavedChangesGuard.release(ask));
+    await pressKey(tester, 'test-design-note-button');
+    expect(router.state.uri.path, '/');
+    expect(keyed('test-design-note'), findsOneWidget);
+    leave = true;
+    await pressKey(tester, 'test-design-note-button');
+    expect(router.state.uri.path, '/settings');
+    expect(keyed('test-design-note'), findsNothing);
+    await closeDesign(tester);
+  });
+
+  testWidgets('something else than a word in the settings file is no choice',
+      (tester) async {
+    await pumpDesign(tester);
+    await prefs.setInt(DesignChoice.prefKey, 7);
+    await prefs.setInt(DesignNote.prefKey, 7);
+    await prefs.setString(DesignNote.startsKey, 'x');
+    DesignNote.started(currentVersion);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(const WSLManager());
+    await settle(tester);
+    expect(find.byType(NextShell), findsOneWidget);
+    expect(takeProblems(tester), isEmpty);
+    await closeDesign(tester);
+  });
+
   testWidgets('a sale waits for the next start', (tester) async {
     await pumpDesign(tester);
     PricingService.saleOverride = () async => pretendSale;
@@ -59,7 +133,6 @@ void main() {
     await settle(tester);
     expect(keyed('test-sale-banner'), findsNothing);
     await tester.pumpWidget(const SizedBox());
-    DesignNote.started(currentVersion);
     await tester.pumpWidget(const WSLManager());
     await settle(tester);
     expect(keyed('test-sale-banner'), findsOneWidget);

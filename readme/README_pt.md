@@ -55,22 +55,22 @@
 
 **Colocar instâncias no ar mais rápido**
 - [x] Use qualquer imagem Docker como distro — o próprio Docker não é necessário: **Adicionar uma instância → Imagem Docker** a baixa do Docker Hub ou de outro registro
-- [x] Já tem a imagem localmente? **Adicionar uma instância → Imagem Docker local** transforma uma imagem do seu próprio Docker em uma instância
+- [x] Já tem a imagem localmente? **Adicionar uma instância → Imagem Docker → Neste PC** transforma uma imagem do seu próprio Docker em uma instância
 - [x] Empacote uma distro já configurada como um arquivo `.wsl` portátil que instala em qualquer máquina (os modelos foram descontinuados em favor dele)
 - [x] Turnkey Linux e outros contêineres LXC (experimental)
 - [x] Trechos: mantenha seus comandos de configuração no aplicativo e execute-os em qualquer instância
 - [x] Aponte o aplicativo para o seu próprio repositório de imagens rootfs
 - [x] Navegue pelos arquivos de uma distro e copie os que escolher para outra instância — sem compartilhamento, sem montagem e sem Explorador
 
-**Contêineres Docker, Podman e WSL** *(experimental: ative em Configurações → Funcionalidades experimentais)*
+**Contêineres Docker, Podman e WSL** *(experimental: ative em Mais ferramentas → Ainda em teste)*
 - [x] Veja todos os contêineres da máquina — todos os motores ao mesmo tempo — ao lado das suas instâncias
 - [x] Crie um contêiner a partir de uma imagem e depois inicie, pare, reinicie, remova e acompanhe os logs dele sem sair do aplicativo
 - [x] O motor de contêineres do próprio WSL, o `wslc`, não precisa de mais nada: vem com o WSL 2.9.3 e posteriores (`wsl --update` instala), então o Docker Desktop não é necessário
 - [x] Apenas interface: ele opera o `docker`, o `podman` ou o `wslc` que você já tem e não instala nada
 - [x] O chat de IA e o servidor MCP recebem as mesmas ferramentas de contêiner
 
-<!-- Kubernetes and Cloud ship behind their own switches in Settings →
-     Experimental features (lib/api/experimental_features.dart) but are not
+<!-- Kubernetes and Cloud ship behind their own switches in More tools →
+     Still being tested (lib/api/experimental_features.dart) but are not
      advertised yet. Lift a section out of this comment once its switch is
      meant for everyone, the way Containers was.
 

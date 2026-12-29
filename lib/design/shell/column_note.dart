@@ -35,12 +35,22 @@ class ColumnNote extends StatelessWidget {
     Localizations.localeOf(context);
     final title = 'designnote-title'.i18n(), text = 'designnote-text'.i18n();
     if (symbolOnly) {
-      return SymbolButton(
-        key: const ValueKey('test-design-note-button'),
-        icon: FluentIcons.color_20_regular,
-        label: '$title. $text',
-        onPressed: DesignNote.open,
-      );
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        SymbolButton(
+          key: const ValueKey('test-design-note-button'),
+          icon: FluentIcons.color_20_regular,
+          label: '$title. $text',
+          onPressed: DesignNote.open,
+        ),
+        SymbolButton(
+          key: const ValueKey('test-design-note-close'),
+          icon: FluentIcons.dismiss_20_regular,
+          label: 'close-text'.i18n(),
+          plain: true,
+          size: 28,
+          onPressed: DesignNote.dismiss,
+        ),
+      ]);
     }
     final tokens = DesignTokens.from(context);
     return NoteCard(

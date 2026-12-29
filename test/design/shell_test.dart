@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/nav/keyboard_shortcuts.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
@@ -227,4 +228,34 @@ void main() {
     expect(find.byKey(const ValueKey('test-first-add')), findsOneWidget);
     await closeDesign(tester);
   });
+
+  for (final text in [1.0, 2.0]) {
+    testWidgets('a message is there below the list alone, text x$text',
+        (tester) async {
+      const message = 'Could not start Ubuntu. There is not enough space on '
+          'the disk for the file system of this instance.';
+      await pumpDesign(tester, size: const Size(700, 500), text: text);
+      Notify.message(message, severity: InfoBarSeverity.error);
+      await settle(tester);
+      expect(find.text(message).hitTestable(), findsOneWidget);
+      expect(row('Debian'), findsOneWidget);
+      expect(takeProblems(tester), isEmpty);
+      if (text == 1) await expectPicture(tester, 'message-list-small');
+
+      // With the colour of the page on both sides of a short one.
+      Notify.message('Stopped.', severity: InfoBarSeverity.success);
+      await settle(tester);
+      if (text == 1) await expectPicture(tester, 'message-list-short');
+
+      // It goes along to the page, and is there once.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      Notify.message(message, severity: InfoBarSeverity.error);
+      await settle(tester);
+      expect(find.text(message, skipOffstage: false), findsOneWidget);
+      Notify.message('');
+      await settle(tester);
+      expect(find.text(message, skipOffstage: false), findsNothing);
+      await closeDesign(tester);
+    });
+  }
 }

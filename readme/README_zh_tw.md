@@ -53,22 +53,22 @@
 
 **更快讓執行個體上線**
 - [x] 把任何 Docker 映像檔當成發行版使用 —— 不需要安裝 Docker：**新增安裝實體 → Docker 映像檔** 會從 Docker Hub 或其他登錄庫下載
-- [x] 映像檔已經在本機？**新增安裝實體 → 本機 Docker 映像** 把你自己 Docker 中的映像檔變成實例
+- [x] 映像檔已經在本機？**新增安裝實體 → Docker 映像檔 → 在這台電腦上** 把你自己 Docker 中的映像檔變成實例
 - [x] 把設定好的發行版封裝成可攜的 `.wsl` 檔，於任何機器上安裝（範本已由它取代，不再建議使用）
 - [x] Turnkey Linux 及其他 LXC 容器（實驗性）
 - [x] 指令片段：把安裝設定指令保存在應用程式裡，並在任何執行個體上執行
 - [x] 讓應用程式指向你自己的 rootfs 映像檔儲存庫
 - [x] 瀏覽發行版中的檔案，把選取的複製到另一個安裝實體 — 不需共用、不需掛載、不需檔案總管
 
-**Docker、Podman 與 WSL 容器** *（實驗性：在 設定 → 實驗性功能 中開啟）*
+**Docker、Podman 與 WSL 容器** *（實驗性：在 更多工具 → 仍在測試 中開啟）*
 - [x] 在執行個體旁邊看到機器上的每一個容器 —— 所有引擎同時呈現
 - [x] 不必離開應用程式即可從映像建立容器，並啟動、停止、重新啟動、移除容器及追蹤其記錄
 - [x] WSL 內建的容器引擎 `wslc` 不需要其他軟體：WSL 2.9.3 及更新版本已內含（`wsl --update` 即可取得），不需要 Docker Desktop
 - [x] 僅是前端：它驅動你既有的 `docker`、`podman` 或 `wslc`，不會安裝任何東西
 - [x] AI 聊天與 MCP 伺服器取得同一套容器工具
 
-<!-- Kubernetes and Cloud ship behind their own switches in Settings →
-     Experimental features (lib/api/experimental_features.dart) but are not
+<!-- Kubernetes and Cloud ship behind their own switches in More tools →
+     Still being tested (lib/api/experimental_features.dart) but are not
      advertised yet. Lift a section out of this comment once its switch is
      meant for everyone, the way Containers was.
 

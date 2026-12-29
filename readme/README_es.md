@@ -55,22 +55,22 @@
 
 **Poner instancias en marcha más rápido**
 - [x] Usa cualquier imagen de Docker como distro — no hace falta Docker: **Añadir una Instancia → Imagen Docker** la descarga de Docker Hub o de otro registro
-- [x] ¿Ya tienes la imagen en local? **Añadir una Instancia → Imagen Docker local** convierte una imagen de tu propio Docker en una instancia
+- [x] ¿Ya tienes la imagen en local? **Añadir una Instancia → Imagen Docker → En este PC** convierte una imagen de tu propio Docker en una instancia
 - [x] Empaqueta una distro ya configurada como un archivo `.wsl` portátil que se instala en cualquier máquina (las plantillas quedan obsoletas frente a esto)
 - [x] Turnkey Linux y otros contenedores LXC (experimental)
 - [x] Fragmentos: guarda tus comandos de configuración en la app y ejecútalos en cualquier instancia
 - [x] Apunta la app a tu propio repositorio de imágenes rootfs
 - [x] Explora los archivos de una distro y copia los que elijas a otra instancia — sin recursos compartidos, sin montajes y sin Explorador
 
-**Contenedores Docker, Podman y WSL** *(experimental: actívalo en Ajustes → Funciones experimentales)*
+**Contenedores Docker, Podman y WSL** *(experimental: actívalo en Más herramientas → Aún en pruebas)*
 - [x] Ve todos los contenedores de la máquina — todos los motores a la vez — junto a tus instancias
 - [x] Crea un contenedor a partir de una imagen y luego arráncalo, detenlo, reinícialo, elimínalo y sigue sus registros sin salir de la app
 - [x] El motor de contenedores propio de WSL, `wslc`, no necesita nada más: viene con WSL 2.9.3 y posteriores (`wsl --update` lo instala), así que no hace falta Docker Desktop
 - [x] Solo interfaz: maneja el `docker`, el `podman` o el `wslc` que ya tienes y no instala nada
 - [x] El chat de IA y el servidor MCP reciben las mismas herramientas de contenedores
 
-<!-- Kubernetes and Cloud ship behind their own switches in Settings →
-     Experimental features (lib/api/experimental_features.dart) but are not
+<!-- Kubernetes and Cloud ship behind their own switches in More tools →
+     Still being tested (lib/api/experimental_features.dart) but are not
      advertised yet. Lift a section out of this comment once its switch is
      meant for everyone, the way Containers was.
 

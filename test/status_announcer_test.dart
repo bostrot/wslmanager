@@ -160,7 +160,6 @@ void main() {
     setUp(() async {
       dataDir = Directory.systemTemp.createTempSync('status-announcer');
       SharedPreferences.setMockInitialValues({
-        'Design': 'classic',
         'version': currentVersion,
         'LastChangelogVersion': currentVersion,
         'LastMotd': DateTime.now().toIso8601String().substring(0, 10),
@@ -178,40 +177,57 @@ void main() {
       if (dataDir.existsSync()) dataDir.deleteSync(recursive: true);
     });
 
-    testWidgets('a status message reaches the platform screen reader',
-        (tester) async {
-      final events = <Map<Object?, Object?>>[];
-      tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
-          SystemChannels.accessibility, (Object? message) async {
-        events.add(message! as Map<Object?, Object?>);
-        return null;
+    for (final (design, width) in const [
+      ('classic', 1400.0),
+      ('next', 1400.0),
+      // The list alone.
+      ('next', 700.0),
+    ]) {
+      testWidgets(
+          'a status message is shown and reaches the platform screen reader, '
+          '$design, $width wide', (tester) async {
+        await prefs.setString('Design', design);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 900);
+        addTearDown(tester.view.reset);
+        // The test font is about twice as wide as a real one.
+        tester.platformDispatcher.textScaleFactorTestValue = 0.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        final events = <Map<Object?, Object?>>[];
+        tester.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility,
+                (Object? message) async {
+          events.add(message! as Map<Object?, Object?>);
+          return null;
+        });
+        addTearDown(() => tester.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<Object?>(
+                SystemChannels.accessibility, null));
+
+        // The translations are read from the bundle, which needs real async.
+        await tester.runAsync(() async {
+          await tester.pumpWidget(const WSLManager());
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
+        await tester.pump();
+        await tester.pump();
+        events.clear();
+
+        Notify.message('Could not stop Work.', severity: InfoBarSeverity.error);
+        await tester.pump();
+
+        expect(find.text('Could not stop Work.').hitTestable(), findsOneWidget);
+        final announced = events.where((e) => e['type'] == 'announce').toList();
+        expect(announced, hasLength(1));
+        final data = announced.single['data']! as Map<Object?, Object?>;
+        expect(data['message'], 'Could not stop Work.');
+        expect(data['assertiveness'], 1);
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(minutes: 1));
       });
-      addTearDown(() => tester.binding.defaultBinaryMessenger
-          .setMockDecodedMessageHandler<Object?>(
-              SystemChannels.accessibility, null));
-
-      // The translations are read from the bundle, which needs real async.
-      await tester.runAsync(() async {
-        await tester.pumpWidget(const WSLManager());
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-      });
-      await tester.pump();
-      await tester.pump();
-      events.clear();
-
-      Notify.message('Could not stop Work.', severity: InfoBarSeverity.error);
-      await tester.pump();
-
-      expect(find.text('Could not stop Work.'), findsOneWidget);
-      final announced = events.where((e) => e['type'] == 'announce').toList();
-      expect(announced, hasLength(1));
-      final data = announced.single['data']! as Map<Object?, Object?>;
-      expect(data['message'], 'Could not stop Work.');
-      expect(data['assertiveness'], 1);
-
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(minutes: 1));
-    });
+    }
 
     testWidgets('a failed create reads out its inline banner', (tester) async {
       Notify();
@@ -229,7 +245,8 @@ void main() {
       // The test font is about twice as wide as a real one.
       tester.platformDispatcher.textScaleFactorTestValue = 0.5;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(FluentApp(home: CreatePage(api: WSLApi(shell: MockShell()))));
+      await tester.pumpWidget(
+          FluentApp(home: CreatePage(api: WSLApi(shell: MockShell()))));
       await tester.pump();
 
       await tester

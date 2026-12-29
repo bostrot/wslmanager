@@ -11,6 +11,14 @@ class DesignNote {
   static const prefKey = 'DesignNote';
   static const _due = 'due', _done = 'done';
 
+  /// It ends by itself after this many starts, so it is not in the way of
+  /// what else there is to tell.
+  static const startsShown = 3;
+  static const startsKey = 'DesignNoteStarts';
+
+  /// This start went straight to the tray, where nobody sees a note.
+  static bool startedHidden = false;
+
   static final ValueNotifier<bool> isDue = ValueNotifier(false);
 
   /// Told since the app was started. Nothing else takes its place then, under
@@ -28,7 +36,16 @@ class DesignNote {
       final chosen = prefs.containsKey(DesignChoice.prefKey);
       prefs.setString(prefKey, lastVersion == null || chosen ? _done : _due);
     }
-    toldNow = isDue.value = prefs.getString(prefKey) == _due;
+    if (prefs.get(prefKey) == _due && !startedHidden) {
+      final starts = prefs.get(startsKey);
+      final shown = starts is int ? starts : 0;
+      if (shown < startsShown) {
+        prefs.setInt(startsKey, shown + 1);
+      } else {
+        prefs.setString(prefKey, _done);
+      }
+    }
+    toldNow = isDue.value = prefs.get(prefKey) == _due;
   }
 
   static void dismiss() {
@@ -37,9 +54,9 @@ class DesignNote {
     isDue.value = false;
   }
 
-  /// To the settings, where the choice is on the first page.
-  static void open() {
-    openSettings();
-    dismiss();
+  /// To the settings, where the choice is on the first page. Not done yet for
+  /// somebody who stays with their unsaved changes instead.
+  static Future<void> open() async {
+    if (await openSettings()) dismiss();
   }
 }

@@ -20,14 +20,17 @@ class NextShell extends StatefulWidget {
   const NextShell({
     super.key,
     required this.page,
+    required this.statusBar,
     required this.currentPath,
     this.onBack,
     this.windowButtons,
     this.leadingInset = 0,
   });
 
-  /// The page with its status bar and chat.
-  final Widget page;
+  /// The page with its chat, and with the [statusBar] given to it. That one is
+  /// a parameter because the list shows the messages while the page is hidden.
+  final Widget Function(Widget statusBar) page;
+  final Widget statusBar;
   final String currentPath;
 
   /// Leaves a page that was opened on top of another; null when there is none.
@@ -87,7 +90,16 @@ class _NextShellState extends State<NextShell> {
                 Listenable.merge([_controller, GlobalVariable.aiPanel]),
             builder: (context, _) {
               final mode = _modeFor(context, box.maxWidth);
-              final page = KeyedSubtree(key: _page, child: widget.page);
+              // The chat docks beside a page, never beside the list alone.
+              final showList = mode == ColumnMode.full &&
+                  widget.currentPath == '/' &&
+                  !_controller.opened &&
+                  !(GlobalVariable.aiPanel.value && AiService.featuresEnabled);
+              final page = KeyedSubtree(
+                key: _page,
+                child: widget.page(
+                    showList ? const SizedBox.shrink() : widget.statusBar),
+              );
               final column = InstanceColumn(
                 key: _column,
                 controller: _controller,
@@ -108,10 +120,6 @@ class _NextShellState extends State<NextShell> {
                   ),
                 ]);
               }
-              // The chat docks beside a page, never beside the list alone.
-              final showList = widget.currentPath == '/' &&
-                  !_controller.opened &&
-                  !(GlobalVariable.aiPanel.value && AiService.featuresEnabled);
               return Column(children: [
                 _titleBar(context, showList ? null : widget.onBack ?? _toList),
                 Expanded(
@@ -127,6 +135,12 @@ class _NextShellState extends State<NextShell> {
                     ],
                   ),
                 ),
+                if (showList)
+                  // A short message is narrower than the window.
+                  ColoredBox(
+                    color: tokens.page,
+                    child: Align(heightFactor: 1, child: widget.statusBar),
+                  ),
               ]);
             },
           ),

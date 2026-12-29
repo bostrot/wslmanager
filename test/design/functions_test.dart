@@ -18,7 +18,7 @@ import 'support.dart';
 class _Function {
   const _Function(this.name,
       {required this.classic,
-      this.next,
+      required this.next,
       this.pro = true,
       this.tested = false,
       this.sale = false});
@@ -26,9 +26,7 @@ class _Function {
   final String name;
   final List<_Step> classic;
 
-  /// Null while the new design cannot do it yet. The new design is not ready
-  /// for people before every one of these is filled in.
-  final List<_Step>? next;
+  final List<_Step> next;
 
   /// For somebody who has Pro.
   final bool pro;
@@ -549,14 +547,9 @@ void main() {
 
   for (final design in AppDesign.values) {
     testWidgets('each function can be reached, ${design.name}', (tester) async {
-      final missing = <String>[];
       for (final function in _functions) {
         final steps =
             design == AppDesign.classic ? function.classic : function.next;
-        if (steps == null) {
-          missing.add(function.name);
-          continue;
-        }
         await pumpDesign(tester,
             design: design,
             pro: function.pro,
@@ -582,7 +575,6 @@ void main() {
         router.go('/');
         await tester.pumpWidget(const SizedBox());
       }
-      expect(missing, isEmpty);
       await closeDesign(tester);
     });
   }

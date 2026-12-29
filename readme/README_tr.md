@@ -55,22 +55,22 @@
 
 **Örnekleri daha hızlı çalışır hale getirin**
 - [x] Herhangi bir Docker imajını dağıtım olarak kullanın — Docker'ın kendisi gerekmez: **Dağıtım Ekle → Docker Görüntüsü** imajı Docker Hub'dan veya başka bir kayıt defterinden indirir
-- [x] İmaj zaten yerelde mi? **Dağıtım Ekle → Yerel Docker İmajı** kendi Docker'ınızdaki bir imajı örneğe dönüştürür
+- [x] İmaj zaten yerelde mi? **Dağıtım Ekle → Docker Görüntüsü → Bu bilgisayarda** kendi Docker'ınızdaki bir imajı örneğe dönüştürür
 - [x] Yapılandırılmış bir dağıtımı, her makineye kurulabilen taşınabilir bir `.wsl` dosyası olarak paketleyin (şablonlar bunun lehine kullanımdan kaldırıldı)
 - [x] Turnkey Linux ve diğer LXC kapsayıcıları (deneysel)
 - [x] Parçacıklar: kurulum komutlarınızı uygulamada saklayın ve herhangi bir örnekte çalıştırın
 - [x] Uygulamayı kendi rootfs imaj deponuza yönlendirin
 - [x] Bir dağıtımın dosyalarına göz atın ve seçtiklerinizi başka bir dağıtıma kopyalayın — paylaşım, bağlama veya Dosya Gezgini gerekmeden
 
-**Docker, Podman ve WSL kapsayıcıları** *(deneysel: Ayarlar → Deneysel özellikler altından açın)*
+**Docker, Podman ve WSL kapsayıcıları** *(deneysel: Diğer araçlar → Henüz test ediliyor altından açın)*
 - [x] Makinedeki her kapsayıcıyı — tüm motorları aynı anda — örneklerinizin yanında görün
 - [x] Uygulamadan çıkmadan bir imajdan kapsayıcı oluşturun; ardından başlatın, durdurun, yeniden başlatın, kaldırın ve günlüklerini izleyin
 - [x] WSL'in kendi kapsayıcı motoru `wslc` başka bir şeye ihtiyaç duymaz: WSL 2.9.3 ve sonrasıyla gelir (`wsl --update` ile alınır), Docker Desktop gerekmez
 - [x] Yalnızca ön yüz: zaten kurulu olan `docker`, `podman` ya da `wslc` komutunu kullanır ve hiçbir şey kurmaz
 - [x] Yapay zekâ sohbeti ve MCP sunucusu aynı kapsayıcı araçlarını alır
 
-<!-- Kubernetes and Cloud ship behind their own switches in Settings →
-     Experimental features (lib/api/experimental_features.dart) but are not
+<!-- Kubernetes and Cloud ship behind their own switches in More tools →
+     Still being tested (lib/api/experimental_features.dart) but are not
      advertised yet. Lift a section out of this comment once its switch is
      meant for everyone, the way Containers was.
 

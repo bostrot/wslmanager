@@ -53,22 +53,22 @@
 
 **更快让实例跑起来**
 - [x] 把任意 Docker 镜像当作发行版使用 —— 无需安装 Docker 本身：**添加实例 → Docker 镜像** 从 Docker Hub 或其他镜像仓库拉取
-- [x] 镜像已经在本地？**添加实例 → 本地 Docker 镜像** 把你自己 Docker 中的镜像变成实例
+- [x] 镜像已经在本地？**添加实例 → Docker 镜像 → 在这台电脑上** 把你自己 Docker 中的镜像变成实例
 - [x] 把配置好的发行版打包成可移植的 `.wsl` 文件，在任何机器上安装（模板已被其取代，不再推荐）
 - [x] Turnkey Linux 及其他 LXC 容器（实验性）
 - [x] 命令片段：把安装配置命令保存在应用里，在任意实例上运行
 - [x] 让应用指向你自己的 rootfs 镜像仓库
 - [x] 浏览发行版中的文件，把选中的复制到另一个实例 — 无需共享、无需挂载、无需资源管理器
 
-**Docker、Podman 与 WSL 容器** *（实验性：在 设置 → 实验性功能 中开启）*
+**Docker、Podman 与 WSL 容器** *（实验性：在 更多工具 → 仍在测试 中开启）*
 - [x] 在实例旁边查看机器上的每一个容器 —— 所有引擎同时呈现
 - [x] 无需离开应用即可从镜像创建容器，并启动、停止、重启、删除容器及跟踪其日志
 - [x] WSL 自带的容器引擎 `wslc` 无需其他软件：WSL 2.9.3 及更高版本已包含（`wsl --update` 即可获得），不需要 Docker Desktop
 - [x] 仅是前端：它驱动你已经装好的 `docker`、`podman` 或 `wslc`，不安装任何东西
 - [x] AI 聊天和 MCP 服务器获得同一套容器工具
 
-<!-- Kubernetes and Cloud ship behind their own switches in Settings →
-     Experimental features (lib/api/experimental_features.dart) but are not
+<!-- Kubernetes and Cloud ship behind their own switches in More tools →
+     Still being tested (lib/api/experimental_features.dart) but are not
      advertised yet. Lift a section out of this comment once its switch is
      meant for everyone, the way Containers was.
 

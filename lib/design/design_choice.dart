@@ -28,7 +28,8 @@ class DesignChoice {
 
   static AppDesign get current {
     if (!canChoose) return AppDesign.classic;
-    return prefs.getString(prefKey) == AppDesign.classic.name
+    // Not getString: it throws on a number somebody has written there.
+    return prefs.get(prefKey) == AppDesign.classic.name
         ? AppDesign.classic
         : AppDesign.next;
   }

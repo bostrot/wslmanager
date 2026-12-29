@@ -239,7 +239,8 @@ class RootPageState extends State<RootPage> with WindowListener {
           child: FocusScope(
             node: shellFocusScope,
             child: NextShell(
-              page: _pageArea(path),
+              page: (statusBar) => _pageArea(path, statusBar),
+              statusBar: _statusBar(),
               currentPath: path,
               onBack: onBack,
               leadingInset: isMac && RootPage.windowButtons == null
@@ -268,7 +269,7 @@ class RootPageState extends State<RootPage> with WindowListener {
       paneBodyBuilder: (item, child) {
         final name =
             item?.key is ValueKey ? (item!.key as ValueKey).value : null;
-        return _pageArea(name);
+        return _pageArea(name, _statusBar());
       },
       pane: NavigationPane(
         size: const NavigationPaneSize(openWidth: 220),
@@ -304,23 +305,24 @@ class RootPageState extends State<RootPage> with WindowListener {
     );
   }
 
+  Widget _statusBar() => statusBuilder(
+        status,
+        statusWidget,
+        loading,
+        statusLeading,
+        statusSeverity,
+        clearStatus,
+      );
+
   /// The page with its status bar, and the AI chat beside it. The same in
   /// both designs; they only frame it.
-  Widget _pageArea(Object? name) {
+  Widget _pageArea(Object? name, Widget statusBar) {
     // A column rather than a stack: overlaid at the bottom, the status bar
     // covered the Create / Cancel row outright on a short window, and the
     // user had no way to move it.
     // The page plus its status/notification bar. On a short window the
     // bar used to overlay the page bottom; as a column child it takes its
     // own row instead.
-    final statusBar = statusBuilder(
-      status,
-      statusWidget,
-      loading,
-      statusLeading,
-      statusSeverity,
-      clearStatus,
-    );
     final pageWithStatus = Column(
       children: [
         Expanded(child: widget.child),
