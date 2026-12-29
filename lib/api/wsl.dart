@@ -10,6 +10,7 @@ import 'package:localization/localization.dart';
 
 import 'package:path/path.dart' as p;
 import 'package:wsl2distromanager/api/app.dart';
+import 'package:wsl2distromanager/api/archive_file.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/default_instance.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
@@ -356,15 +357,17 @@ class WSLApi extends VmBackend {
   }
 
   /// Creates [path] on the remote host unless it exists.
-  Future<void> _ensureRemoteDirectory(String path) async {
-    final arguments = _buildRemotePowerShell('[void][IO.Directory]::'
-        'CreateDirectory(${powerShellStringExpression(path)})');
-    if (_broker != null) {
-      await _broker!
-          .run(ExecutionRequest(command: 'ssh', arguments: arguments));
-    } else {
-      await shell.run('ssh', arguments, runInShell: false);
-    }
+  Future<void> _ensureRemoteDirectory(String path) =>
+      _runRemotePowerShell('[void][IO.Directory]::'
+          'CreateDirectory(${powerShellStringExpression(path)})');
+
+  Future<_ShellResult> _runRemotePowerShell(String script) async {
+    final arguments = _buildRemotePowerShell(script);
+    return (_broker != null)
+        ? _ShellResult.fromExecution(await _broker!
+            .run(ExecutionRequest(command: 'ssh', arguments: arguments)))
+        : _ShellResult.fromProcess(
+            await shell.run('ssh', arguments, runInShell: false));
   }
 
   Future<String> _stageLocalFileToRemote(String localPath, String remotePath) async {
@@ -511,8 +514,14 @@ class WSLApi extends VmBackend {
 
   /// Byte size of a file on the remote host, or null if it doesn't exist or
   /// the check fails.
-  Future<int?> _remoteFileSize(String path) async {
-    final script = '\$p = ${powerShellStringExpression(path)}; '
+  ///
+  /// [toDisk] has Windows write out what it still holds of the file in memory.
+  Future<int?> _remoteFileSize(String path, {bool toDisk = false}) async {
+    final flush = toDisk
+        ? r"try { $f = [IO.File]::Open($p, 'Open', 'ReadWrite', "
+            r"'ReadWrite'); $f.Flush($true); $f.Close() } catch { }; "
+        : '';
+    final script = '\$p = ${powerShellStringExpression(path)}; $flush'
         r'if (Test-Path -LiteralPath $p) { (Get-Item -LiteralPath $p).Length }';
 
     final result = (_broker != null)
@@ -1120,7 +1129,9 @@ class WSLApi extends VmBackend {
       exportPath = _remoteStagingPath(distribution, '$distribution.ext4');
       await _ensureRemoteDirectory(_remoteParentPath(exportPath));
     } else {
-      exportPath = getInstancePath(distribution).file('$distribution.ext4');
+      // Not `<name>.ext4`: a backup into this folder is called that, and
+      // the staging file is deleted at the end.
+      exportPath = getInstancePath(distribution).file('.copy-$newName.ext4');
     }
 
     String exportRes;
@@ -1137,8 +1148,12 @@ class WSLApi extends VmBackend {
         total: _useRemoteWsl ? null : growingFileSize(exportPath),
         totalIsEstimate: true,
       );
-    } on CancelledException {
-      await _deleteStagingFile(exportPath);
+    } catch (_) {
+      try {
+        await _deleteStagingFile(exportPath);
+      } catch (error, stack) {
+        logDebug(error, stack, null);
+      }
       rethrow;
     }
 
@@ -1150,18 +1165,8 @@ class WSLApi extends VmBackend {
   /// it was written.
   Future<void> _deleteStagingFile(String path) async {
     if (_useRemoteWsl) {
-      if (_broker != null) {
-        await _broker!.run(ExecutionRequest(
-          command: 'ssh',
-          arguments: _buildRemoteArgs('cmd', ['/c', 'del', '/q', path]),
-        ));
-      } else {
-        await shell.run(
-          'ssh',
-          _buildRemoteArgs('cmd', ['/c', 'del', '/q', path]),
-          runInShell: false,
-        );
-      }
+      await _runRemotePowerShell(
+          '[IO.File]::Delete(${powerShellStringExpression(path)})');
     } else {
       File file = File(path);
       if (file.existsSync()) {
@@ -1217,18 +1222,7 @@ class WSLApi extends VmBackend {
         rethrow;
       }
 
-      if (_broker != null) {
-        await _broker!.run(ExecutionRequest(
-          command: 'ssh',
-          arguments: _buildRemoteArgs('cmd', ['/c', 'del', '/q', copyPath]),
-        ));
-      } else {
-        await shell.run(
-          'ssh',
-          _buildRemoteArgs('cmd', ['/c', 'del', '/q', copyPath]),
-          runInShell: false,
-        );
-      }
+      await _deleteStagingFile(copyPath);
       return importRes;
     }
 
@@ -1274,40 +1268,88 @@ class WSLApi extends VmBackend {
   /// distro's `ext4.vhdx` as an upper bound. [cancelSignal] kills the export
   /// and deletes the partial file, which is always safe: an export only
   /// reads the distro.
+  ///
+  /// An archive already at [location] is replaced only once the new one is
+  /// complete; see [writeArchive].
   @override
   Future<String> export(String distribution, String location,
       {String? format,
       void Function(TransferProgress)? onProgress,
       CancelSignal? cancelSignal}) async {
-    final watcher = onProgress == null
-        ? null
-        : _useRemoteWsl
-            ? TransferWatcher(
-                phase: TransferPhase.exporting, onProgress: onProgress)
-            : TransferWatcher.file(location,
-                phase: TransferPhase.exporting,
-                onProgress: onProgress,
-                total: vhdxSizeBytes(distribution),
-                totalIsEstimate: true);
-    ProcessResult results;
-    try {
-      results = await _runWatched([
-        '--export',
-        distribution,
+    if (_useRemoteWsl) {
+      return _writeRemoteArchive(
+          location,
+          (path) => _export(distribution, path,
+              format: format,
+              watcher: onProgress == null
+                  ? null
+                  : TransferWatcher(
+                      phase: TransferPhase.exporting, onProgress: onProgress),
+              cancelSignal: cancelSignal));
+    }
+    return writeArchive(
         _wslWritable(location),
-        if (format != null) ...['--format', format],
-      ], watcher: watcher, cancelSignal: cancelSignal);
-    } on CancelledException {
-      if (!_useRemoteWsl) {
-        try {
-          final partial = File(location);
-          if (partial.existsSync()) partial.deleteSync();
-        } on FileSystemException catch (error, stack) {
-          logDebug(error, stack, null);
-        }
+        (path) => _export(distribution, path,
+            format: format,
+            watcher: onProgress == null
+                ? null
+                : TransferWatcher.file(path,
+                    phase: TransferPhase.exporting,
+                    onProgress: onProgress,
+                    total: vhdxSizeBytes(distribution),
+                    totalIsEstimate: true),
+            cancelSignal: cancelSignal));
+  }
+
+  /// [writeArchive] for a [target] on the remote PC.
+  Future<String> _writeRemoteArchive(
+      String target, Future<String> Function(String path) write) async {
+    final path = reserveArchivePath(target);
+    try {
+      await _deleteStagingFile(path);
+      final output = await write(path);
+      if ((await _remoteFileSize(path, toDisk: true) ?? 0) <= 0) {
+        throw kEmptyArchive;
+      }
+      final moved = await _moveRemoteFile(path, target);
+      if (moved.exitCode == 0) return output;
+
+      final failure = WslFailure.fromStreams(moved.stdout, moved.stderr);
+      // Nothing in the way: the folder itself is the trouble.
+      if (await _remoteFileSize(target) == null) throw failure;
+      var attempt = 1;
+      while (await _remoteFileSize(keptArchivePath(target, attempt: attempt)) !=
+          null) {
+        attempt++;
+      }
+      final kept = keptArchivePath(target, attempt: attempt);
+      if ((await _moveRemoteFile(path, kept)).exitCode != 0) throw failure;
+      throw ArchiveKeptFailure(kept, details: failure.details);
+    } catch (_) {
+      try {
+        await _deleteStagingFile(path);
+      } catch (error, stack) {
+        logDebug(error, stack, null);
       }
       rethrow;
+    } finally {
+      releaseArchivePath(path);
     }
+  }
+
+  Future<_ShellResult> _moveRemoteFile(String from, String to) =>
+      _runRemotePowerShell(moveFileScript(from, to));
+
+  Future<String> _export(String distribution, String path,
+      {String? format,
+      TransferWatcher? watcher,
+      CancelSignal? cancelSignal}) async {
+    final results = await _runWatched([
+      '--export',
+      distribution,
+      path,
+      if (format != null) ...['--format', format],
+    ], watcher: watcher, cancelSignal: cancelSignal);
 
     // Check if the export command was successful
     if (results.exitCode != 0) {
@@ -2651,20 +2693,7 @@ try {
       try {
         var res = await _importWatched(distro, newPath, exportFilePath,
             onProgress: onProgress);
-        if (_broker != null) {
-          await _broker!.run(ExecutionRequest(
-            command: 'ssh',
-            arguments: _buildRemoteArgs(
-                'cmd', ['/c', 'del', '/q', exportFilePath]),
-          ));
-        } else {
-          await shell.run(
-            'ssh',
-            _buildRemoteArgs(
-                'cmd', ['/c', 'del', '/q', exportFilePath]),
-            runInShell: false,
-          );
-        }
+        await _deleteStagingFile(exportFilePath);
 
         prefs.setString('Path_$distro', targetPath);
         await prefs.remove('MoveOp_Distro');

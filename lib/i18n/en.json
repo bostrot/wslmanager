@@ -650,6 +650,7 @@
   "startandread-text": "Start it and read the settings",
   "wslerror-generic-text": "The operation could not be completed.",
   "wslerror-pathnotfound-text": "WSL could not find that file or folder. Check the path and try again.",
+  "archivekept-text": "The new archive is complete, but the older one could not be replaced. The new one is here: %s",
   "wslerror-inuse-text": "Windows is still using that disk, so WSL cannot take it over.",
   "wslerror-accessdenied-text": "WSL was denied access. This step needs administrator rights.",
   "wslerror-distronotfound-text": "WSL does not know an instance by that name. Refresh the list and try again.",

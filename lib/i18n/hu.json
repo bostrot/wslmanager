@@ -650,6 +650,7 @@
   "startandread-text": "Indítás és a beállítások beolvasása",
   "wslerror-generic-text": "A műveletet nem sikerült befejezni.",
   "wslerror-pathnotfound-text": "A WSL nem találta ezt a fájlt vagy mappát. Ellenőrizd az útvonalat, és próbáld újra.",
+  "archivekept-text": "Az új archívum elkészült, de a régebbit nem sikerült lecserélni. Az új itt található: %s",
   "wslerror-inuse-text": "A Windows még használja ezt a lemezt, ezért a WSL nem tudja átvenni.",
   "wslerror-accessdenied-text": "A WSL nem kapott hozzáférést. Ehhez a lépéshez rendszergazdai jogok kellenek.",
   "wslerror-distronotfound-text": "A WSL nem ismer ilyen nevű példányt. Frissítsd a listát, és próbáld újra.",

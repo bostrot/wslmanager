@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:localization/localization.dart';
+import 'package:wsl2distromanager/api/archive_file.dart';
 import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/safe_paths.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
@@ -152,7 +153,9 @@ class Templates {
           .listSync()
           .whereType<File>()
           .map((file) => file.uri.pathSegments.last)
-          .where((file) => file.endsWith('.$extension'))
+          .where((file) =>
+              file.endsWith('.$extension') &&
+              !file.startsWith(kUnfinishedArchivePrefix))
           .map((file) =>
               file.substring(0, file.length - '.$extension'.length))
           .toList()

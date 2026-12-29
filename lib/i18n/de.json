@@ -651,6 +651,7 @@
   "startandread-text": "Starten und Einstellungen lesen",
   "wslerror-generic-text": "Der Vorgang konnte nicht abgeschlossen werden.",
   "wslerror-pathnotfound-text": "WSL hat diese Datei oder diesen Ordner nicht gefunden. Prüfe den Pfad und versuche es erneut.",
+  "archivekept-text": "Das neue Archiv ist vollständig, das ältere ließ sich aber nicht ersetzen. Das neue liegt hier: %s",
   "wslerror-inuse-text": "Windows verwendet diesen Datenträger noch, deshalb kann WSL ihn nicht übernehmen.",
   "wslerror-accessdenied-text": "WSL wurde der Zugriff verweigert. Dieser Schritt benötigt Administratorrechte.",
   "wslerror-distronotfound-text": "WSL kennt keine Instanz mit diesem Namen. Aktualisiere die Liste und versuche es erneut.",

@@ -650,6 +650,7 @@
   "startandread-text": "起動して設定を読み込む",
   "wslerror-generic-text": "操作を完了できませんでした。",
   "wslerror-pathnotfound-text": "WSL はそのファイルまたはフォルダーを見つけられませんでした。パスを確認してもう一度お試しください。",
+  "archivekept-text": "新しいアーカイブは完成しましたが、古いものを置き換えられませんでした。新しいアーカイブの場所: %s",
   "wslerror-inuse-text": "Windows がそのディスクを使用中のため、WSL は引き継げません。",
   "wslerror-accessdenied-text": "WSL のアクセスが拒否されました。この操作には管理者権限が必要です。",
   "wslerror-distronotfound-text": "その名前のインスタンスは WSL に登録されていません。一覧を更新してもう一度お試しください。",

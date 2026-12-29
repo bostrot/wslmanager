@@ -124,7 +124,7 @@ void main() {
       expect(shell.lastRunArguments, [
         '--export',
         _distro,
-        '${tmp.path}\\out.wsl',
+        '${tmp.path}\\.unfinished-out.wsl',
         '--format',
         'tar.gz',
       ]);
@@ -136,7 +136,7 @@ void main() {
       await api.export(_distro, '${tmp.path}\\out.tar');
 
       expect(shell.lastRunArguments,
-          ['--export', _distro, '${tmp.path}\\out.tar']);
+          ['--export', _distro, '${tmp.path}\\.unfinished-out.tar']);
     });
   });
 

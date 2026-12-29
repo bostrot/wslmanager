@@ -650,6 +650,7 @@
   "startandread-text": "Iniciarla y leer los ajustes",
   "wslerror-generic-text": "No se pudo completar la operación.",
   "wslerror-pathnotfound-text": "WSL no encontró ese archivo o carpeta. Comprueba la ruta e inténtalo de nuevo.",
+  "archivekept-text": "El archivo nuevo está completo, pero no se pudo sustituir el anterior. El nuevo está aquí: %s",
   "wslerror-inuse-text": "Windows sigue usando ese disco, así que WSL no puede tomarlo.",
   "wslerror-accessdenied-text": "WSL no tiene permiso. Este paso necesita derechos de administrador.",
   "wslerror-distronotfound-text": "WSL no conoce ninguna instancia con ese nombre. Actualiza la lista e inténtalo de nuevo.",

@@ -784,6 +784,15 @@ class TestShell implements Shell {
   List<String> lastCommand = [];
   List<List<String>> allCommands = [];
 
+  /// `wsl --export` leaves an archive behind, and the API looks for it.
+  void _writeExport(List<String> arguments) {
+    final verb = arguments.indexOf('--export');
+    if (verb < 0 || exitCode != 0) return;
+    File(arguments[verb + 2])
+      ..createSync(recursive: true)
+      ..writeAsStringSync('archive');
+  }
+
   @override
   Future<ProcessResult> run(String executable, List<String> arguments,
       {String? workingDirectory,
@@ -796,6 +805,7 @@ class TestShell implements Shell {
     lastCommand = [executable, ...arguments];
     allCommands.add([executable, ...arguments]);
     if (artificialDelay != null) await Future.delayed(artificialDelay!);
+    _writeExport(arguments);
     return ProcessResult(
       -1, // pid placeholder
       exitCode,
@@ -819,6 +829,7 @@ class TestShell implements Shell {
     allCommands.add([executable, ...arguments]);
     final factory = processFactory;
     if (factory != null) return factory();
+    _writeExport(arguments);
     // ExecutionBroker.run() goes through start() so it owns a killable handle;
     // startPersistent() uses the same entry point for keep-alive sessions.
     return MockProcess(

@@ -650,6 +650,7 @@
   "startandread-text": "La démarrer et lire les paramètres",
   "wslerror-generic-text": "L’opération n’a pas pu être effectuée.",
   "wslerror-pathnotfound-text": "WSL n’a pas trouvé ce fichier ou ce dossier. Vérifiez le chemin et réessayez.",
+  "archivekept-text": "La nouvelle archive est complète, mais l’ancienne n’a pas pu être remplacée. La nouvelle se trouve ici : %s",
   "wslerror-inuse-text": "Windows utilise encore ce disque : WSL ne peut donc pas le prendre en charge.",
   "wslerror-accessdenied-text": "L’accès a été refusé à WSL. Cette étape nécessite des droits d’administrateur.",
   "wslerror-distronotfound-text": "WSL ne connaît aucune instance de ce nom. Actualisez la liste et réessayez.",
