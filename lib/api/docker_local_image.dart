@@ -23,6 +23,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:tar/tar.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/docker_images.dart'
     show TotalProgressCallback;
 import 'package:wsl2distromanager/api/docker_image_user.dart';
@@ -441,7 +442,7 @@ class DockerLocalImages {
     await rememberImageUser(
         instanceName, config.user ?? config.uid?.toString());
     if (config.startCmd != null) {
-      await prefs.setString('StartCmd_$instanceName', config.startCmd!);
+      await prefs.setString(WslHost.current.key('StartCmd_$instanceName'), config.startCmd!);
     }
     await prefs.setStringList('UserCmds_${ref.fileStem}', config.userCmds);
     await prefs.setStringList('GroupCmds_${ref.fileStem}', config.groupCmds);

@@ -169,7 +169,8 @@ class _CreatePageState extends State<CreatePage> {
     UnsavedChangesGuard.register(_leaveGuard);
     bool success = false;
     try {
-      success = await createInstance(
+      // The whole job is for one PC, also what it stores on the way.
+      success = await _api.host.run(() => createInstance(
         _nameController,
         _locationController,
         _api,
@@ -184,7 +185,7 @@ class _CreatePageState extends State<CreatePage> {
         onError: _createError,
         onProgress: _progress,
         cancelSignal: token,
-      );
+      ));
     } finally {
       _cancelSignal = null;
       _creating.value = false;

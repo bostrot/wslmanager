@@ -30,7 +30,11 @@ class WslOutput {
   final String stdout;
   final String stderr;
 
-  const WslOutput(this.exitCode, this.stdout, this.stderr);
+  /// False when wsl.exe never got to answer: it could not be started, took
+  /// too long, or the other PC was not reached.
+  final bool ran;
+
+  const WslOutput(this.exitCode, this.stdout, this.stderr, {this.ran = true});
 
   bool get ok => exitCode == 0;
 
@@ -99,6 +103,10 @@ class WslCapabilities {
   /// True when `wsl.exe` could not be run at all.
   final bool wslMissing;
 
+  /// False when the question for the version was not answered. Then nothing is
+  /// known, which is not the same as an old WSL.
+  final bool answered;
+
   final String? defaultDistro;
   final int? defaultVersion;
 
@@ -113,6 +121,7 @@ class WslCapabilities {
     this.kernelVersion,
     this.isStoreWsl = false,
     this.wslMissing = false,
+    this.answered = true,
     this.defaultDistro,
     this.defaultVersion,
     this.warnings = const <String>[],
@@ -191,6 +200,7 @@ class WslCapabilities {
       kernelVersion: version.ok ? _kernelVersion(version.stdout) : null,
       isStoreWsl: version.ok,
       wslMissing: missing,
+      answered: version.ran,
       defaultDistro: _field(status.stdout, const <String>['default distri']),
       defaultVersion: int.tryParse(
           _field(status.stdout, const <String>['default version']) ?? ''),
@@ -285,7 +295,7 @@ class WslCapabilityService {
       final status = await api.statusInfo();
       final capabilities = WslCapabilities.parse(version, status);
       if (asked == _host) {
-        _cached = capabilities;
+        if (capabilities.answered) _cached = capabilities;
         _inFlight = null;
       }
       return capabilities;

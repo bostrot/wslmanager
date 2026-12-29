@@ -9,6 +9,7 @@
 
 import 'dart:convert';
 
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
 /// Preference key prefix. Listed in [distroPrefKeyPrefixes] so deleting an
@@ -54,9 +55,12 @@ class InstanceMeta {
     return InstanceMeta(note: note is String ? note : '', extra: map);
   }
 
-  /// What is stored for [instance].
-  static InstanceMeta read(String instance) {
-    final raw = prefs.getString('$instanceMetaPrefix$instance');
+  static String _key(String instance, WslHost? host) =>
+      (host ?? WslHost.current).key('$instanceMetaPrefix$instance');
+
+  /// What is stored for [instance] on [host], or on the PC chosen now.
+  static InstanceMeta read(String instance, [WslHost? host]) {
+    final raw = prefs.getString(_key(instance, host));
     if (raw == null || raw.isEmpty) return const InstanceMeta();
     try {
       return fromJson(json.decode(raw));
@@ -67,8 +71,9 @@ class InstanceMeta {
 
   /// Store [meta] for [instance]; an empty one removes the key, so clearing
   /// a note leaves nothing behind.
-  static Future<void> write(String instance, InstanceMeta meta) async {
-    final key = '$instanceMetaPrefix$instance';
+  static Future<void> write(String instance, InstanceMeta meta,
+      [WslHost? host]) async {
+    final key = _key(instance, host);
     if (meta.isEmpty) {
       await prefs.remove(key);
     } else {
@@ -77,8 +82,10 @@ class InstanceMeta {
   }
 
   /// Set just the note of [instance], keeping whatever else is stored.
-  static Future<void> writeNote(String instance, String note) {
+  static Future<void> writeNote(String instance, String note,
+      [WslHost? host]) {
     final trimmed = note.trim();
-    return write(instance, read(instance).copyWith(note: trimmed));
+    return write(
+        instance, read(instance, host).copyWith(note: trimmed), host);
   }
 }

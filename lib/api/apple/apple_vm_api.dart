@@ -568,7 +568,7 @@ class AppleVmApi extends VmBackend {
   @override
   Future<String> remove(String distribution) async {
     final out = await _runChecked(['delete', '--name', distribution]);
-    await clearDistroPrefs(distribution);
+    await clearDistroPrefs(distribution, host);
     return out;
   }
 

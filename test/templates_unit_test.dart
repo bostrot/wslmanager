@@ -22,6 +22,9 @@ class MockWSLApi implements WSLApi {
   String get templateExtension => 'ext4';
 
   @override
+  bool get isRemote => false;
+
+  @override
   Future<String> export(String distroName, String path,
       {String? format,
       void Function(TransferProgress)? onProgress,

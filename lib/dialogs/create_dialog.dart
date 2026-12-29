@@ -475,8 +475,8 @@ Future<bool> createInstance(
               await DefaultUserService(api).setDefaultUser(name, user);
           // `/home/$user` is the useradd default, not a fact: Alpine's
           // `adduser -D` and a reused system account both land elsewhere.
-          prefs.setString('StartPath_$name', applied.home ?? '/home/$user');
-          prefs.setString('StartUser_$name', user);
+          prefs.setString(api.host.key('StartPath_$name'), applied.home ?? '/home/$user');
+          prefs.setString(api.host.key('StartUser_$name'), user);
 
           if (noPassword) {
             Notify.message('createdinstancenopassword-text'.i18n([user]),
@@ -502,7 +502,7 @@ Future<bool> createInstance(
         // but we no longer install fake systemd.
         if (distroName.contains('Turnkey')) {
           // Set first start variable
-          prefs.setBool('TurnkeyFirstStart_$name', true);
+          prefs.setBool(api.host.key('TurnkeyFirstStart_$name'), true);
           Notify.message('createdinstance-text'.i18n(),
               severity: InfoBarSeverity.success);
         } else if (imageUid == ImageUidOutcome.unresolved) {
@@ -516,9 +516,9 @@ Future<bool> createInstance(
         }
       }
       // Save distro label
-      prefs.setString('DistroName_$name', label);
+      prefs.setString(api.host.key('DistroName_$name'), label);
       // Save distro path
-      prefs.setString('Path_$name', effectiveLocation);
+      prefs.setString(api.host.key('Path_$name'), effectiveLocation);
       recordSuccessfulAction();
       return true;
     } finally {

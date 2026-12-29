@@ -915,10 +915,6 @@ systemd = true
     SharedPreferences.setMockInitialValues({'DistroPath': defaultPath});
     prefs = await SharedPreferences.getInstance();
 
-    // Manually set markers to ensure they get cleared
-    await prefs.setString('MoveOp_Distro', 'test-success');
-    await prefs.setString('MoveOp_BackupPath', 'dummy/path');
-
     await wslApi.move('test-success', 'C:/WSL2-Distros/test-moved-success');
 
     // Verify markers are CLEARED

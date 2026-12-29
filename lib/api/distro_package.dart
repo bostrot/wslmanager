@@ -355,7 +355,7 @@ class DistroPackager {
   /// where the VHD goes, defaulting to this app's instance path so a
   /// `--from-file` install lands beside everything else it manages.
   Future<WslOutput> install(String path, {String? name, String? location}) {
-    final target = (name != null && name.trim().isNotEmpty)
+    final target = (name != null && name.trim().isNotEmpty && !api.isRemote)
         ? getInstancePath(name.trim()).path
         : null;
     return api.installFromFile(path,

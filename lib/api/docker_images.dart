@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/docker_image_user.dart';
 import 'package:wsl2distromanager/api/downloader.dart';
 import 'package:dio/dio.dart';
@@ -394,11 +395,11 @@ class DockerImage {
 
               // Use distroName for StartCmd so it applies to the instance
               if (cmd != null && cmd is List) {
-                prefs.setString('StartCmd_$distroName',
+                prefs.setString(WslHost.current.key('StartCmd_$distroName'),
                     '$exportEnv $entrypointCmd; ${cmd.map((e) => e.toString()).join(' ')}');
               } else if (entrypointCmd.isNotEmpty) {
                 prefs.setString(
-                    'StartCmd_$distroName', '$exportEnv $entrypointCmd');
+                    WslHost.current.key('StartCmd_$distroName'), '$exportEnv $entrypointCmd');
               }
             }
 
@@ -528,7 +529,7 @@ class DockerImage {
       // Set image specific commands
       String name = filename(image, tag);
       if (cmd != null) {
-        prefs.setString('StartCmd_$distroName',
+        prefs.setString(WslHost.current.key('StartCmd_$distroName'),
             '$exportEnv $entrypointCmd; ${cmd.join(' ')}');
       }
       prefs.setStringList('UserCmds_$name', userCmds);

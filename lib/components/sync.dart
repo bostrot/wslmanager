@@ -53,13 +53,23 @@ class Sync {
             chunkedDownloaderFactory ?? defaultChunkedDownloaderFactory,
         serverFactory = serverFactory ?? _defaultServerFactory;
 
-  /// Check if distro has path in settings
-  bool hasPath(String distroName) {
-    return prefs.getString('Path_$distroName') != null ? true : false;
+  /// Whether [distroName] can be served or replaced: its disk has to be on
+  /// this PC, and its folder known.
+  bool hasPath(String distroName) =>
+      !wslApi.isRemote && prefs.getString('Path_$distroName') != null;
+
+  /// Both directions work on the files of this PC. An instance of another PC
+  /// has none here, and one of the same name is a different instance.
+  bool _isOnThisPc() {
+    if (!wslApi.isRemote) return true;
+    Notify.message('syncthispconly-text'.i18n(),
+        severity: InfoBarSeverity.error);
+    return false;
   }
 
   /// Start the server
   Future<void> startServer() async {
+    if (!_isOnThisPc()) return;
     var handler = createFileHandler(
         getInstancePath(distroName).file('ext4.vhdx'),
         contentType: "application/octet-stream");
@@ -93,7 +103,11 @@ class Sync {
   }
 
   /// Download from sync IP
+  ///
+  /// The disk that is here, and the one kept from an earlier download, stay
+  /// as they are until the new one is complete.
   Future<void> download() async {
+    if (!_isOnThisPc()) return;
     String? syncIP = prefs.getString('SyncIP');
     if (syncIP == null) {
       Notify.message('syncipnotset-text'.i18n(),
@@ -102,9 +116,10 @@ class Sync {
     }
     Notify.message('${'shuttingdownwsl-text'.i18n()}...', loading: true);
 
-    final vhdxPath = getInstancePath(distroName).file('ext4.vhdx');
-    final vhdxPathTmp = getInstancePath(distroName).file('ext4.vhdx.tmp');
-    final vhdxPathOld = getInstancePath(distroName).file('ext4.vhdx.old');
+    final folder = getInstancePath(distroName);
+    final vhdxPath = folder.file('ext4.vhdx');
+    final vhdxPathTmp = folder.file('ext4.vhdx.tmp');
+    final vhdxPathOld = folder.file('ext4.vhdx.old');
 
     try {
       await wslApi.shutdown();
@@ -117,43 +132,60 @@ class Sync {
     }
     Notify.message('syncconnecting-text'.i18n([syncIP]), loading: true);
 
-    var downloader = chunkedDownloaderFactory(
-        url: 'http://$syncIP:59132/ext4.vhdx',
-        saveFilePath: vhdxPathTmp,
-        headers: prefs.getString('SyncPassword') != null &&
-                prefs.getString('SyncPassword')!.isNotEmpty
-            ? {'x-sync-password': prefs.getString('SyncPassword')!}
-            : null,
-        onProgress: (progress, total, speed) {
-          String rec = formatDecimal(progress / 1024 / 1024, 2);
-          String tot = formatDecimal(total / 1024 / 1024, 2);
-          Notify.message(
-              'syncdownloading-text'.i18n([distroName, '$rec MB', '$tot MB']),
-              loading: true);
-        },
-        onError: (error) {
-          Notify.message(
-              '${'syncdownloadfailed-text'.i18n([distroName])} '
-              '${friendlyErrorReason(error)}'.trim(),
-              severity: InfoBarSeverity.error,
-              loading: false);
-        });
+    var expected = -1;
+    final newDisk = File(vhdxPathTmp);
+    try {
+      // The downloader appends to what an interrupted run left behind.
+      for (final left in [newDisk, File('$vhdxPathTmp.tmp')]) {
+        if (await left.exists()) await left.delete();
+      }
+      final downloader = chunkedDownloaderFactory(
+          url: 'http://$syncIP:59132/ext4.vhdx',
+          saveFilePath: vhdxPathTmp,
+          headers: prefs.getString('SyncPassword') != null &&
+                  prefs.getString('SyncPassword')!.isNotEmpty
+              ? {'x-sync-password': prefs.getString('SyncPassword')!}
+              : null,
+          onProgress: (progress, total, speed) {
+            expected = total;
+            String rec = formatDecimal(progress / 1024 / 1024, 2);
+            String tot = formatDecimal(total / 1024 / 1024, 2);
+            Notify.message(
+                'syncdownloading-text'
+                    .i18n([distroName, '$rec MB', '$tot MB']),
+                loading: true);
+          });
 
-    var response = await downloader.start();
+      final response = await downloader.start();
+      while (!response.done) {
+        await Future.delayed(const Duration(milliseconds: 500));
+      }
 
-    while (!response.done) {
-      await Future.delayed(const Duration(milliseconds: 500));
+      // A connection that was cut also ends the download without an error.
+      final size = await newDisk.exists() ? await newDisk.length() : 0;
+      if (size <= 0 || size != expected) {
+        throw WslFailure(
+            details: 'Incomplete download: $size of $expected bytes.');
+      }
+
+      final disk = File(vhdxPath);
+      final replaced = await disk.exists();
+      if (replaced) await disk.rename(vhdxPathOld);
+      try {
+        await newDisk.rename(vhdxPath);
+      } catch (_) {
+        if (replaced) await File(vhdxPathOld).rename(vhdxPath);
+        rethrow;
+      }
+    } catch (error) {
+      Notify.message(
+          '${'syncdownloadfailed-text'.i18n([distroName])} '
+          '${friendlyErrorReason(error)}'.trim(),
+          severity: InfoBarSeverity.error,
+          loading: false);
+      return;
     }
-
     Notify.message('syncdownloaded-text'.i18n([distroName]),
         severity: InfoBarSeverity.success);
-    File oldFile = File(vhdxPath);
-    if (await oldFile.exists()) {
-      await oldFile.rename(vhdxPathOld);
-    }
-    File file = File(vhdxPathTmp);
-    if (await file.exists()) {
-      await file.rename(vhdxPath);
-    }
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:wsl2distromanager/api/wsl_host.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
@@ -39,7 +40,7 @@ class RecommenderService {
 
     // Check for large distros that could benefit from cleanup
     for (final name in distroNames) {
-      final sizeStr = prefs.getString('DistroSize_$name');
+      final sizeStr = prefs.getString(WslHost.current.key('DistroSize_$name'));
       if (sizeStr != null && _parseSizeGB(sizeStr) > 10) {
         recommendations.add(Recommendation(
           key: 'recommend-cleanup',

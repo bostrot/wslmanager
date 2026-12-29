@@ -667,6 +667,8 @@
   "listfailedremote-text": "A távoli WSL-gép (%s) nem érhető el.",
   "listfailedremotehint-text": "Ellenőrizd a gép nevét, hogy be van-e kapcsolva, és hogy az SSH elfogadja-e a kulcsodat. Vissza is válthatsz a helyi WSL-re.",
   "remotenotset-text": "nincs beállítva",
+  "syncthispconly-text": "A szinkronizálás csak ennek a PC-nek a példányaival működik. Nem változott semmi.",
+  "movearchivekept-text": "A(z) „%s” áthelyezése az adatok mentése után leállt. Minden ebben a fájlban van:\n%s\nŐrizze meg, amíg a példány újra nem működik.",
   "thispc-text": "ez a PC",
   "wslhostchanged-text": "A bejegyzés helye: %s, az alkalmazás viszont most ezzel dolgozik: %s. Nem történt semmi. Próbálja újra az aktuális listából.",
   "uselocalwsl-text": "Helyi WSL használata",
