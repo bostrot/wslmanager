@@ -588,7 +588,8 @@ void main() {
           .single;
       expect(entry, contains('runasoriginaluser'));
       expect(entry, contains('nowait'));
-      expect(entry, contains('Check: StartedByAppUpdate'));
+      expect(entry, contains('Check: CanStartApp'));
+      expect(script, contains('Result := StartedByAppUpdate and'));
     });
 
     test('for the flags and the folder the updater uses', () async {

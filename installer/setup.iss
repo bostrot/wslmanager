@@ -103,14 +103,44 @@ begin
       Result := True;
 end;
 
+{ Whether setup's command line has a parameter starting with Prefix, also one
+  that ParamStr leaves out. }
+function TailHasParamStarting(const Prefix: String): Boolean;
+var
+  I: Integer;
+  Tail: String;
+  Quoted, AtStart: Boolean;
+begin
+  Result := False;
+  Tail := GetCmdTail;
+  Quoted := False;
+  AtStart := True;
+  for I := 1 to Length(Tail) do begin
+    if AtStart and
+      (CompareText(Copy(Tail, I, Length(Prefix)), Prefix) = 0) then
+      Result := True;
+    if Tail[I] = '"' then
+      Quoted := not Quoted;
+    AtStart := (Tail[I] = ' ') and not Quoted;
+  end;
+end;
+
+{ Whether Name is a parameter setup handed to itself: it is on the command
+  line, but Inno Setup keeps its own ones out of ParamStr. }
+function IsOwnParam(const Name: String): Boolean;
+begin
+  Result := TailHasParamStarting(Name) and not HasParamStarting(Name);
+end;
+
 { Whether to start the app after an update: only as the person who started
   setup, and only where the app was, or goes by default. A setup that already
   had administrator rights when it was started cannot tell who that is, and
-  runasoriginaluser would pass its rights on. /SPAWNWND is what a setup that
-  had to ask for them hands itself; Inno Setup 6 and 7 both use it. }
+  runasoriginaluser would pass its rights on. One that had to ask for them
+  hands itself the way back: /SPAWNWND, or /SPAWNSM in a coming Inno Setup. }
 function CanStartApp: Boolean;
 begin
-  Result := StartedByAppUpdate and HasParamStarting('/SPAWNWND=') and
+  Result := StartedByAppUpdate and
+    (IsOwnParam('/SPAWNWND=') or IsOwnParam('/SPAWNSM=')) and
     (CompareText(RemoveBackslashUnlessRoot(ExpandConstant('{app}')),
       RemoveBackslashUnlessRoot(UsualDir)) = 0);
 end;
