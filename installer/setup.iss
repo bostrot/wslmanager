@@ -37,6 +37,9 @@ SolidCompression=yes
 ArchitecturesAllowed={#ArchitectureIdentifiers}
 ArchitecturesInstallIn64BitMode={#ArchitectureIdentifiers}
 PrivilegesRequired=admin
+; Setup does not put replaced files back, so stopping halfway would leave a mix
+; of two versions that no longer starts.
+AllowCancelDuringInstall=no
 WizardStyle=modern
 UninstallDisplayIcon={app}\wsl2distromanager.exe
 
@@ -162,7 +165,7 @@ begin
     FilesInstalled := True;
 end;
 
-{ An update that failed or was cancelled leaves the previous version in place.
+{ An update that failed before copying leaves the previous version in place.
   Bring that back; it says at its start that the update did not go through. }
 procedure DeinitializeSetup;
 var
