@@ -650,6 +650,7 @@
   "startandread-text": "Başlat ve ayarları oku",
   "wslerror-generic-text": "İşlem tamamlanamadı.",
   "wslerror-pathnotfound-text": "WSL bu dosyayı veya klasörü bulamadı. Yolu kontrol edip yeniden deneyin.",
+  "archivekept-text": "Yeni arşiv tamamlandı, ancak eskisi değiştirilemedi. Yeni arşiv burada: %s",
   "wslerror-inuse-text": "Windows bu diski hâlâ kullanıyor, bu yüzden WSL diski devralamıyor.",
   "wslerror-declined-text": "Yönetici istemi reddedildi, bu yüzden hiçbir şey değiştirilmedi.",
   "wslerror-diskbusy-text": "Bu diskte hâlâ açık bir dosya var ya da bir terminal klasörlerinden birinde duruyor. Kapatıp yeniden ayırın.",

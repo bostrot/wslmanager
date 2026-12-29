@@ -650,6 +650,7 @@
   "startandread-text": "시작하고 설정 읽기",
   "wslerror-generic-text": "작업을 완료할 수 없습니다.",
   "wslerror-pathnotfound-text": "WSL이 해당 파일이나 폴더를 찾을 수 없습니다. 경로를 확인하고 다시 시도하세요.",
+  "archivekept-text": "새 아카이브는 완성되었지만 이전 아카이브를 바꾸지 못했습니다. 새 아카이브 위치: %s",
   "wslerror-inuse-text": "Windows가 아직 그 디스크를 사용 중이어서 WSL이 가져올 수 없습니다.",
   "wslerror-declined-text": "관리자 확인이 거부되어 아무것도 변경되지 않았습니다.",
   "wslerror-diskbusy-text": "이 디스크의 파일이 아직 열려 있거나 터미널이 그 폴더 안에 있습니다. 닫은 다음 다시 마운트를 해제하세요.",

@@ -651,6 +651,7 @@
   "startandread-text": "Starten und Einstellungen lesen",
   "wslerror-generic-text": "Der Vorgang konnte nicht abgeschlossen werden.",
   "wslerror-pathnotfound-text": "WSL hat diese Datei oder diesen Ordner nicht gefunden. Prüfe den Pfad und versuche es erneut.",
+  "archivekept-text": "Das neue Archiv ist vollständig, das ältere ließ sich aber nicht ersetzen. Das neue liegt hier: %s",
   "wslerror-inuse-text": "Windows verwendet diesen Datenträger noch, deshalb kann WSL ihn nicht übernehmen.",
   "wslerror-declined-text": "Die Administratorabfrage wurde abgelehnt, daher wurde nichts geändert.",
   "wslerror-diskbusy-text": "Auf diesem Datenträger ist noch eine Datei geöffnet, oder ein Terminal befindet sich in einem seiner Ordner. Schließen Sie es und trennen Sie den Datenträger erneut.",

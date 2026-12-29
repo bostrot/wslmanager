@@ -650,6 +650,7 @@
   "startandread-text": "起動して設定を読み込む",
   "wslerror-generic-text": "操作を完了できませんでした。",
   "wslerror-pathnotfound-text": "WSL はそのファイルまたはフォルダーを見つけられませんでした。パスを確認してもう一度お試しください。",
+  "archivekept-text": "新しいアーカイブは完成しましたが、古いものを置き換えられませんでした。新しいアーカイブの場所: %s",
   "wslerror-inuse-text": "Windows がそのディスクを使用中のため、WSL は引き継げません。",
   "wslerror-declined-text": "管理者の確認が拒否されたため、何も変更されていません。",
   "wslerror-diskbusy-text": "このディスクのファイルがまだ開かれているか、ターミナルがそのフォルダー内にあります。閉じてから、もう一度マウントを解除してください。",

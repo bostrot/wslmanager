@@ -651,6 +651,7 @@
   "startandread-text": "啟動並讀取設定",
   "wslerror-generic-text": "操作未能完成。",
   "wslerror-pathnotfound-text": "WSL 找不到該檔案或資料夾。請檢查路徑後重試。",
+  "archivekept-text": "新封存檔已完成，但無法取代舊封存檔。新封存檔位於：%s",
   "wslerror-inuse-text": "Windows 仍在使用該磁碟，WSL 無法接手。",
   "wslerror-declined-text": "系統管理員提示遭到拒絕，因此未做任何變更。",
   "wslerror-diskbusy-text": "此磁碟上仍有檔案處於開啟狀態，或有終端機位於其資料夾中。請將其關閉，然後重新卸載。",

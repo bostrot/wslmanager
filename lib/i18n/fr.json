@@ -650,6 +650,7 @@
   "startandread-text": "La démarrer et lire les paramètres",
   "wslerror-generic-text": "L’opération n’a pas pu être effectuée.",
   "wslerror-pathnotfound-text": "WSL n’a pas trouvé ce fichier ou ce dossier. Vérifiez le chemin et réessayez.",
+  "archivekept-text": "La nouvelle archive est complète, mais l’ancienne n’a pas pu être remplacée. La nouvelle se trouve ici : %s",
   "wslerror-inuse-text": "Windows utilise encore ce disque : WSL ne peut donc pas le prendre en charge.",
   "wslerror-declined-text": "La demande d’administrateur a été refusée, rien n’a donc été modifié.",
   "wslerror-diskbusy-text": "Un fichier de ce disque est encore ouvert, ou un terminal se trouve dans l’un de ses dossiers. Fermez-le, puis démontez à nouveau.",

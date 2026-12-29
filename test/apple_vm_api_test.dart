@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/apple/apple_vm_api.dart';
 import 'package:wsl2distromanager/api/apple/guest_greeting.dart';
+import 'package:wsl2distromanager/api/archive_file.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 
@@ -193,14 +194,36 @@ void main() {
   group('export / import / copy', () {
     test('export and import map to vmctl verbs', () async {
       shell.responses['export'] = '{}';
-      await api.export('ubuntu', '/tmp/out.img');
-      expect(lastCall(),
-          containsAll(['export', '--name', 'ubuntu', '--output', '/tmp/out.img']));
+      final out = p.join(tempStore.path, 'out.img');
+      await api.export('ubuntu', out);
+      expect(
+          lastCall(),
+          containsAll([
+            'export',
+            '--name',
+            'ubuntu',
+            '--output',
+            unfinishedArchivePath(out),
+          ]));
+      expect(File(out).readAsStringSync(), 'disk image');
 
       shell.responses['import'] = '{}';
       await api.import('clone', '', '/tmp/out.img');
       expect(lastCall(),
           containsAll(['import', '--name', 'clone', '--input', '/tmp/out.img']));
+    });
+
+    test('a failed export keeps the older image of the same name', () async {
+      final out = File(p.join(tempStore.path, 'out.img'))
+        ..writeAsStringSync('older');
+      shell.exitCodes['export'] = 1;
+      shell.errors['export'] = 'no space left';
+
+      await expectLater(
+          api.export('ubuntu', out.path), throwsA(isA<AppleVmException>()));
+
+      expect(out.readAsStringSync(), 'older');
+      expect(tempStore.listSync().map((f) => p.basename(f.path)), ['out.img']);
     });
 
     test('copy exports to a staging file, imports it and cleans up', () async {
@@ -210,8 +233,11 @@ void main() {
       final exportCall = shell.calls.firstWhere((c) => c.contains('export'));
       final importCall = shell.calls.firstWhere((c) => c.contains('import'));
       final staging = exportCall[exportCall.indexOf('--output') + 1];
-      expect(staging, importCall[importCall.indexOf('--input') + 1]);
-      expect(File(staging).existsSync(), isFalse);
+      expect(
+          staging,
+          unfinishedArchivePath(
+              importCall[importCall.indexOf('--input') + 1]));
+      expect(tempStore.listSync(), isEmpty);
     });
   });
 

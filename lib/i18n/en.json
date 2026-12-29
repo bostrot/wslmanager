@@ -650,6 +650,7 @@
   "startandread-text": "Start it and read the settings",
   "wslerror-generic-text": "The operation could not be completed.",
   "wslerror-pathnotfound-text": "WSL could not find that file or folder. Check the path and try again.",
+  "archivekept-text": "The new archive is complete, but the older one could not be replaced. The new one is here: %s",
   "wslerror-inuse-text": "Windows is still using that disk, so WSL cannot take it over.",
   "wslerror-declined-text": "The administrator prompt was declined, so nothing was changed.",
   "wslerror-diskbusy-text": "A file on this disk is still open, or a terminal is in one of its folders. Close it and unmount again.",

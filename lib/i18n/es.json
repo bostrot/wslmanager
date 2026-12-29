@@ -650,6 +650,7 @@
   "startandread-text": "Iniciarla y leer los ajustes",
   "wslerror-generic-text": "No se pudo completar la operación.",
   "wslerror-pathnotfound-text": "WSL no encontró ese archivo o carpeta. Comprueba la ruta e inténtalo de nuevo.",
+  "archivekept-text": "El archivo nuevo está completo, pero no se pudo sustituir el anterior. El nuevo está aquí: %s",
   "wslerror-inuse-text": "Windows sigue usando ese disco, así que WSL no puede tomarlo.",
   "wslerror-declined-text": "Se rechazó la solicitud de administrador, así que no se cambió nada.",
   "wslerror-diskbusy-text": "Todavía hay un archivo abierto en este disco, o un terminal está en una de sus carpetas. Ciérralo y vuelve a desmontar.",

@@ -651,6 +651,7 @@
   "startandread-text": "启动并读取设置",
   "wslerror-generic-text": "操作未能完成。",
   "wslerror-pathnotfound-text": "WSL 找不到该文件或文件夹。请检查路径后重试。",
+  "archivekept-text": "新存档已完成，但无法替换旧存档。新存档位于：%s",
   "wslerror-inuse-text": "Windows 仍在使用该磁盘，WSL 无法接管。",
   "wslerror-declined-text": "管理员提示被拒绝，因此未做任何更改。",
   "wslerror-diskbusy-text": "此磁盘上仍有文件处于打开状态，或有终端位于其文件夹中。请将其关闭，然后重新卸载。",
