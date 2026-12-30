@@ -30,7 +30,7 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-22 · Bug fix · A Docker image that runs as a uid (`USER 1001`, Bitnami and distroless images) opens as that uid's account from the new instance's `/etc/passwd`, instead of as root behind a "pick a user name yourself" notice; if the uid has no account, the create says so · https://github.com/bostrot/wslmanager/pull/383
 - 2026-12-23 · Accessibility · Status bar messages (started, stopped, failed, downloaded) and the Add instance failure banner are announced to Narrator, NVDA and VoiceOver, with progress paced to one reading every 20 s · https://github.com/bostrot/wslmanager/pull/386
 - 2026-12-28 · Feature · A running container's row has an "Open port 8080" button per published port that opens it in the browser · https://github.com/bostrot/wslmanager/pull/393
-- 2026-12-30 · Accessibility · Errors shown inside dialogs (backup, file transfer, shared folders, VM resize, resources and sign-in, new container, share snippet, updates, name prompts) are read out by screen readers when they appear · PRLINK
+- 2026-12-30 · Accessibility · Errors shown inside dialogs (backup, file transfer, shared folders, VM resize, resources and sign-in, new container, share snippet, updates, name prompts) are read out by screen readers when they appear · https://github.com/bostrot/wslmanager/pull/405
 
 ## Lessons from reviews
 
