@@ -14,6 +14,7 @@ import 'package:wsl2distromanager/screens/containers_screen.dart';
 
 import 'container_service_test.dart' show psLine;
 import 'fake_container_shell.dart';
+import 'spoken.dart';
 
 void main() {
   late FakeContainerShell shell;
@@ -346,6 +347,7 @@ void main() {
 
     testWidgets('a bad port is reported at the box and nothing is run',
         (tester) async {
+      final spoken = recordSpokenErrors();
       await pump(tester);
       await openCreate(tester);
       final before = ran().length;
@@ -361,6 +363,7 @@ void main() {
       expect(find.byKey(const ValueKey('test-create-ports-error')),
           findsOneWidget);
       expect(find.text('containerportinvalid-text'), findsOneWidget);
+      expect(spoken, ['containerportinvalid-text']);
       // The form is still open and the engine was never asked.
       expect(find.byKey(const ValueKey('test-create-container-dialog')),
           findsOneWidget);
@@ -385,6 +388,7 @@ void main() {
 
     testWidgets("the engine's own refusal is shown and the form stays open",
         (tester) async {
+      final spoken = recordSpokenErrors();
       // "port is already allocated" is worth reading, and retrying after
       // editing one box beats retyping the whole form.
       shell.exitCodes['docker run'] = 125;
@@ -402,6 +406,7 @@ void main() {
       expect(find.byKey(const ValueKey('test-create-container-dialog')),
           findsOneWidget);
       expect(find.textContaining('port is already allocated'), findsOneWidget);
+      expect(spoken.single, contains('port is already allocated'));
     });
 
     testWidgets('with two engines the form asks which one', (tester) async {

@@ -12,6 +12,8 @@ import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/volume_mounts_dialog.dart';
 
+import 'spoken.dart';
+
 /// A driver that answers from memory and records what was saved.
 class _FakeDriver implements VolumeMountDriver {
   List<VolumeMount> stored = [];
@@ -130,11 +132,13 @@ void main() {
 
   testWidgets('an invalid entry is refused under the form, not added',
       (tester) async {
+    final spoken = recordSpokenErrors();
     await pumpAndOpen(tester);
     await tester.tap(find.byKey(const ValueKey('test-mounts-add')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('test-mounts-field-error')), findsOneWidget);
     expect(find.text('mountshostrequired-text'), findsOneWidget);
+    expect(spoken, ['mountshostrequired-text']);
 
     await tester.enterText(
         find.byKey(const ValueKey('test-mounts-host')), '/Users/eric/proj');
@@ -262,10 +266,12 @@ void main() {
 
   testWidgets('an unreachable instance shows the error instead of a list',
       (tester) async {
+    final spoken = recordSpokenErrors();
     driver.listError = const VolumeMountException('mountsunreachable-text');
     await pumpAndOpen(tester);
     expect(find.byKey(const ValueKey('test-mounts-error')), findsOneWidget);
     expect(find.text('mountsunreachable-text'), findsOneWidget);
+    expect(spoken, ['mountsunreachable-text']);
     expect(find.byKey(const ValueKey('test-mounts-add')), findsNothing);
     expect(
         tester

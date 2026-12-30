@@ -14,6 +14,7 @@ import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/guest_access_dialog.dart';
 
 import 'fake_vmctl_shell.dart';
+import 'spoken.dart';
 
 const String _denied =
     'root@192.168.64.2: Permission denied (publickey,password,keyboard-interactive).';
@@ -147,6 +148,7 @@ void main() {
 
   testWidgets('a wrong password stays in the dialog with ssh\'s reason',
       (tester) async {
+    final spoken = recordSpokenErrors();
     shell.exitCodes['exec'] = 255;
     shell.errors['exec'] = _denied;
     shell.exitCodes['authorize'] = 1;
@@ -168,6 +170,7 @@ void main() {
     expect(find.byType(GuestAccessDialog), findsOneWidget);
     expect(find.byKey(const ValueKey('test-guest-access-error')), findsOneWidget);
     expect(find.textContaining('Could not sign in as eric'), findsOneWidget);
+    expect(spoken.single, contains('Could not sign in as eric'));
     expect(answers, isEmpty);
 
     // Cancel answers "do not run".

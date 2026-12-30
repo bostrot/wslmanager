@@ -92,3 +92,16 @@ class StatusAnnouncer {
     );
   }
 }
+
+/// Reads [message] out and hands it back, for an error shown inside a dialog
+/// while the focus stays on the button that caused it:
+///
+///     setState(() => _error = announceError(text));
+///
+/// Called where the error is set rather than from the widget that shows it, so
+/// that pressing the button again says it again. Not for the parts in
+/// `lib/design/`: those are live regions and speak by themselves.
+String announceError(String message) {
+  StatusAnnouncer.instance.announce(message, severity: InfoBarSeverity.error);
+  return message;
+}

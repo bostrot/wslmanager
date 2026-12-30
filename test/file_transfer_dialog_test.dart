@@ -19,6 +19,7 @@ import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/file_transfer_dialog.dart';
 
 import 'fake_provisioning_backend.dart';
+import 'spoken.dart';
 
 class _StubBackend extends ScriptedBackend {
   _StubBackend() : super(instances: const ['old-ubuntu', 'new-ubuntu']);
@@ -205,6 +206,7 @@ void main() {
 
   testWidgets('an unreadable folder says so instead of looking empty',
       (tester) async {
+        final spoken = recordSpokenErrors();
     await pump(tester);
     service.tree.remove('/home/eric/projects');
 
@@ -213,6 +215,7 @@ void main() {
 
     expect(
         find.byKey(const ValueKey('test-transfer-list-error')), findsOneWidget);
+        expect(spoken, hasLength(1));
     expect(find.byKey(const ValueKey('test-transfer-empty')), findsNothing);
   });
 
@@ -261,6 +264,7 @@ void main() {
   });
 
   testWidgets('a failed transfer stays open and says why', (tester) async {
+    final spoken = recordSpokenErrors();
     await pump(tester);
     service.transferFails =
         const WslFailure(details: 'No space left on device');
@@ -271,6 +275,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('test-transfer-error')), findsOneWidget);
     expect(find.text('No space left on device'), findsOneWidget);
+    expect(spoken, ['No space left on device']);
     expect(messages, isEmpty);
   });
 

@@ -24,6 +24,7 @@ import 'package:wsl2distromanager/dialogs/vm_resize_dialog.dart';
 
 import 'fake_vmctl_shell.dart';
 import 'mocks.dart';
+import 'spoken.dart';
 
 const int _gb = 1024 * 1024 * 1024;
 
@@ -440,6 +441,7 @@ void main() {
 
     testWidgets("the helper's refusal is shown in the dialog, which stays open",
         (tester) async {
+      final spoken = recordSpokenErrors();
       final shell = FakeVmctlShell();
       shell.responses['list'] = _listJson();
       shell.exitCodes['resize'] = 1;
@@ -453,17 +455,20 @@ void main() {
 
       expect(find.byKey(const ValueKey('test-vmresize-field-error')),
           findsOneWidget);
+      expect(spoken, hasLength(1));
       expect(find.byType(ContentDialog), findsOneWidget);
     });
 
     testWidgets('a backend that cannot be read says so instead of an empty form',
         (tester) async {
+      final spoken = recordSpokenErrors();
       final shell = FakeVmctlShell();
       shell.exitCodes['list'] = 1;
       shell.errors['list'] = 'vmctl: no such store';
       await pumpAndOpen(tester, shell);
 
       expect(find.byKey(const ValueKey('test-vmresize-error')), findsOneWidget);
+      expect(spoken, hasLength(1));
       expect(find.byKey(const ValueKey('test-vmresize-cpus')), findsNothing);
     });
   });

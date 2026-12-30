@@ -14,6 +14,8 @@ import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/snippet_env_dialog.dart';
 import 'package:wsl2distromanager/screens/snippet_editor_screen.dart';
 
+import 'spoken.dart';
+
 QuickActionItem snippet({String content = 'echo hi', String env = ''}) =>
     QuickActionItem.fromYamlString('''
 name: github-runner
@@ -114,6 +116,7 @@ env:
   });
 
   testWidgets('a required variable holds the dialog open', (tester) async {
+    final spoken = recordSpokenErrors();
     final answers = <Map<String, String>?>[];
     await pump(tester, snippet(env: '''
 env:
@@ -126,6 +129,7 @@ env:
     expect(
         find.byKey(const ValueKey('test-snippet-env-error')), findsOneWidget);
     expect(answers, isEmpty, reason: 'nothing may run yet');
+    expect(spoken, ['snippetenvrequired-text']);
 
     await tester.enterText(
         find.byKey(const ValueKey('test-snippet-env-RUNNER_TOKEN')), 'abc123');
