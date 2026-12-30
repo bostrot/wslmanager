@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/bostrot/wsl-scripts",
-  "count": 85,
+  "count": 86,
   "scripts": [
     {
       "name": "adminer",
@@ -216,6 +216,11 @@
       "name": "kubernetes-tools-ubuntu",
       "info": "name: kubernetes-tools-ubuntu\ndescription: Install kubectl, helm, and k9s for Kubernetes management\nversion: 1.0.0\nauthor: FizzWizzleDazzle\nlicense: MIT\ngit: https://github.com/bostrot/wsl-scripts\ndistro: Ubuntu",
       "updatedAt": "2026-09-03T18:35:58Z"
+    },
+    {
+      "name": "linux-disk-slack",
+      "info": "name: linux-disk-slack\ndescription: Shows filesystem use inside the distro and runs fstrim. The Windows VHDX stays large until the host compacts it.\nversion: 1.0.0\nauthor: araguaci\nlicense: MIT\ngit: https://github.com/bostrot/wsl-scripts\ndistro:\n  - Debian\n  - Ubuntu\n  - Alpine\n  - Fedora\n  - Arch\n",
+      "updatedAt": "2026-12-29T12:25:15Z"
     },
     {
       "name": "mailpit",
