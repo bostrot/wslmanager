@@ -110,6 +110,43 @@ class IniSchema {
   }
 }
 
+/// Where the comment behind a value starts, or the length of [text] without
+/// one.
+///
+/// As in WSL's own `ParseConfigFile`, which reads all of these files: a `#`
+/// outside quotes ends the value, with or without a space before it. `;` never
+/// does.
+int _commentStart(String text) {
+  var inQuote = false;
+  for (var i = 0; i < text.length; i++) {
+    switch (text[i]) {
+      case '\\':
+        i++; // Whatever is escaped, a quote above all, means nothing here.
+      case '"':
+        inQuote = !inQuote;
+      case '#' when !inQuote:
+        return i;
+    }
+  }
+  return text.length;
+}
+
+/// [value] in quotes when WSL would otherwise take its `#` for a comment. One
+/// that has quotes of its own is written the way the user typed it.
+String _quoteHash(String value) =>
+    _commentStart(value) == value.length || value.contains('"')
+        ? value
+        : '"$value"';
+
+/// Inverse of [_quoteHash]. Other quotes are left for the user to see.
+String _unquoteHash(String value) {
+  if (value.length < 2 || !value.startsWith('"') || !value.endsWith('"')) {
+    return value;
+  }
+  final inner = value.substring(1, value.length - 1);
+  return _quoteHash(inner) == value ? inner : value;
+}
+
 enum _LineKind { raw, section, entry }
 
 class _ConfigLine {
@@ -126,11 +163,18 @@ class _ConfigLine {
   /// line rather than replacing it with a differently-spelled one.
   String key;
 
-  /// Value as written, before [IniSchema.decodeValue].
+  /// Value as written, before [IniSchema.decodeValue], without a [comment].
   String rawValue;
 
+  /// The comment behind the value with the space before it, so that a new
+  /// value does not cost the user their note.
+  final String comment;
+
   _ConfigLine(this.kind, this.text,
-      {this.section = '', this.key = '', this.rawValue = ''});
+      {this.section = '',
+      this.key = '',
+      this.rawValue = '',
+      this.comment = ''});
 }
 
 /// A parsed INI-like config file.
@@ -182,9 +226,10 @@ class IniConfigFile {
           : rawLine;
       final trimmed = line.trim();
 
-      if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      final header = trimmed.substring(0, _commentStart(trimmed)).trimRight();
+      if (header.startsWith('[') && header.endsWith(']')) {
         currentSection =
-            schema.canonicalSection(trimmed.substring(1, trimmed.length - 1));
+            schema.canonicalSection(header.substring(1, header.length - 1));
         lines
             .add(_ConfigLine(_LineKind.section, line, section: currentSection));
         continue;
@@ -204,14 +249,18 @@ class IniConfigFile {
 
       final separator = trimmed.indexOf('=');
       final key = trimmed.substring(0, separator).trim();
-      final value = trimmed.substring(separator + 1).trim();
+      final rest = trimmed.substring(separator + 1).trimLeft();
+      final value = rest.substring(0, _commentStart(rest)).trimRight();
       if (!_keyPattern.hasMatch(key)) {
         lines.add(_ConfigLine(_LineKind.raw, line, section: currentSection));
         continue;
       }
 
       lines.add(_ConfigLine(_LineKind.entry, line,
-          section: currentSection, key: key, rawValue: value));
+          section: currentSection,
+          key: key,
+          rawValue: value,
+          comment: rest.substring(value.length)));
     }
 
     return lines;
@@ -223,16 +272,18 @@ class IniConfigFile {
       line.key.toLowerCase() == key.toLowerCase();
 
   String _decode(_ConfigLine line) {
+    final value = _unquoteHash(line.rawValue);
     final decode = schema.decodeValue;
-    if (decode == null) return line.rawValue;
-    return decode(line.section, schema.canonicalKey(line.section, line.key),
-        line.rawValue);
+    if (decode == null) return value;
+    return decode(
+        line.section, schema.canonicalKey(line.section, line.key), value);
   }
 
   String _encode(String section, String key, String value) {
     final encode = schema.encodeValue;
-    if (encode == null) return value;
-    return encode(section, schema.canonicalKey(section, key), value);
+    return _quoteHash(encode == null
+        ? value
+        : encode(section, schema.canonicalKey(section, key), value));
   }
 
   /// The value of `[section] key`, or null when the key is not in the file.
@@ -286,10 +337,11 @@ class IniConfigFile {
 
   /// Set `[section] key` to [value], creating the section if it is missing.
   ///
-  /// An existing key keeps the spelling it has in the file; only its value
-  /// changes. That matters more than tidiness: WSL resolves a duplicate key to
-  /// its **first** occurrence, so an appended camelCase line next to an
-  /// existing lower-case one is a line that never wins (audit R-8).
+  /// An existing key keeps the spelling it has in the file and the comment
+  /// behind it; only its value changes. That matters more than tidiness: WSL
+  /// resolves a duplicate key to its **first** occurrence, so an appended
+  /// camelCase line next to an existing lower-case one is a line that never
+  /// wins (audit R-8).
   ///
   /// A new key is written in its documented spelling, after the last key of its
   /// section rather than at the end of the file.
@@ -301,7 +353,7 @@ class IniConfigFile {
     for (final line in _lines) {
       if (_matches(line, s, k)) {
         line.rawValue = encoded;
-        line.text = '${line.key} = $encoded';
+        line.text = '${line.key} = $encoded${line.comment}';
         return;
       }
     }
