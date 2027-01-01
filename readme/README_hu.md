@@ -6,6 +6,7 @@
 [![Documentation](https://img.shields.io/badge/DOCUMENTATION-WIKI-green?style=for-the-badge)](https://github.com/bostrot/wslmanager/wiki)
 [![GitLab stars](https://img.shields.io/gitlab/stars/bostrot/wsl2-distro-manager?gitlab_url=https%3A%2F%2Fgitlab.com&label=GitLab&style=for-the-badge)](https://gitlab.com/bostrot/wsl2-distro-manager)
 [![Discord](https://img.shields.io/discord/1100070299308937287?style=for-the-badge)](https://discord.gg/fY5uE5WRTP)
+[![Matrix](https://img.shields.io/badge/MATRIX-%23bostrot-black?style=for-the-badge&logo=matrix&logoColor=white)](https://matrix.to/#/#bostrot:matrix.aachen.dev)
 
 
 <p align='center'>
@@ -122,7 +123,7 @@
 - [x] **Egy modell és végpont minden AI-eszközhöz** — az asszisztens Beállításokban megadott API-végpontját, kulcsát és modelljét használja az OpenCode, az OpenClaw és a Hermes is; add meg egyszer, és a később telepített eszköz is megkapja
 - [x] **MI-asszisztens eszközökkel** — a beépített csevegés valóban *működtetni* tudja a WSL-edet: kilistázza és megvizsgálja a disztribúciókat, parancsokat futtat, beállításokat szerkeszt, parancsrészleteket hoz létre, lemezeket csatol és disztribúciókat csomagol ugyanazokkal az eszközökkel, amelyeket az MCP-kiszolgáló is kínál
 - [x] **Minden példányt módosító MI-futtatás parancsrészletként lesz elmentve** — a lefuttatott parancsokkal és azzal, amit az egyes eszközök jelentettek, a csevegésből hivatkozva, hogy átnézhesd, egy friss példányon újra lefuttathasd vagy megoszthasd
-- [x] **Homokozóba zárt MI** — indíts egy eldobható Ubuntu disztribúciót, és adj egy MI-csevegésnek hozzáférést *kizárólag* annak a homokozónak a belsejéhez
+- [x] **Homokozóba zárt MI** — indíts egy eldobható Ubuntu disztribúciót, és adj egy MI-csevegésnek olyan eszközöket, amelyek *kizárólag* abban a homokozóban dolgoznak
 - [x] **Feladatsor** — adj az asszisztensnek egy listát, és hagyd, hogy végigdolgozza, közben kipipálva a tételeket
 - [x] **MCP-kiszolgáló** — tedd elérhetővé a WSL-t a Claude Desktop, a Claude Code, az opencode és más MCP-kliensek számára
 - [x] **Webes vezérlőpult** — kezelj mindent a telefonodról vagy egy másik gépről: olvass be egy QR-kódot, és megkapod a teljes alkalmazást a böngészőben, igény szerint a hálózatodon kívülre is közzétéve egy Cloudflare-alagúton át
@@ -161,17 +162,22 @@ hitelesítő adatok működnek, még mielőtt megnyitnád a csevegést.
 
 **Egyik sem kell?** A **Beállítások → Bring Your Own AI Key → MI-funkciók** kapcsoló kikapcsolja az asszisztenst, a hibadiagnosztikát és az AI Workspace-t — semmi MI-vel kapcsolatos nem jelenik meg, és nem készül el helyetted a munkaterület-környezet sem. Addig ki van kapcsolva, amíg nem válaszolsz: a WSL Manager egyszer kérdez rá, a telepítés vagy frissítés utáni első indításkor, és addig semmi MI-vel kapcsolatos nem fut.
 
-**Homokozók** (AI Workspace → *Homokozó disztribúció hozzáadása*) eldobható példányt
-hoznak létre bármely katalógusképfájlból (alapértelmezés szerint a legújabb Ubuntuból)
-— Windowson WSL-disztribúciót, macOS-en felhőképfájlból induló Linux virtuális gépet,
-amelyet létrehozunk és el is indítunk helyetted. A csevegése csak a `sandbox_*`
-eszközöket kapja meg, amelyek arra az egyetlen példányra vannak zárva — a modell
-bármit megtehet a homokozó *belsejében*, de sosem látja a gazdagépedet vagy bármely
-más példányt. Egy őszinte kikötés: maga a homokozó a szokásos módon kifelé elérheti
-az internetet, mint bármely disztribúció vagy virtuális gép. A homokozós csevegések
-ugyanazt a dokkolt panelt használják, mint az asszisztens (a feladatsorral együtt),
-az átirataik megmaradnak, a csevegés fejlécében lévő előzménygomb pedig az asszisztens
-és bármelyik homokozós munkamenet között vált.
+**Homokozók** (AI Workspace → *Homokozó disztribúció hozzáadása*) eldobható
+példányt hoznak létre egy MI-csevegéshez — Windowson WSL 2-disztribúciót
+(alapértelmezés szerint a legújabb Ubuntut, vagy egy másik Ubuntut vagy
+Debiant), macOS-en felhőképfájlból induló Linux virtuális gépet, amelyet
+létrehozunk és el is indítunk helyetted. A csevegése csak a `sandbox_*`
+eszközöket kapja meg, amelyek arra az egyetlen példányra vannak zárva. Windowson
+a csevegés ott közönséges felhasználóként dolgozik, a windowsos meghajtók és
+programok ki vannak kapcsolva, és az alkalmazás ezt minden használatkor
+ellenőrzi: ha az ellenőrzés nem sikerül, semmi sem fut. Ami megmarad: a WSL nem
+erős fal. Minden WSL 2-disztribúció egy kernelen és egy hálózaton osztozik, a
+homokozó pedig eléri az internetet, a hálózatodat és a számítógéped
+szolgáltatásait, ezért ne tarts benne titkokat (részletek: `doc/sandbox.md`). A
+2.8.3-as vagy régebbi verzióval készült homokozókat újra létre kell hozni. A
+homokozós csevegések ugyanazt a dokkolt panelt használják, mint az asszisztens
+(a feladatsorral együtt), az átirataik megmaradnak, a csevegés fejlécében lévő
+előzménygomb pedig az asszisztens és bármelyik homokozós munkamenet között vált.
 
 **Feladatsor** — nyisd meg a *Feladatok* szakaszt a csevegés tetején, vedd fel a
 tételeket, és nyomd meg a ▶ gombot. Az asszisztens az eszközeivel végigmegy rajtuk, és

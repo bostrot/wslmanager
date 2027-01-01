@@ -15,6 +15,7 @@ import 'package:wsl2distromanager/api/mcp/mcp_server.dart';
 import 'package:wsl2distromanager/api/mcp/wsl_mcp_tools.dart';
 import 'package:wsl2distromanager/api/mcp/wsl_terminal_manager.dart';
 import 'package:wsl2distromanager/api/sandbox_service.dart';
+import 'package:wsl2distromanager/api/sandbox_wall.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
@@ -132,16 +133,16 @@ void main() {
       final svc = SandboxService(
         backend: WSLApi(shell: MockShell()),
         app: _FakeApp({
-          'Alpine': 'https://example.com/alpine.tar.gz',
+          'Debian-13': 'https://example.com/debian.tar.gz',
           'Ubuntu-24.04': 'https://example.com/ubuntu-2404.tar.gz',
         }),
         dio: Dio()..httpClientAdapter = adapter,
       );
 
-      await svc.createUbuntuSandbox('alp', image: 'Alpine');
+      await svc.createUbuntuSandbox('deb', image: 'Debian-13');
 
       expect(adapter.requests.single.path,
-          'https://example.com/alpine.tar.gz');
+          'https://example.com/debian.tar.gz');
     });
 
     test('creation publishes stage and clears it when done', () async {
@@ -160,7 +161,7 @@ void main() {
 
       await svc.createUbuntuSandbox('stagey');
 
-      expect(stages, containsAllInOrder(['resolving', 'downloading', 'importing', null]));
+      expect(stages, containsAllInOrder(['resolving', 'downloading', 'importing', 'securing', null]));
       expect(SandboxService.isCreating, false);
     });
   });
@@ -404,6 +405,7 @@ void main() {
           .toSet();
       expect(names, {
         'sandbox_run_command',
+        'sandbox_install_packages',
         'sandbox_write_file',
         'sandbox_read_file',
         'sandbox_terminal_start',
@@ -417,6 +419,8 @@ void main() {
     });
 
     test('run_command is hardcoded to the sandbox distro', () async {
+      await prefs.setInt(
+          'SandboxApart_wslm-sandbox-box', SandboxWall.version);
       await tool('sandbox_run_command').handler({'command': 'whoami'});
       // The -d flag names the sandbox, and only the sandbox — the command has
       // no distro argument to override it.

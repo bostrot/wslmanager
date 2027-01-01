@@ -30,6 +30,7 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-22 · Bug fix · A Docker image that runs as a uid (`USER 1001`, Bitnami and distroless images) opens as that uid's account from the new instance's `/etc/passwd`, instead of as root behind a "pick a user name yourself" notice; if the uid has no account, the create says so · https://github.com/bostrot/wslmanager/pull/383
 - 2026-12-23 · Accessibility · Status bar messages (started, stopped, failed, downloaded) and the Add instance failure banner are announced to Narrator, NVDA and VoiceOver, with progress paced to one reading every 20 s · https://github.com/bostrot/wslmanager/pull/386
 - 2026-12-28 · Feature · A running container's row has an "Open port 8080" button per published port that opens it in the browser · https://github.com/bostrot/wslmanager/pull/393
+- 2026-12-30 · Accessibility · Errors shown inside dialogs (backup, file transfer, shared folders, VM resize, resources and sign-in, new container, share snippet, updates, name prompts) are read out by screen readers when they appear · https://github.com/bostrot/wslmanager/pull/405
 - 2026-12-31 · Bug fix · A comment behind a value or a section in `.wslconfig` and `wsl.conf` (`memory=4GB # for the build`) is no longer read as part of the value, which showed wrong settings and blocked saving; it stays in place when the value changes · https://github.com/bostrot/wslmanager/pull/406
 
 ## Lessons from reviews
@@ -96,12 +97,19 @@ One line per run of the daily improvement job: date · area · change · PR.
 - **Ctrl+E / Ctrl+I.** Not bound: no instance has an export action of its
   own (Save as template is the closest), and importing lives inside Add
   instance, which Ctrl+N already opens. Bind them if either gets a button.
-- **Announce the other inline banners.** Status messages and the Add instance
-  failure go through `StatusAnnouncer`; the error InfoBars inside dialogs
-  (backup, mount, file transfer, VM resize, create container, snippet
-  sharing) and the AI chat's replies still appear silently for a screen
-  reader. A shared error-banner widget that announces itself once would cover
-  them.
+- **Announce the last inline errors.** Dialog errors go through
+  `announceError` since 2026-12-30. Still silent for a screen reader: the
+  mount dialog's "path required" (left alone because #400 changes that file),
+  Classic's AI Workspace and settings banners, and the per-instance failure
+  lines under a finished backup in Classic.
+- **Share snippet hides its error.** A failed sign-in or pull request shows
+  only a closed "Technical details" link (`share_snippet_dialog.dart`), even
+  for the translated "sign-in timed out" sentence. It needs a visible sentence.
+- **Restart policy for new containers.** WSL 3.1 (2026-12-11) adds
+  `on-failure` and `unless-stopped` to `wslc`
+  (https://linuxiac.com/microsoft-releases-wsl-3-1-with-official-azure-linux-4-support/),
+  which Docker and Podman already have, so the create form could offer one
+  choice for all three, gated on the WSL version for `wslc`.
 - **Listen to the announcements on Windows.** Nobody has run the app with
   Narrator or NVDA since the row buttons were named (#310) and status
   messages were announced. Worth ten minutes by ear, including whether two

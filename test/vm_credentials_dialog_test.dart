@@ -16,6 +16,7 @@ import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/vm_credentials_dialog.dart';
 
 import 'fake_vmctl_shell.dart';
+import 'spoken.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -143,12 +144,14 @@ void main() {
 
   testWidgets('a helper failure shows its words instead of an empty dialog',
       (tester) async {
+    final spoken = recordSpokenErrors();
     shell.exitCodes['credentials'] = 1;
     shell.errors['credentials'] = 'No VM named "ubuntu".';
     await pump(tester);
     expect(find.byKey(const ValueKey('test-vm-credentials-error')),
         findsOneWidget);
     expect(find.textContaining('No VM named'), findsOneWidget);
+    expect(spoken.single, contains('No VM named'));
     // Nothing loaded, so there is no account to save either — saving the
     // empty box would clear a pin the user came here to read
     // (bostrot/ai-tasks#101).

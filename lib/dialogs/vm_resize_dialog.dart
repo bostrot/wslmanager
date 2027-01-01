@@ -9,6 +9,7 @@ import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 
 /// Opens the hardware editor for [instance] (bostrot/ai-tasks#103).
 ///
@@ -93,7 +94,9 @@ class _VmResizeDialogState extends State<VmResizeDialog> {
         _diskController.text = '${current.diskGb}';
       });
     } catch (error) {
-      if (mounted) setState(() => _loadError = reasonFor(error));
+      if (mounted) {
+        setState(() => _loadError = announceError(reasonFor(error)));
+      }
     }
   }
 
@@ -110,13 +113,14 @@ class _VmResizeDialogState extends State<VmResizeDialog> {
     final memoryGb = wholeNumber(_memoryController.text);
     final diskGb = wholeNumber(_diskController.text);
     if (cpus == null || memoryGb == null || diskGb == null) {
-      setState(() => _fieldError = 'vmresizepositive-text'.i18n());
+      setState(
+          () => _fieldError = announceError('vmresizepositive-text'.i18n()));
       return;
     }
     final problem = validateVmResize(
         current: current, cpus: cpus, memoryGb: memoryGb, diskGb: diskGb);
     if (problem != null) {
-      setState(() => _fieldError = problem.i18n());
+      setState(() => _fieldError = announceError(problem.i18n()));
       return;
     }
 
@@ -149,7 +153,7 @@ class _VmResizeDialogState extends State<VmResizeDialog> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _fieldError = reasonFor(error);
+        _fieldError = announceError(reasonFor(error));
       });
     }
   }

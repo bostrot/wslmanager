@@ -21,6 +21,7 @@ import 'package:wsl2distromanager/api/license_manager.dart';
 import 'package:wsl2distromanager/api/sandbox_service.dart';
 import 'package:wsl2distromanager/components/ai_chat_dock.dart';
 import 'package:wsl2distromanager/components/ai_chat_panel.dart';
+import 'package:wsl2distromanager/components/day_message.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/quit_question.dart';
@@ -155,6 +156,7 @@ class RootPageState extends State<RootPage> with WindowListener {
     // And the experimental destinations when one is switched on or off.
     ExperimentalFeatures.generation.addListener(_onLicenseChanged);
     DesignChoice.changed.addListener(_onLicenseChanged);
+    DayMessage.current.addListener(_onLicenseChanged);
     initRoot(statusMsg);
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => adoptKeyboardFocus());
@@ -172,6 +174,7 @@ class RootPageState extends State<RootPage> with WindowListener {
   void didUpdateWidget(covariant RootPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.state.uri.path == widget.state.uri.path) return;
+    if (!DesignChoice.isNext) DayMessage.clear();
     // Leaving a screen drops the message that screen put up. The grace window
     // is what keeps a message posted *by* the navigation itself — "Created
     // instance", posted just before the create page returns home — on screen.
@@ -185,6 +188,7 @@ class RootPageState extends State<RootPage> with WindowListener {
   }
 
   void _onLicenseChanged() {
+    if (LicenseManager().isPro) DayMessage.clearSale();
     if (mounted) setState(() {});
   }
 
@@ -197,6 +201,7 @@ class RootPageState extends State<RootPage> with WindowListener {
     AiService.featuresChanged.removeListener(_onLicenseChanged);
     ExperimentalFeatures.generation.removeListener(_onLicenseChanged);
     DesignChoice.changed.removeListener(_onLicenseChanged);
+    DayMessage.current.removeListener(_onLicenseChanged);
     searchController.dispose();
     searchFocusNode.dispose();
     shellFocusScope.dispose();
@@ -305,14 +310,21 @@ class RootPageState extends State<RootPage> with WindowListener {
     );
   }
 
-  Widget _statusBar() => statusBuilder(
-        status,
-        statusWidget,
-        loading,
-        statusLeading,
-        statusSeverity,
-        clearStatus,
-      );
+  Widget _statusBar() {
+    final motd = DayMessage.current.value;
+    if (status.isEmpty && motd != null && !DesignChoice.isNext) {
+      return statusBuilder(motd.text, const SizedBox.shrink(), false, true,
+          InfoBarSeverity.info, DayMessage.clear);
+    }
+    return statusBuilder(
+      status,
+      statusWidget,
+      loading,
+      statusLeading,
+      statusSeverity,
+      clearStatus,
+    );
+  }
 
   /// The page with its status bar, and the AI chat beside it. The same in
   /// both designs; they only frame it.

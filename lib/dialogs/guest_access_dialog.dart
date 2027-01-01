@@ -5,6 +5,7 @@ import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 
 /// Makes sure a snippet can reach [instance] over SSH as [user] before it is
 /// run, and returns whether the caller may go ahead.
@@ -158,7 +159,8 @@ class _GuestAccessDialogState extends State<GuestAccessDialog> {
     final user = _user.text.trim();
     final password = _password.text;
     if (user.isEmpty || password.isEmpty) {
-      setState(() => _error = 'guestaccessempty-text'.i18n());
+      setState(
+          () => _error = announceError('guestaccessempty-text'.i18n()));
       return;
     }
     setState(() {
@@ -174,7 +176,7 @@ class _GuestAccessDialogState extends State<GuestAccessDialog> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.message;
+        _error = announceError(e.message);
       });
     }
   }

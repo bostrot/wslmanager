@@ -6,6 +6,7 @@
 [![Documentation](https://img.shields.io/badge/DOCUMENTATION-WIKI-green?style=for-the-badge)](https://github.com/bostrot/wslmanager/wiki)
 [![GitLab stars](https://img.shields.io/gitlab/stars/bostrot/wsl2-distro-manager?gitlab_url=https%3A%2F%2Fgitlab.com&label=GitLab&style=for-the-badge)](https://gitlab.com/bostrot/wsl2-distro-manager)
 [![Discord](https://img.shields.io/discord/1100070299308937287?style=for-the-badge)](https://discord.gg/fY5uE5WRTP)
+[![Matrix](https://img.shields.io/badge/MATRIX-%23bostrot-black?style=for-the-badge&logo=matrix&logoColor=white)](https://matrix.to/#/#bostrot:matrix.aachen.dev)
 
 
 <p align='center'>
@@ -120,7 +121,7 @@
 - [x] **所有 AI 工具共用一套模型與端點** —— 設定中 AI 助理的 API 端點、金鑰和模型同樣用於 OpenCode、OpenClaw 與 Hermes；只需設定一次，之後安裝的工具也會自動取得
 - [x] **具備工具的 AI 助理** —— 內建聊天能真正*操作*你的 WSL：它會列出並檢視發行版、執行指令、編輯設定、建立片段、掛載磁碟並封裝發行版，用的正是 MCP 伺服器所提供的同一套工具
 - [x] **每次變更執行個體的 AI 執行都會儲存為片段** —— 記錄執行過的指令和各工具的回報，並從聊天中連結過去，方便你檢視、在新的執行個體上重新執行或分享
-- [x] **沙箱 AI** —— 開一個用完即丟的 Ubuntu 發行版，並讓 AI 聊天*只能*存取該沙箱內部
+- [x] **沙箱 AI** —— 開一個用完即丟的 Ubuntu 發行版，並給 AI 聊天一套*只在*該沙箱內部運作的工具
 - [x] **工作佇列** —— 把清單交給助理，讓它逐項完成並依序打勾
 - [x] **MCP 伺服器** —— 把 WSL 提供給 Claude Desktop、Claude Code、opencode 及其他 MCP 用戶端
 - [x] **網頁儀表板** —— 從手機或另一台電腦管理一切：掃描 QR code，在瀏覽器中取得整套應用程式，並可選擇透過 Cloudflare 通道發布到網路之外
@@ -151,13 +152,16 @@ WSL 呼叫真正的工具，而不是憑空猜測。工具呼叫會在它工作�
 
 **一樣都不想要？** **設定 → Bring Your Own AI Key → AI 功能** 可以關閉助理、錯誤診斷和 AI Workspace —— 不會顯示任何與 AI 相關的內容，也不會為你準備工作區環境。在你作答之前它一直是關閉的：WSL Manager 只會在安裝或更新後的首次啟動時詢問一次，在那之前不會執行任何與 AI 相關的內容。
 
-**沙箱**（AI Workspace → *新增沙箱發行版*）會從任何目錄映像檔（預設為最新的 Ubuntu）
-建立一個用完即丟的執行個體 —— 在 Windows 上是 WSL 發行版，在 macOS 上則是以雲端映像檔
-為種子的 Linux 虛擬機器，兩者都會替你建立並啟動。它的聊天只會拿到 `sandbox_*` 工具，
-而且這些工具被鎖定在那一個執行個體上 —— 模型可以在沙箱*內部*做任何事，卻永遠看不到你
-的主機或任何其他執行個體。一個誠實的但書：沙箱本身擁有正常的對外網際網路存取，就和
-任何發行版或虛擬機器一樣。沙箱聊天與助理共用同一個停靠面板（含工作佇列），其對話記錄
-會保留下來，而聊天標題列中的歷史按鈕可在助理與任何沙箱工作階段之間切換。
+**沙箱**（AI Workspace → *新增沙箱發行版*）會為一個 AI 聊天建立一個用完即丟的執行
+個體 —— 在 Windows 上是 WSL 2 發行版（預設為最新的 Ubuntu，也可以選其他 Ubuntu 或
+Debian），在 macOS 上則是以雲端映像檔為種子的 Linux 虛擬機器，兩者都會替你建立並啟
+動。它的聊天只會拿到 `sandbox_*` 工具，而且這些工具被鎖定在那一個執行個體上。在
+Windows 上，聊天在其中以一般使用者身分工作，Windows 磁碟機和 Windows 程式都已關閉，
+應用程式每次使用時都會檢查這一點：檢查不通過，就什麼都不執行。仍須注意：WSL 不是一
+道堅固的牆。所有 WSL 2 發行版共用一個核心和一個網路，沙箱可以使用網際網路、你的網
+路以及你電腦上的服務，所以不要在其中存放機密（詳見 `doc/sandbox.md`）。用 2.8.3 或
+更早版本建立的沙箱需要重新建立。沙箱聊天與助理共用同一個停靠面板（含工作佇列），其
+對話記錄會保留下來，而聊天標題列中的歷史按鈕可在助理與任何沙箱工作階段之間切換。
 
 **工作佇列** —— 開啟聊天上方的*工作*區塊，加入項目，然後按 ▶。助理會用它的工具逐項
 處理，並在完成時打勾；執行期間你仍可繼續加入工作。

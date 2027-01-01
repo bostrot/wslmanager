@@ -3,6 +3,7 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/pricing.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
+import 'package:wsl2distromanager/components/day_message.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
@@ -34,17 +35,19 @@ class SaleNote extends ChangeNotifier {
     if (_disposed) return;
     _sale = sale;
     _lastDay = lastDay;
+    DayMessage.clearSale();
     notifyListeners();
   }
 
   /// What it is and when it ends. Only while [isOn].
   String get text => [
-        'sale-banner-text'.i18n([_sale!.name, _sale!.percentText]),
+        'sale-banner-text'.i18n([_name, _sale!.percentText]),
         ends,
       ].join(' ');
 
   /// The same in a few words.
-  String get title => 'salenote-text'.i18n([_sale!.name, _sale!.percentText]);
+  String get title => 'salenote-text'.i18n([_name, _sale!.percentText]);
+  String get _name => _sale!.nameIn(numberLocale);
   String get ends => 'sale-ends-text'.i18n([_lastDay]);
 
   /// The date as the language of the app writes it, after that has changed.

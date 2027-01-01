@@ -42,17 +42,26 @@ class _SaleBannerState extends State<SaleBanner> {
       builder: (context, _) => !_note.isOn
           ? const SizedBox.shrink()
           : Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: InfoBar(
-                key: const ValueKey('test-sale-banner'),
-                title: Text(_note.text),
-                severity: InfoBarSeverity.success,
-                action: Button(
-                  key: const ValueKey('test-sale-banner-button'),
-                  onPressed: _note.open,
-                  child: Text('sale-banner-button'.i18n()),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              // As wide as the list below it.
+              child: SizedBox(
+                width: double.infinity,
+                child: InfoBar(
+                  key: const ValueKey('test-sale-banner'),
+                  // Not as its action: that stays next to the words, and the
+                  // X with it, in the middle of a wide bar.
+                  title: Row(children: [
+                    Expanded(child: Text(_note.text)),
+                    const SizedBox(width: 12),
+                    Button(
+                      key: const ValueKey('test-sale-banner-button'),
+                      onPressed: _note.open,
+                      child: Text('sale-banner-button'.i18n()),
+                    ),
+                  ]),
+                  severity: InfoBarSeverity.success,
+                  onClose: _note.dismiss,
                 ),
-                onClose: _note.dismiss,
               ),
             ),
     );

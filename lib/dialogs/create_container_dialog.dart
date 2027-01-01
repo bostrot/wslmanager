@@ -18,6 +18,7 @@ import 'package:wsl2distromanager/api/containers/container_models.dart';
 import 'package:wsl2distromanager/api/containers/container_service.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 import 'package:wsl2distromanager/components/tools/container_draft.dart';
 
 /// Show the create form over [host], which must be the Containers screen's own
@@ -88,7 +89,10 @@ class _CreateContainerDialogState extends State<CreateContainerDialog> {
   Future<void> _submit() async {
     if (await _draft.submit() && mounted) {
       Navigator.of(context, rootNavigator: true).pop();
+      return;
     }
+    final problem = _draft.problem;
+    if (mounted && problem != null) announceError(problem);
   }
 
   /// A labelled box. [placeholder] carries the literal syntax, which is the

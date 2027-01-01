@@ -66,6 +66,9 @@ class ContainerDraft extends ToolSession {
   /// What the engine refused; that belongs to no field.
   String? get refusal => _errorField == null ? _error : null;
 
+  /// Whichever of the two there is.
+  String? get problem => _error;
+
   /// Typing takes the message down.
   void typed([String _ = '']) {
     if (_error == null) return;

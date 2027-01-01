@@ -66,7 +66,7 @@ void main() {
   setUp(() async {
     dataDir = Directory.systemTemp.createTempSync('walkthrough-data');
     // Seeding version suppresses the first-start dialog, whose modal
-    // barrier would otherwise swallow every tap (see AGENTS.md); DataPath
+    // barrier would otherwise swallow every tap (see docs/agents/testing.md); DataPath
     // isolates the VM store; language pins the strings the finders use.
     SharedPreferences.setMockInitialValues({
       'Design': 'classic',

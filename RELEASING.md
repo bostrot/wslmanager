@@ -2,8 +2,8 @@
 
 A release is a version bump on `main` (`version:` in `pubspec.yaml`). The
 Releaser builds it, creates the GitHub release and dispatches the Store,
-WinGet and Scoop publishes; see the Release Pipeline section of `AGENTS.md`
-for how each part works. This page is the part that needs a person.
+WinGet and Scoop publishes; see
+`docs/agents/releases.md` for how each part works. This page is the part that needs a person.
 
 ## Microsoft Store
 
@@ -48,7 +48,7 @@ Center adds an empty listing and the commit fails (`CommitFailed`), which is
 what happened to 2.8.0's first submission.
 
 Prices are stated in `store/pricing.json`; never edit them in the Partner
-Center UI (see `AGENTS.md`).
+Center UI (see `docs/agents/releases.md`).
 
 ## WinGet
 

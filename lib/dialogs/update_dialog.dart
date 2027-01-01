@@ -10,6 +10,7 @@ import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/quit_question.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 
 /// How the app goes away once the installer has been started.
 ///
@@ -135,7 +136,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       await UpdateService.clearPending();
       if (mounted) {
         setState(() {
-          _error = e.messageKey.i18n();
+          _error = announceError(e.messageKey.i18n());
           _progress = null;
           _installing = false;
         });
@@ -148,7 +149,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         // A cancel is the user's own doing, not a failure to report.
         _error = e is DioException && CancelToken.isCancel(e)
             ? null
-            : 'update-failed-text'.i18n();
+            : announceError('update-failed-text'.i18n());
         _progress = null;
         _installing = false;
       });

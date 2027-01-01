@@ -16,6 +16,8 @@ import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
 
+import 'spoken.dart';
+
 class _MockPlausible implements Plausible {
   @override
   Future<int> event(
@@ -93,6 +95,7 @@ void main() {
 
   testWidgets('a failed validation keeps the dialog open with the reason',
       (tester) async {
+    final spoken = recordSpokenErrors();
     var submitted = false;
     await pumpAndOpen(
       tester,
@@ -105,6 +108,11 @@ void main() {
 
     expect(find.byKey(const ValueKey('test-dialog-validation')), findsOneWidget);
     expect(find.text('name it first'), findsOneWidget);
+    expect(spoken, ['name it first']);
+    // Said again when it is pressed again, though nothing on screen changes.
+    await tester.tap(find.text('submit'));
+    await tester.pumpAndSettle();
+    expect(spoken, ['name it first', 'name it first']);
     expect(submitted, false, reason: 'validation must run before the pop');
     expect(find.text('title'), findsOneWidget, reason: 'dialog stays open');
 

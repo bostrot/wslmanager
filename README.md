@@ -6,6 +6,7 @@
 [![Documentation](https://img.shields.io/badge/DOCUMENTATION-WIKI-green?style=for-the-badge)](https://github.com/bostrot/wslmanager/wiki)
 [![GitLab stars](https://img.shields.io/gitlab/stars/bostrot/wsl2-distro-manager?gitlab_url=https%3A%2F%2Fgitlab.com&label=GitLab&style=for-the-badge)](https://gitlab.com/bostrot/wsl2-distro-manager)
 [![Discord](https://img.shields.io/discord/1100070299308937287?style=for-the-badge)](https://discord.gg/fY5uE5WRTP)
+[![Matrix](https://img.shields.io/badge/MATRIX-%23bostrot-black?style=for-the-badge&logo=matrix&logoColor=white)](https://matrix.to/#/#bostrot:matrix.aachen.dev)
 
 
 <p align='center'>
@@ -121,7 +122,7 @@
 - [x] **One model and endpoint for every AI tool** — the assistant's API endpoint, key and model from Settings are what OpenCode, OpenClaw and Hermes use too; set them once, and a tool installed later gets them as well
 - [x] **AI assistant with tools** — the built-in chat can actually *operate* your WSL: it lists and inspects distros, runs commands, edits config, creates snippets, mounts disks and packages distros through the same tools the MCP server exposes
 - [x] **Every AI run that changes an instance is saved as a snippet** — the commands it ran and what each tool reported, linked from the chat, so you can review it, run it again on a fresh instance or share it
-- [x] **Sandboxed AI** — spin up a throwaway Ubuntu distro and give an AI chat access to *only* the inside of that sandbox
+- [x] **Sandboxed AI** — spin up a throwaway Ubuntu distro and give an AI chat tools that work *only* inside that sandbox
 - [x] **Task queue** — hand the assistant a checklist and let it work through it, ticking items off as it goes
 - [x] **MCP server** — expose WSL to Claude Desktop, Claude Code, opencode and other MCP clients
 - [x] **Web dashboard** — manage everything from your phone or another computer: scan a QR code, get the whole app in a browser, optionally published beyond your network through a Cloudflare tunnel
@@ -156,16 +157,20 @@ proves the credentials work before you open the chat.
 
 **Don't want any of it?** **Settings → Bring Your Own AI Key → AI features** switches the assistant, the error diagnosis and the AI Workspace off — nothing AI-related is shown, and no workspace environment is set up for you. It is off until you answer: WSL Manager asks once, on the first start after installing or updating, and nothing AI-related runs before that.
 
-**Sandboxes** (AI Workspace → *Add sandbox distro*) create a throwaway
-instance from any catalog image (newest Ubuntu by default) — a WSL distro on
-Windows, a Linux VM seeded from a cloud image on macOS, which is created and
-booted for you. Its chat is handed only the `sandbox_*` tools, which are locked
-to that one instance — the model can run anything *inside* the sandbox and can
-never see your host or any other instance. One honest caveat: the sandbox
-itself has normal outbound internet access, like any distro or VM. Sandbox chats use the same docked panel
-as the assistant (task queue included), their transcripts persist, and the
-history button in the chat header switches between the assistant and any
-sandbox session.
+**Sandboxes** (AI Workspace → *Add sandbox distro*) create a throwaway instance
+for one AI chat — a WSL 2 distro on Windows (newest Ubuntu by default, or
+another Ubuntu or Debian), a Linux VM seeded from a cloud image on macOS, which
+is created and booted for you. Its chat is handed only the `sandbox_*` tools,
+which are locked to that one instance. On Windows the chat works there as an
+ordinary user, Windows drives and Windows programs are switched off, and the app
+checks this at every use: if the check fails, nothing runs. What remains: WSL is
+not a strong wall. All WSL 2 distros share one kernel and one network, and a
+sandbox can use the internet, your network and the services on your computer, so
+keep secrets out of it (`doc/sandbox.md` has the details). Sandboxes made with
+2.8.3 or older have to be made again. Sandbox chats use the same docked panel as
+the assistant (task queue included), their transcripts persist, and the history
+button in the chat header switches between the assistant and any sandbox
+session.
 
 **Task queue** — open the *Tasks* section at the top of the chat, add items, and
 press ▶. The assistant works through them with its tools and checks each off as
