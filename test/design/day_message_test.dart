@@ -211,6 +211,30 @@ void main() {
     });
   }
 
+  for (final design in AppDesign.values) {
+    for (final (language, name) in const [
+      ('de', 'Frühlingsangebot'),
+      ('es', 'Oferta de primavera'),
+      ('fr', 'Spring sale'),
+    ]) {
+      testWidgets('${design.name} names the sale in $language',
+          (tester) async {
+        website.document = _prices(sale: pretendSale);
+        await start(tester, design, sale, language: language);
+        PricingService.quoteOverride =
+            () async => pretendQuote(sale: pretendSale);
+        expect(
+            find.descendant(of: note, matching: find.textContaining(name)),
+            findsOneWidget);
+        await openPath(tester, '/license');
+        expect(
+            tester.widget<Text>(keyed('test-license-sale').first).data,
+            contains(name));
+        await closeDesign(tester);
+      });
+    }
+  }
+
   group('in the new design', () {
     testWidgets('it is a note that stays until it is closed', (tester) async {
       website.document = _prices(sale: pretendSale);

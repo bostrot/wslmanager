@@ -124,6 +124,7 @@ class PricingSale {
     required this.endsAt,
     required this.lookupKeys,
     this.lastDay,
+    this.names = const {},
   });
 
   /// Stable per sale ("black-friday-2026"): what a dismissed banner is
@@ -132,6 +133,30 @@ class PricingSale {
 
   /// What the sale is called, as the website wrote it: "Black Friday".
   final String name;
+
+  /// [name] in other languages, by tag as the website writes it: "de",
+  /// "zh-CN".
+  final Map<String, String> names;
+
+  /// Longer than this is no name, and would push the rest of a note away.
+  static const int maxNameLength = 40;
+
+  /// [name] in the language of [locale] ("de", "zh_CN"), or as it is.
+  String nameIn(String locale) {
+    final tag = locale.replaceAll('_', '-');
+    return names[tag] ?? names[tag.split('-').first] ?? name;
+  }
+
+  static Map<String, String> _readNames(Object? raw) => {
+        if (raw is Map)
+          for (final MapEntry(:key, :value) in raw.entries)
+            if (key is String && value is String)
+              if (value.trim() case final name
+                  when name.isNotEmpty &&
+                      name.length <= maxNameLength &&
+                      !name.contains(RegExp(r'[\x00-\x1f]')))
+                key: name,
+      };
 
   final num percentOff;
   final DateTime startsAt;
@@ -188,6 +213,7 @@ class PricingSale {
     final lastDay = DateTime.tryParse('${raw['lastDay']}');
     return PricingSale(
       lastDay: lastDay,
+      names: _readNames(raw['names']),
       id: id,
       name: name is String && name.isNotEmpty ? name : 'Sale',
       percentOff: percentOff,
@@ -220,6 +246,7 @@ class PricingSale {
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
+        if (names.isNotEmpty) 'names': names,
         'percentOff': percentOff,
         'startsAt': startsAt.toUtc().toIso8601String(),
         'endsAt': endsAt.toUtc().toIso8601String(),
