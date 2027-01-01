@@ -7,6 +7,7 @@ import 'package:wsl2distromanager/api/quick_actions.dart';
 import 'package:wsl2distromanager/components/busy_button.dart';
 import 'package:wsl2distromanager/components/error_view.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 
 /// Test seam: replaces the publisher (and its network).
 GithubPublisher Function() githubPublisherBuilder = () => GithubPublisher();
@@ -73,7 +74,7 @@ class _ShareSnippetDialogState extends State<ShareSnippetDialog> {
       if (!signedIn) {
         setState(() {
           _stage = _Stage.idle;
-          _error = 'githubsignintimeout-text'.i18n();
+          _error = announceError('githubsignintimeout-text'.i18n());
         });
         return;
       }
@@ -82,7 +83,7 @@ class _ShareSnippetDialogState extends State<ShareSnippetDialog> {
       if (!mounted) return;
       setState(() {
         _stage = _Stage.idle;
-        _error = err.toString();
+        _error = announceError(err.toString());
       });
     }
   }
@@ -105,7 +106,7 @@ class _ShareSnippetDialogState extends State<ShareSnippetDialog> {
         if (err.toString().contains('401')) {
           GithubPublisher.clearToken();
         }
-        _error = err.toString();
+        _error = announceError(err.toString());
       });
     }
   }

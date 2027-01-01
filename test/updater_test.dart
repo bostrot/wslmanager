@@ -15,6 +15,7 @@ import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/dialogs/update_dialog.dart';
 
 import 'i18n_helper.dart';
+import 'spoken.dart';
 
 /// Answers the releases API with [releases], and any download with [bytes].
 class _ReleasesAdapter implements HttpClientAdapter {
@@ -698,6 +699,15 @@ void main() {
       });
     }
 
+    testWidgets('a failed download is read out', (tester) async {
+      final spoken = recordSpokenErrors();
+      await begin(tester);
+      updater.failure = const UpdateException('update-failed-text');
+      await press(tester, 'test-update-install');
+      expect(find.text('update-failed-text'), findsOneWidget);
+      expect(spoken, ['update-failed-text']);
+    });
+
     testWidgets('goes on when that is what the user wants', (tester) async {
       await begin(tester);
       longJobs.begin(LongJob(item: 'Debian', kind: JobKind.backup));
@@ -712,12 +722,14 @@ void main() {
 
 class _PretendUpdater extends UpdateService {
   final List<String> calls = [];
+  Object? failure;
 
   @override
   Future<File> download(UpdateInfo info,
       {void Function(double progress)? onProgress,
       CancelToken? cancelToken}) async {
     calls.add('download');
+    if (failure != null) throw failure!;
     return File('pretend-setup.exe');
   }
 

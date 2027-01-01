@@ -17,6 +17,7 @@ import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/dialogs/backup_dialog.dart';
 
 import 'fake_provisioning_backend.dart';
+import 'spoken.dart';
 
 class _StubBackend extends ScriptedBackend {
   _StubBackend() : super(instances: const ['Ubuntu', 'alpine']);
@@ -145,6 +146,7 @@ void main() {
 
     testWidgets('a backup with no folder says so and runs nothing',
         (tester) async {
+      final spoken = recordSpokenErrors();
       await pump(tester);
 
       await tester.tap(find.byKey(const ValueKey('test-backup-submit')));
@@ -153,6 +155,7 @@ void main() {
       expect(find.byKey(const ValueKey('test-backup-field-error')),
           findsOneWidget);
       expect(find.text('backupnofolder-text'), findsOneWidget);
+      expect(spoken, ['backupnofolder-text']);
       expect(service.backedUpTo, isNull);
     });
 

@@ -27,6 +27,7 @@ import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/long_jobs.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 import 'package:wsl2distromanager/design/design_choice.dart';
 
 /// How the dialog reaches the backend and the filesystem. The seam the widget
@@ -229,7 +230,7 @@ class _BackupDialogState extends State<BackupDialog> {
 
     final missing = _missingField();
     if (missing != null) {
-      setState(() => _fieldError = missing);
+      setState(() => _fieldError = announceError(missing));
       return;
     }
 

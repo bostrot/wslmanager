@@ -2,6 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 
 /// This function displays a dialog box with the given [item], which is a widget
 /// that is displayed in the dialog box. It also takes an optional [onSubmit]
@@ -54,7 +55,7 @@ dialog({
           if (closed) return;
           final message = validateInput?.call(controller.text);
           if (message != null) {
-            setState(() => validation = message);
+            setState(() => validation = announceError(message));
             return;
           }
           closed = true;

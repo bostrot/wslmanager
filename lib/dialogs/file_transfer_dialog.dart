@@ -26,6 +26,7 @@ import 'package:wsl2distromanager/api/wsl_errors.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 
 /// How the dialog reaches the backend. The seam the widget tests replace,
 /// matching `backup_dialog.dart`'s [FileTransferService] builder.
@@ -129,7 +130,7 @@ class _FileTransferDialogState extends State<FileTransferDialog> {
       setState(() {
         _startingInstance = '';
         _loading = false;
-        _listError = friendlyErrorReason(e);
+        _listError = announceError(friendlyErrorReason(e));
       });
       return;
     }
@@ -196,7 +197,7 @@ class _FileTransferDialogState extends State<FileTransferDialog> {
       setState(() {
         _entries = [];
         _selected.clear();
-        _listError = friendlyErrorReason(e);
+        _listError = announceError(friendlyErrorReason(e));
         _loading = false;
       });
     }
@@ -232,7 +233,7 @@ class _FileTransferDialogState extends State<FileTransferDialog> {
   Future<void> _run() async {
     final missing = _missingField();
     if (missing != null) {
-      setState(() => _fieldError = missing);
+      setState(() => _fieldError = announceError(missing));
       return;
     }
 
@@ -274,7 +275,7 @@ class _FileTransferDialogState extends State<FileTransferDialog> {
         _running = false;
         _cancel = null;
         _step = null;
-        _fieldError = friendlyErrorReason(e);
+        _fieldError = announceError(friendlyErrorReason(e));
       });
     }
   }
