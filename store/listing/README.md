@@ -14,7 +14,7 @@ terms. `test/store_listing_text_test.dart` checks those limits.
 To publish: open a new submission, paste the sections into the matching
 fields of each language, and submit. That submission goes through
 certification like any other, so do it when no release submission is in
-flight (see *Store pricing and `publish-store.yml`* in `AGENTS.md`).
+flight (see *Store pricing and `publish-store.yml`* in `docs/agents/releases.md`).
 `dart run scripts/check_store_listing.dart --market DE --locale de-DE` reads
 back what customers see afterwards.
 
