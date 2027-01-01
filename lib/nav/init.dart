@@ -10,6 +10,7 @@ import 'package:wsl2distromanager/api/ai_service.dart';
 import 'package:wsl2distromanager/api/app.dart';
 import 'package:wsl2distromanager/api/updater.dart';
 import 'package:wsl2distromanager/components/constants.dart';
+import 'package:wsl2distromanager/components/day_message.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
@@ -219,15 +220,5 @@ initRoot(NotifyMessage statusMsg) async {
     });
   }
 
-  // Check motd once per day
-  final String today = DateTime.now().toIso8601String().substring(0, 10);
-  if (prefs.getString('LastMotd') != today) {
-    // Update preference immediately to prevent multiple checks
-    prefs.setString('LastMotd', today);
-    app.checkMotd().then((String motd) {
-      if (motd != '') {
-        Notify.message(motd, duration: const Duration(seconds: 60));
-      }
-    });
-  }
+  unawaited(DayMessage.check(app));
 }

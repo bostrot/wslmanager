@@ -96,8 +96,22 @@ void main() {
     });
 
     final motd = await app.checkMotd();
-    expect(motd, 'Hello World');
+    expect(motd!.text, 'Hello World');
+    expect(motd.sale, isNull);
     expect(prefs.getString('motd'), 'Hello World');
+  });
+
+  test('checkMotd says which sale a message is about, once', () async {
+    ResponseBody answer() => ResponseBody.fromString(
+        jsonEncode({'motd': 'Cheaper', 'sale': 'some-sale'}), 200);
+    const url =
+        'https://raw.githubusercontent.com/bostrot/wslmanager/main/motd.json';
+    adapter.responses[url] = answer();
+    final motd = await app.checkMotd();
+    expect(motd!.text, 'Cheaper');
+    expect(motd.sale, 'some-sale');
+    adapter.responses[url] = answer();
+    expect(await app.checkMotd(), isNull);
   });
 
   test('getDistroLinks returns distros', () async {

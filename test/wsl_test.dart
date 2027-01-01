@@ -78,7 +78,7 @@ void main() {
   test('Check motd', () async {
     App app = App(dio: mockDio);
     var motd = await app.checkMotd();
-    expect(motd, isNotEmpty);
+    expect(motd!.text, isNotEmpty);
   });
 
   test('Get distro links', () async {
