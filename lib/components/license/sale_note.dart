@@ -3,6 +3,7 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/pricing.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
+import 'package:wsl2distromanager/components/day_message.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/nav/router.dart';
 
@@ -34,6 +35,7 @@ class SaleNote extends ChangeNotifier {
     if (_disposed) return;
     _sale = sale;
     _lastDay = lastDay;
+    DayMessage.clearSale();
     notifyListeners();
   }
 

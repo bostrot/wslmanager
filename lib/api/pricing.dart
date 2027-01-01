@@ -586,6 +586,16 @@ class PricingService {
     return sale != null && sale.isActive(now()) ? sale : null;
   }
 
+  /// Whether the app can tell by itself how things are with the sale [id]:
+  /// the website has answered today, or what it said before names that sale
+  /// or one that is running. Only for an install that is not Pro.
+  Future<bool> knowsAbout(String id) async {
+    if (saleOverride != null) return true;
+    final sale = (await load()).sale;
+    return _cacheIsFresh() ||
+        sale != null && (sale.id == id || sale.isActive(now()));
+  }
+
   /// The prices to show this machine, in its currency.
   Future<PricingQuote> quote() async {
     final override = quoteOverride;
