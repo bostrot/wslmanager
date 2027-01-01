@@ -43,9 +43,9 @@ const Map<String, List<String>> kWslConfKeys = <String, List<String>>{
 
 /// `wsl.conf`: `#` and `;` both comment, values are verbatim, LF endings.
 ///
-/// Unlike `.wslconfig` there is no escaping here — [WSLApi.writeWSLConf] never
-/// puts a value through a shell, and WSL's `wsl.conf` parser takes the rest of
-/// the line as written.
+/// Unlike `.wslconfig` there is no escaping of paths here, and
+/// [WSLApi.writeWSLConf] never puts a value through a shell. What a `#` in a
+/// value needs is the same for both, see [IniConfigFile].
 const IniSchema kWslConfSchema = IniSchema(
   keys: kWslConfKeys,
   commentPrefixes: <String>['#', ';'],

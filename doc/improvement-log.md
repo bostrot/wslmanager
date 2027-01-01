@@ -31,14 +31,26 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-23 · Accessibility · Status bar messages (started, stopped, failed, downloaded) and the Add instance failure banner are announced to Narrator, NVDA and VoiceOver, with progress paced to one reading every 20 s · https://github.com/bostrot/wslmanager/pull/386
 - 2026-12-28 · Feature · A running container's row has an "Open port 8080" button per published port that opens it in the browser · https://github.com/bostrot/wslmanager/pull/393
 - 2026-12-30 · Accessibility · Errors shown inside dialogs (backup, file transfer, shared folders, VM resize, resources and sign-in, new container, share snippet, updates, name prompts) are read out by screen readers when they appear · https://github.com/bostrot/wslmanager/pull/405
+- 2026-12-31 · Bug fix · A comment behind a value or a section in `.wslconfig` and `wsl.conf` (`memory=4GB # for the build`) is no longer read as part of the value, which showed wrong settings and blocked saving; it stays in place when the value changes · https://github.com/bostrot/wslmanager/pull/406
 
 ## Lessons from reviews
 
 - None yet: #323–#386 merged without review comments on the code (the two
   comments on #356/#357 were CI and merge-order notes), and no
   `daily-improvement` PR has been closed unmerged (checked 2026-12-28).
+- Still none on 2026-12-31: everything up to #393 is merged, #401 and #405
+  are open without comments.
 
 ## Ideas backlog
+
+- **Duplicate keys show the wrong one.** WSL uses the first of two lines with
+  the same key, and `IniConfigFile.get`/`set` do too, but `toMap()` (what the
+  settings pages read) returns the last. With `memory=4GB` and further down
+  `memory=8GB` the page shows 8 GB while WSL uses 4. `toMap` should keep the
+  first.
+- **`;` in `wsl.conf`.** The app treats a `;` line as a comment there; WSL's
+  parser (`src/shared/configfile/configfile.cpp`) knows only `#` and warns
+  about the line. Harmless today, but the doc comments claim otherwise.
 
 - **Docker image defaults are skipped for a cached image.** When the
   image's rootfs is already downloaded, `createInstance` skips
