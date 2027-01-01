@@ -123,7 +123,7 @@
 - [x] **Un modelo y endpoint para todas las herramientas de IA** — el endpoint de la API, la clave y el modelo del asistente definidos en Ajustes son los que usan también OpenCode, OpenClaw y Hermes; defínelos una vez y una herramienta instalada después también los recibe
 - [x] **Asistente de IA con herramientas** — el chat integrado puede *operar* tu WSL de verdad: lista e inspecciona distros, ejecuta comandos, edita la configuración, crea fragmentos, monta discos y empaqueta distros con las mismas herramientas que expone el servidor MCP
 - [x] **Cada ejecución de la IA que cambia una instancia se guarda como fragmento** — con los comandos ejecutados y lo que informó cada herramienta, enlazado desde el chat, para que puedas revisarla, repetirla en una instancia nueva o compartirla
-- [x] **IA en un sandbox** — levanta una distro Ubuntu desechable y da a un chat de IA acceso *solo* al interior de ese sandbox
+- [x] **IA en un sandbox** — levanta una distro Ubuntu desechable y da a un chat de IA herramientas que actúan *solo* dentro de ese sandbox
 - [x] **Cola de tareas** — entrégale al asistente una lista y déjalo trabajar, marcando cada punto a medida que avanza
 - [x] **Servidor MCP** — expón WSL a Claude Desktop, Claude Code, opencode y otros clientes MCP
 - [x] **Panel web** — gestiónalo todo desde tu teléfono u otro ordenador: escanea un código QR, obtén la app entera en un navegador y publícala opcionalmente fuera de tu red mediante un túnel de Cloudflare
@@ -164,13 +164,17 @@ de abrir el chat.
 **¿No quieres nada de esto?** **Ajustes → Bring Your Own AI Key → Funciones de IA** desactiva el asistente, el diagnóstico de errores y el AI Workspace: no se muestra nada relacionado con la IA y no se prepara ningún entorno de trabajo por ti. Está desactivado hasta que respondas: WSL Manager lo pregunta una vez, en el primer inicio tras instalar o actualizar, y antes de eso no se ejecuta nada relacionado con la IA.
 
 **Sandboxes** (AI Workspace → *Añadir distro sandbox*) crean una instancia
-desechable a partir de cualquier imagen del catálogo (el Ubuntu más reciente por
-defecto) — una distro de WSL en Windows, una VM Linux partiendo de una imagen de
-nube en macOS, que se crea y arranca por ti. A su chat solo se le entregan las
-herramientas `sandbox_*`, limitadas a esa única instancia: el modelo puede hacer
-cualquier cosa *dentro* del sandbox y nunca ve tu anfitrión ni ninguna otra
-instancia. Una salvedad honesta: el sandbox en sí tiene acceso normal a internet
-hacia fuera, como cualquier distro o VM. Los chats de sandbox usan el mismo panel
+desechable para un chat de IA — una distro de WSL 2 en Windows (el Ubuntu más
+reciente por defecto, u otro Ubuntu o Debian), una VM Linux partiendo de una
+imagen de nube en macOS, que se crea y arranca por ti. A su chat solo se le
+entregan las herramientas `sandbox_*`, limitadas a esa única instancia. En
+Windows el chat trabaja allí como usuario normal, las unidades y los programas
+de Windows están desactivados, y la app lo comprueba en cada uso: si la
+comprobación falla, no se ejecuta nada. Lo que queda: WSL no es una barrera
+fuerte. Todas las distros de WSL 2 comparten un kernel y una red, y un sandbox
+puede usar internet, tu red y los servicios de tu equipo, así que no guardes
+secretos en él (detalles en `doc/sandbox.md`). Los sandboxes creados con 2.8.3 o
+anterior hay que crearlos de nuevo. Los chats de sandbox usan el mismo panel
 acoplado que el asistente (cola de tareas incluida), sus transcripciones
 persisten, y el botón de historial de la cabecera del chat alterna entre el
 asistente y cualquier sesión de sandbox.

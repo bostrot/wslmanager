@@ -124,7 +124,7 @@
 - [x] **Ein Modell und Endpunkt für alle KI-Tools** — API-Endpunkt, Schlüssel und Modell des KI-Assistenten aus den Einstellungen verwenden auch OpenCode, OpenClaw und Hermes; einmal festlegen, und ein später installiertes Tool erhält sie ebenfalls
 - [x] **KI-Assistent mit Werkzeugen** — der eingebaute Chat kann Ihr WSL wirklich *bedienen*: er listet und untersucht Distributionen, führt Befehle aus, bearbeitet die Konfiguration, legt Snippets an, bindet Datenträger ein und verpackt Distributionen über dieselben Werkzeuge, die der MCP-Server bereitstellt
 - [x] **Jeder KI-Lauf, der eine Instanz verändert, wird als Snippet gespeichert** — mit den ausgeführten Befehlen und dem, was jedes Werkzeug gemeldet hat, verlinkt aus dem Chat, damit Sie ihn prüfen, auf einer frischen Instanz erneut ausführen oder teilen können
-- [x] **KI in der Sandbox** — eine Wegwerf-Ubuntu-Distribution hochziehen und einem KI-Chat Zugriff *nur* auf das Innere dieser Sandbox geben
+- [x] **KI in der Sandbox** — eine Wegwerf-Ubuntu-Distribution hochziehen und einem KI-Chat Werkzeuge geben, die *nur* in dieser Sandbox arbeiten
 - [x] **Aufgabenliste** — geben Sie dem Assistenten eine Liste und lassen Sie ihn sie abarbeiten, Punkt für Punkt abgehakt
 - [x] **MCP-Server** — WSL für Claude Desktop, Claude Code, opencode und andere MCP-Clients verfügbar machen
 - [x] **Web-Dashboard** — alles vom Telefon oder einem anderen Rechner aus verwalten: QR-Code scannen, die ganze App im Browser bekommen, auf Wunsch über einen Cloudflare-Tunnel auch außerhalb Ihres Netzwerks
@@ -165,17 +165,21 @@ Autovervollständigung aus dem `/models`-Endpunkt des Anbieters, und
 **Nichts davon gewünscht?** **Einstellungen → Bring Your Own AI Key → KI-Funktionen** schaltet den Assistenten, die Fehlerdiagnose und den AI Workspace aus — nichts KI-Bezogenes wird angezeigt, und es wird keine Workspace-Umgebung für Sie eingerichtet. Er ist aus, bis Sie geantwortet haben: WSL Manager fragt einmal, beim ersten Start nach Installation oder Update, und vorher läuft nichts KI-Bezogenes.
 
 **Sandboxes** (AI Workspace → *Sandbox-Distribution hinzufügen*) erzeugen eine
-Wegwerf-Instanz aus einem beliebigen Katalog-Image (standardmäßig das neueste
-Ubuntu) — unter Windows eine WSL-Distribution, unter macOS eine aus einem
-Cloud-Image erstellte Linux-VM, die für Sie angelegt und gestartet wird. Ihrem
-Chat werden nur die `sandbox_*`-Werkzeuge gegeben, die auf genau diese eine
-Instanz beschränkt sind — das Modell darf alles *innerhalb* der Sandbox tun und
-sieht nie Ihren Host oder eine andere Instanz. Ein ehrlicher Vorbehalt: die
-Sandbox selbst hat normalen Internetzugang nach außen, wie jede Distribution
-oder VM. Sandbox-Chats nutzen dasselbe angedockte Panel wie der Assistent
-(inklusive Aufgabenliste), ihre Verläufe bleiben erhalten, und die
-Verlaufsschaltfläche in der Kopfzeile des Chats wechselt zwischen dem
-Assistenten und jeder Sandbox-Sitzung.
+Wegwerf-Instanz für einen KI-Chat — unter Windows eine WSL-2-Distribution
+(standardmäßig das neueste Ubuntu, sonst ein anderes Ubuntu oder Debian), unter
+macOS eine aus einem Cloud-Image erstellte Linux-VM, die für Sie angelegt und
+gestartet wird. Ihrem Chat werden nur die `sandbox_*`-Werkzeuge gegeben, die auf
+genau diese eine Instanz beschränkt sind. Unter Windows arbeitet der Chat dort
+als gewöhnlicher Benutzer, Windows-Laufwerke und Windows-Programme sind
+abgeschaltet, und die App prüft das bei jeder Benutzung: Schlägt die Prüfung
+fehl, läuft nichts. Was bleibt: WSL ist keine starke Mauer. Alle
+WSL-2-Distributionen teilen sich einen Kernel und ein Netzwerk, und eine Sandbox
+erreicht das Internet, Ihr Netzwerk und die Dienste auf Ihrem Computer. Halten
+Sie Geheimnisse deshalb fern (Einzelheiten in `doc/sandbox.md`). Sandboxes aus
+2.8.3 oder älter müssen neu angelegt werden. Sandbox-Chats nutzen dasselbe
+angedockte Panel wie der Assistent (inklusive Aufgabenliste), ihre Verläufe
+bleiben erhalten, und die Verlaufsschaltfläche in der Kopfzeile des Chats
+wechselt zwischen dem Assistenten und jeder Sandbox-Sitzung.
 
 **Aufgabenliste** — öffnen Sie den Abschnitt *Aufgaben* oben im Chat, tragen Sie
 Punkte ein und drücken Sie ▶. Der Assistent arbeitet sie mit seinen Werkzeugen

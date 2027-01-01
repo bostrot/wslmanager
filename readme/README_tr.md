@@ -123,7 +123,7 @@
 - [x] **Tüm yapay zekâ araçları için tek model ve uç nokta** — Ayarlar'daki asistan API uç noktası, anahtarı ve modeli OpenCode, OpenClaw ve Hermes tarafından da kullanılır; bir kez ayarlayın, sonradan kurulan araçlar da bunları alır
 - [x] **Araçlı yapay zekâ asistanı** — yerleşik sohbet WSL'inizi gerçekten *kullanabilir*: MCP sunucusunun sunduğu araçların aynısıyla dağıtımları listeler ve inceler, komut çalıştırır, yapılandırmayı düzenler, parçacık oluşturur, disk bağlar ve dağıtım paketler
 - [x] **Bir örneği değiştiren her yapay zekâ çalıştırması parçacık olarak kaydedilir** — çalıştırılan komutlar ve her aracın bildirdikleriyle birlikte, sohbetten bağlantılı; böylece inceleyebilir, yeni bir örnekte yeniden çalıştırabilir veya paylaşabilirsiniz
-- [x] **Kum havuzunda yapay zekâ** — tek kullanımlık bir Ubuntu dağıtımı ayağa kaldırın ve bir yapay zekâ sohbetine *yalnızca* o kum havuzunun içine erişim verin
+- [x] **Kum havuzunda yapay zekâ** — tek kullanımlık bir Ubuntu dağıtımı ayağa kaldırın ve bir yapay zekâ sohbetine *yalnızca* o kum havuzunda çalışan araçlar verin
 - [x] **Görev kuyruğu** — asistana bir kontrol listesi verin, o da araçlarıyla ilerledikçe maddeleri işaretleyerek listeyi bitirsin
 - [x] **MCP sunucusu** — WSL'i Claude Desktop, Claude Code, opencode ve diğer MCP istemcilerine açın
 - [x] **Web panosu** — her şeyi telefonunuzdan veya başka bir bilgisayardan yönetin: bir QR kodu okutun, uygulamanın tamamını tarayıcıda kullanın, isterseniz bir Cloudflare tüneliyle ağınızın dışına yayımlayın
@@ -162,16 +162,21 @@ test et** ise sohbeti açmadan önce kimlik bilgilerinin çalıştığını kan�
 
 **Hiçbirini istemiyor musunuz?** **Ayarlar → Bring Your Own AI Key → Yapay zekâ özellikleri** asistanı, hata tanılamayı ve AI Workspace'i kapatır — yapay zekâyla ilgili hiçbir şey gösterilmez ve sizin için çalışma alanı ortamı kurulmaz. Siz yanıtlayana kadar kapalıdır: WSL Manager bunu bir kez sorar, kurulum veya güncelleme sonrası ilk açılışta, ve o ana kadar yapay zekâyla ilgili hiçbir şey çalışmaz.
 
-**Kum havuzları** (AI Workspace → *Kum havuzu dağıtımı ekle*) herhangi bir katalog
-imajından (varsayılan olarak en yeni Ubuntu) tek kullanımlık bir örnek oluşturur —
-Windows'ta bir WSL dağıtımı, macOS'ta bir bulut imajından türetilen bir Linux sanal
-makinesi; her ikisi de sizin için oluşturulup başlatılır. Sohbetine yalnızca o tek
-örneğe kilitlenmiş `sandbox_*` araçları verilir — model kum havuzunun *içinde* her
-şeyi yapabilir, ama ana makinenizi ya da başka bir örneği asla göremez. Dürüst bir
-uyarı: kum havuzunun kendisi, her dağıtım ya da sanal makine gibi, normal biçimde
-dışarıya internet erişimine sahiptir. Kum havuzu sohbetleri asistanla aynı sabit
-paneli kullanır (görev kuyruğu dahil), dökümleri saklanır ve sohbet başlığındaki
-geçmiş düğmesi asistanla herhangi bir kum havuzu oturumu arasında geçiş yapar.
+**Kum havuzları** (AI Workspace → *Kum havuzu dağıtımı ekle*) bir yapay zekâ
+sohbeti için tek kullanımlık bir örnek oluşturur — Windows'ta bir WSL 2 dağıtımı
+(varsayılan olarak en yeni Ubuntu, ya da başka bir Ubuntu veya Debian), macOS'ta
+bir bulut imajından türetilen bir Linux sanal makinesi; her ikisi de sizin için
+oluşturulup başlatılır. Sohbetine yalnızca o tek örneğe kilitlenmiş `sandbox_*`
+araçları verilir. Windows'ta sohbet orada sıradan bir kullanıcı olarak çalışır,
+Windows sürücüleri ve programları kapalıdır ve uygulama bunu her kullanımda
+denetler: denetim başarısız olursa hiçbir şey çalışmaz. Geriye kalan: WSL güçlü
+bir duvar değildir. Tüm WSL 2 dağıtımları tek bir çekirdeği ve ağı paylaşır; kum
+havuzu internete, ağınıza ve bilgisayarınızdaki hizmetlere erişebilir, bu yüzden
+içinde gizli bilgi tutmayın (ayrıntılar: `doc/sandbox.md`). 2.8.3 veya daha eski
+sürümlerle oluşturulan kum havuzlarının yeniden oluşturulması gerekir. Kum
+havuzu sohbetleri asistanla aynı sabit paneli kullanır (görev kuyruğu dahil),
+dökümleri saklanır ve sohbet başlığındaki geçmiş düğmesi asistanla herhangi bir
+kum havuzu oturumu arasında geçiş yapar.
 
 **Görev kuyruğu** — sohbetin üstündeki *Görevler* bölümünü açın, maddeleri ekleyin
 ve ▶ tuşuna basın. Asistan araçlarıyla maddeleri sırayla halleder ve bitirdikçe
