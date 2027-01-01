@@ -6,6 +6,7 @@
 [![Documentation](https://img.shields.io/badge/DOCUMENTATION-WIKI-green?style=for-the-badge)](https://github.com/bostrot/wslmanager/wiki)
 [![GitLab stars](https://img.shields.io/gitlab/stars/bostrot/wsl2-distro-manager?gitlab_url=https%3A%2F%2Fgitlab.com&label=GitLab&style=for-the-badge)](https://gitlab.com/bostrot/wsl2-distro-manager)
 [![Discord](https://img.shields.io/discord/1100070299308937287?style=for-the-badge)](https://discord.gg/fY5uE5WRTP)
+[![Matrix](https://img.shields.io/badge/MATRIX-%23bostrot-black?style=for-the-badge&logo=matrix&logoColor=white)](https://matrix.to/#/#bostrot:matrix.aachen.dev)
 
 
 <p align='center'>
