@@ -10,6 +10,7 @@ import 'package:wsl2distromanager/components/file_dialogs.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 
 /// Opens the shared-folder editor for [instance] (bostrot/ai-tasks#79).
 ///
@@ -79,7 +80,9 @@ class _VolumeMountsDialogState extends State<VolumeMountsDialog> {
       final mounts = await widget.service.list(widget.instance);
       if (mounted) setState(() => _mounts = mounts);
     } catch (error) {
-      if (mounted) setState(() => _loadError = reasonFor(error));
+      if (mounted) {
+        setState(() => _loadError = announceError(reasonFor(error)));
+      }
     }
   }
 
@@ -120,7 +123,7 @@ class _VolumeMountsDialogState extends State<VolumeMountsDialog> {
   void _add() {
     final error = _addError();
     if (error != null) {
-      setState(() => _fieldError = error);
+      setState(() => _fieldError = announceError(error));
       return;
     }
     setState(() {

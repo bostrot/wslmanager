@@ -14,6 +14,7 @@ import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/dialogs/vm_resources_dialog.dart';
 
 import 'fake_provisioning_backend.dart';
+import 'spoken.dart';
 
 class _MockPlausible implements Plausible {
   @override
@@ -230,6 +231,7 @@ void main() {
 
   testWidgets('a guest that cannot be read says so instead of showing zeros',
       (tester) async {
+    final spoken = recordSpokenErrors();
     final service =
         _ScriptedStats([const VmStatsException('vmresourcesnoproc-text')]);
     await pumpAndOpen(tester, service);
@@ -237,6 +239,11 @@ void main() {
         findsOneWidget);
     // The service's own failures carry a key the dialog translates.
     expect(find.text('vmresourcesnoproc-text'), findsOneWidget);
+    await nextPoll(tester);
+    await nextPoll(tester);
+    expect(service.calls, 3);
+    // Once, not at every poll.
+    expect(spoken, ['vmresourcesnoproc-text']);
     expect(find.byKey(const ValueKey('test-vmresources-cpu')), findsNothing);
     await close(tester);
   });

@@ -41,7 +41,7 @@ class MockWSLApi implements WSLApi {
   @override
   Future<String> import(
       String distroName, String installLocation, String fileName,
-      {bool isVhd = false}) async {
+      {bool isVhd = false, int? wslVersion}) async {
     if (throwOnImport) {
       throw Exception('Import failed');
     }

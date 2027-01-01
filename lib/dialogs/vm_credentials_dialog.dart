@@ -6,6 +6,7 @@ import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/named_button.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/notify.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 
 /// Shows how to sign in to a VM by hand, and lets the account be corrected.
 ///
@@ -81,7 +82,7 @@ class _VmCredentialsDialogState extends State<VmCredentialsDialog> {
         _user.text = pinned.isEmpty ? credentials.user : pinned;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) setState(() => _error = announceError('$error'));
     }
   }
 

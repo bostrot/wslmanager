@@ -92,12 +92,9 @@ class _LogDialogState extends State<LogDialog> {
     if (!mounted) return;
     setState(() {
       _loading = false;
-      _error = error;
+      _error = error == null ? null : announceError(error);
       _text = text ?? _text;
     });
-    if (error != null) {
-      StatusAnnouncer.instance.announce(error, severity: InfoBarSeverity.error);
-    }
     // After this frame, when the text has its new height and an error banner
     // has taken its share of the view.
     WidgetsBinding.instance.addPostFrameCallback((_) {

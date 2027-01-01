@@ -8,6 +8,7 @@ import 'package:dio/dio.dart';
 import 'package:async/async.dart';
 import 'package:wsl2distromanager/api/docker_images.dart';
 import 'package:wsl2distromanager/api/remote_command.dart';
+import 'package:wsl2distromanager/api/sandbox_wall.dart';
 import 'package:wsl2distromanager/api/shell.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
@@ -194,6 +195,15 @@ class MockShell implements Shell {
   /// How many `--manage` calls fail with [manageFailure]; null is all of them.
   int? manageFailureTimes;
 
+  /// What the launcher of a sandbox prints, and what it exits with, for
+  /// `check` and for everything else. See lib/api/sandbox_wall.dart.
+  String sandboxCheckOutput = 'apart\n';
+  int sandboxCheckExitCode = 0;
+  String sandboxCheckError = '';
+  String sandboxOutput = '';
+  int sandboxExitCode = 0;
+  String sandboxError = '';
+
   /// What `wsl --system … df -k …` prints.
   String dfOutput = '';
 
@@ -273,6 +283,14 @@ class MockShell implements Shell {
     if (sshFails && executable == 'ssh') {
       return const _MockOutcome(
           255, '', 'ssh: connect to host: Connection refused');
+    }
+
+    final int launcher = arguments.indexOf(SandboxWall.launcher);
+    if (launcher > 0) {
+      return arguments[launcher + 1] == 'check'
+          ? _MockOutcome(
+              sandboxCheckExitCode, sandboxCheckOutput, sandboxCheckError)
+          : _MockOutcome(sandboxExitCode, sandboxOutput, sandboxError);
     }
 
     // Every in-distro invocation now arrives as `--exec <shell> -c <script>`

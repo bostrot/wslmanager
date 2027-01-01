@@ -6,6 +6,7 @@
 [![Documentation](https://img.shields.io/badge/DOCUMENTATION-WIKI-green?style=for-the-badge)](https://github.com/bostrot/wslmanager/wiki)
 [![GitLab stars](https://img.shields.io/gitlab/stars/bostrot/wsl2-distro-manager?gitlab_url=https%3A%2F%2Fgitlab.com&label=GitLab&style=for-the-badge)](https://gitlab.com/bostrot/wsl2-distro-manager)
 [![Discord](https://img.shields.io/discord/1100070299308937287?style=for-the-badge)](https://discord.gg/fY5uE5WRTP)
+[![Matrix](https://img.shields.io/badge/MATRIX-%23bostrot-black?style=for-the-badge&logo=matrix&logoColor=white)](https://matrix.to/#/#bostrot:matrix.aachen.dev)
 
 
 <p align='center'>
@@ -120,7 +121,7 @@
 - [x] **所有 AI 工具共用一套模型与端点** —— 设置中 AI 助手的 API 端点、密钥和模型同样用于 OpenCode、OpenClaw 和 Hermes；只需设置一次，之后安装的工具也会自动获得
 - [x] **带工具的 AI 助手** —— 内置聊天能够真正*操作*你的 WSL：它会列出并检查发行版、执行命令、修改配置、创建片段、挂载磁盘并打包发行版，用的正是 MCP 服务器暴露的同一套工具
 - [x] **每次更改实例的 AI 运行都会保存为片段** —— 记录执行过的命令和各工具的反馈，并从聊天中链接过去，方便你复查、在新实例上重新运行或分享
-- [x] **沙箱 AI** —— 启动一个用完即弃的 Ubuntu 发行版，并让 AI 聊天*只能*访问该沙箱内部
+- [x] **沙箱 AI** —— 启动一个用完即弃的 Ubuntu 发行版，并给 AI 聊天一套*只在*该沙箱内部工作的工具
 - [x] **任务队列** —— 把清单交给助手，让它逐项完成并依次打勾
 - [x] **MCP 服务器** —— 把 WSL 暴露给 Claude Desktop、Claude Code、opencode 及其他 MCP 客户端
 - [x] **网页面板** —— 从手机或另一台电脑管理一切：扫描二维码，在浏览器中获得整个应用，并可选择通过 Cloudflare 隧道发布到网络之外
@@ -151,12 +152,15 @@ WSL 调用真实工具，而不是靠猜。工具调用会在它工作时内联�
 
 **一样都不想要？** **设置 → Bring Your Own AI Key → AI 功能** 可以关闭助手、错误诊断和 AI Workspace —— 不会显示任何与 AI 相关的内容，也不会为你准备工作区环境。在你作答之前它一直是关闭的：WSL Manager 只会在安装或更新后的首次启动时询问一次，在那之前不会运行任何与 AI 相关的内容。
 
-**沙箱**（AI Workspace → *添加沙箱发行版*）会从任意目录镜像（默认是最新的 Ubuntu）
-创建一个用完即弃的实例 —— 在 Windows 上是 WSL 发行版，在 macOS 上是由云镜像生成的
-Linux 虚拟机，二者都会替你创建并启动。它的聊天只会拿到 `sandbox_*` 工具，且这些
-工具被锁定在那一个实例上 —— 模型可以在沙箱*内部*做任何事，却永远看不到你的宿主机
-或其他实例。一个诚实的提醒：沙箱本身拥有正常的对外网络访问，和任何发行版或虚拟机
-一样。沙箱聊天与助手共用同一个停靠面板（含任务队列），其对话记录会被保留，聊天标题
+**沙箱**（AI Workspace → *添加沙箱发行版*）会为一个 AI 聊天创建一个用完即弃的实例
+—— 在 Windows 上是 WSL 2 发行版（默认是最新的 Ubuntu，也可以选其他 Ubuntu 或
+Debian），在 macOS 上是由云镜像生成的 Linux 虚拟机，二者都会替你创建并启动。它的聊
+天只会拿到 `sandbox_*` 工具，且这些工具被锁定在那一个实例上。在 Windows 上，聊天在
+其中以普通用户身份工作，Windows 驱动器和 Windows 程序都已关闭，应用每次使用时都会
+检查这一点：检查不通过，就什么都不运行。仍需注意：WSL 不是一道坚固的墙。所有 WSL 2
+发行版共用一个内核和一个网络，沙箱可以使用互联网、你的网络以及你电脑上的服务，所以
+不要在其中存放机密（详见 `doc/sandbox.md`）。用 2.8.3 或更早版本创建的沙箱需要重新
+创建。沙箱聊天与助手共用同一个停靠面板（含任务队列），其对话记录会被保留，聊天标题
 栏中的历史按钮可在助手和任意沙箱会话之间切换。
 
 **任务队列** —— 打开聊天顶部的*任务*区域，添加条目，然后按 ▶。助手会用它的工具逐项

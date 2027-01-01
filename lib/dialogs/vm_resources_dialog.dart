@@ -25,6 +25,7 @@ import 'package:wsl2distromanager/components/helpers.dart';
 
 import 'dart:async';
 import 'package:wsl2distromanager/api/number_format.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 
 /// Opens the resource monitor for [instance].
 ///
@@ -152,7 +153,10 @@ class _VmResourcesDialogState extends State<VmResourcesDialog> {
       if (!mounted) return;
       // A blip keeps the figures already on screen — a busy guest that
       // missed one poll should not blank the graph it just filled.
-      setState(() => _error = reasonFor(error));
+      final reason = reasonFor(error);
+      // Once, not at every poll for as long as the guest stays silent.
+      if (_error == null) announceError(reason);
+      setState(() => _error = reason);
     } finally {
       _sampling = false;
     }

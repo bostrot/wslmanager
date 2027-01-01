@@ -1644,7 +1644,7 @@ class WSLApi extends VmBackend {
   @override
   Future<String> import(
       String distribution, String installLocation, String filename,
-      {bool isVhd = false}) async {
+      {bool isVhd = false, int? wslVersion}) async {
     if (_useRemoteWsl) {
       if (installLocation.trim().isEmpty) {
         installLocation = _remoteDefaultInstallPath(distribution);
@@ -1671,9 +1671,13 @@ class WSLApi extends VmBackend {
           ['--import', distribution, installLocation, filename, '--vhd'],
           stdoutEncoding: null, stderrEncoding: null);
     } else {
-      results = await _runWsl(
-          ['--import', distribution, installLocation, filename],
-          stdoutEncoding: null, stderrEncoding: null);
+      results = await _runWsl([
+        '--import',
+        distribution,
+        installLocation,
+        filename,
+        if (wslVersion != null) ...['--version', '$wslVersion'],
+      ], stdoutEncoding: null, stderrEncoding: null);
     }
 
     // Check if the import command was successful
@@ -3170,6 +3174,10 @@ try {
   Future<WslOutput> runVerb(List<String> args,
           {Duration timeout = _verbTimeout}) =>
       _brokeredWsl(args, timeout: timeout);
+
+  /// Like [runVerb], for a program that stays open and reads its input from
+  /// the app.
+  Future<Process> startVerb(List<String> args) => _startWsl(args);
 
   /// `wsl --version`. Inbox WSL rejects the flag outright, which is the
   /// documented probe for "is this the Store build" (`systemd.md:30`).

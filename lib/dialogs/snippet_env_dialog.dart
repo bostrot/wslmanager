@@ -4,6 +4,7 @@ import 'package:wsl2distromanager/api/quick_actions.dart';
 import 'package:wsl2distromanager/api/snippet_env.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
+import 'package:wsl2distromanager/components/status_announcer.dart';
 
 /// Asks for the environment [action] needs and returns what to export with
 /// it, or null when the user closed the dialog without running anything.
@@ -92,8 +93,8 @@ class _SnippetEnvDialogState extends State<SnippetEnvDialog> {
     for (final variable in widget.vars) {
       if (!variable.isRequired) continue;
       if ((_controllers[variable.name]?.text ?? '').trim().isEmpty) {
-        setState(
-            () => _error = 'snippetenvrequired-text'.i18n([variable.name]));
+        setState(() => _error =
+            announceError('snippetenvrequired-text'.i18n([variable.name])));
         return;
       }
     }

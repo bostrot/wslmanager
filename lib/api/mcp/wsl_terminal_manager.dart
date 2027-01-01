@@ -104,9 +104,11 @@ class WslTerminalManager {
 
   WslTerminalSession? session(String id) => _sessions[id];
 
+  /// [start] opens the shell another way than [VmBackend.startShell] does.
   Future<WslTerminalSession> startSession(String distribution,
-      {String? user}) async {
-    final process = await wslApi.startShell(distribution, user: user);
+      {String? user, Future<Process> Function()? start}) async {
+    final process =
+        await (start?.call() ?? wslApi.startShell(distribution, user: user));
     final id = 'term-${_nextId++}';
     final session = WslTerminalSession(
       id: id,

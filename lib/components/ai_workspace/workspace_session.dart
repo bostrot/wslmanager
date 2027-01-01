@@ -11,6 +11,7 @@ import 'package:wsl2distromanager/api/cancellation.dart';
 import 'package:wsl2distromanager/api/license_manager.dart';
 import 'package:wsl2distromanager/api/number_format.dart';
 import 'package:wsl2distromanager/api/sandbox_service.dart';
+import 'package:wsl2distromanager/api/sandbox_wall.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/volume_mounts.dart';
 import 'package:wsl2distromanager/api/wsl_errors.dart';
@@ -614,9 +615,10 @@ class WorkspaceSession extends ChangeNotifier {
         Notify.message('sandbox-disk-space-text'.i18n(),
             severity: InfoBarSeverity.error);
       } else {
+        final reason =
+            e is SandboxNotApart ? e.reason : WslFailure.from(e).shortReason;
         Notify.message(
-            '${'sandbox-create-failed-text'.i18n()} ${WslFailure.from(e).shortReason}'
-                .trim(),
+            '${'sandbox-create-failed-text'.i18n()} $reason'.trim(),
             severity: InfoBarSeverity.error);
       }
       _readSandboxes();

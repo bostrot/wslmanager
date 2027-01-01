@@ -8,6 +8,17 @@ import 'package:wsl2distromanager/api/rootfs_architecture.dart';
 import 'package:wsl2distromanager/components/constants.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 
+/// The message of the day, as `motd.json` has it.
+class Motd {
+  const Motd(this.text, {this.sale});
+
+  final String text;
+
+  /// The id of the sale it is about, the same as in the published prices, or
+  /// null for a message about something else.
+  final String? sale;
+}
+
 class App {
   final Dio dio;
 
@@ -55,8 +66,9 @@ class App {
     return '';
   }
 
-  /// Returns the message of the day
-  Future<String> checkMotd() async {
+  /// The message of the day, or null when there is none or it is the one from
+  /// last time.
+  Future<Motd?> checkMotd() async {
     try {
       var response = await dio.get(motdUrl);
       if (response.data.length > 0) {
@@ -64,15 +76,18 @@ class App {
         String motd = jsonData['motd'];
         // Check if same as last time
         if (prefs.getString('motd') == motd) {
-          return '';
+          return null;
         }
         prefs.setString('motd', motd);
-        return motd;
+        final sale = jsonData['sale'];
+        if (motd.isEmpty) return null;
+        return Motd(motd,
+            sale: sale is String && sale.isNotEmpty ? sale : null);
       }
     } catch (e) {
       // ignored
     }
-    return '';
+    return null;
   }
 
   /// Get list of distros from Repo

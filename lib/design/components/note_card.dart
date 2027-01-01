@@ -4,32 +4,47 @@ import 'package:localization/localization.dart';
 import 'package:wsl2distromanager/design/components/basics.dart';
 import 'package:wsl2distromanager/design/tokens.dart';
 
-/// Two lines in the left column that lead somewhere, until they are closed.
+/// A note in the left column until it is closed: two lines that lead
+/// somewhere, or just a text.
 class NoteCard extends StatelessWidget {
   const NoteCard({
     super.key,
     required this.name,
-    required this.title,
+    this.title,
     required this.text,
     required this.color,
     required this.onColor,
-    required this.onPressed,
+    this.onPressed,
     required this.onClose,
   });
 
   /// For the keys: the card, `-button` and `-close`.
   final String name;
-  final String title;
+  final String? title;
   final String text;
   final Color color;
   final Color onColor;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTokens.from(context);
     final typography = FluentTheme.of(context).typography;
+    final title = this.title;
+    final words = Padding(
+      padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
+      child: title == null
+          ? Text(text, style: typography.body?.copyWith(color: onColor))
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: typography.bodyStrong?.copyWith(color: onColor)),
+                Text(text, style: typography.caption?.copyWith(color: onColor)),
+              ],
+            ),
+    );
     return Container(
       key: ValueKey(name),
       decoration: BoxDecoration(
@@ -39,24 +54,15 @@ class NoteCard extends StatelessWidget {
       ),
       child: Row(children: [
         Expanded(
-          child: Pressable(
-            key: ValueKey('$name-button'),
-            radius: DesignTokens.rowRadius,
-            hoverColor: Color.lerp(color, onColor, 0.08),
-            onPressed: onPressed,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: typography.bodyStrong?.copyWith(color: onColor)),
-                  Text(text,
-                      style: typography.caption?.copyWith(color: onColor)),
-                ],
-              ),
-            ),
-          ),
+          child: onPressed == null
+              ? words
+              : Pressable(
+                  key: ValueKey('$name-button'),
+                  radius: DesignTokens.rowRadius,
+                  hoverColor: Color.lerp(color, onColor, 0.08),
+                  onPressed: onPressed,
+                  child: words,
+                ),
         ),
         Pressable(
           key: ValueKey('$name-close'),
