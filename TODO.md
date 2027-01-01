@@ -99,7 +99,7 @@ same pin CI uses. Tracked as `bostrot/ai-tasks#9`.
   Windows buyers paste the key into the activation box.
 - `wslmanager.com/buy` must price the Windows licence at US$ 14.99 (the Mac
   one stays 19.99). The app links to it with `?platform=windows`.
-- `AGENTS.md` still says "no license keys, no validation backend".
+- `docs/agents/state-licensing.md` still says "no license keys, no validation backend".
 - Upstream issues worth a look before tagging: #317 (window size / dark
   mode not remembered), #309 (default user overwrites `systemd=true`), #311
   / #312 (create dialog), #303 (compact does not check drive space — likely

@@ -1098,7 +1098,7 @@ systemd = true
   /// Every assertion here is about the **argument list**, because that is what
   /// those findings are about: `--manage` takes the distro before the option,
   /// and nothing may be assembled as a pre-quoted string — `runInShell: false`
-  /// passes a `"` straight through to bash (AGENTS.md).
+  /// passes a `"` straight through to bash (docs/agents/wsl-subprocess.md).
   group('wsl.exe verbs', () {
     test('--version and --status are asked, and answered', () async {
       mockShell.wslVersionOutput =
