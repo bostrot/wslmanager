@@ -29,6 +29,7 @@ import 'package:wsl2distromanager/api/license_manager.dart';
 import 'package:wsl2distromanager/components/analytics.dart';
 import 'package:wsl2distromanager/api/quick_actions.dart';
 import 'package:wsl2distromanager/api/sandbox_service.dart';
+import 'package:wsl2distromanager/api/sandbox_wall.dart';
 import 'package:wsl2distromanager/api/todo_store.dart';
 import 'package:wsl2distromanager/components/helpers.dart';
 import 'package:wsl2distromanager/components/ai_chat_look.dart';
@@ -395,6 +396,9 @@ class _AiChatPanelState extends State<AiChatPanel> {
         } else {
           _block(_ai.configRequiredKey, 'settings', 'opensettings-text');
         }
+      } else if (e is SandboxNotApart) {
+        // That page is where the sandbox is deleted and a new one added.
+        _block('sandbox-notapart-text', 'ai-workspace', 'ai-workspace-title');
       } else {
         setState(() => _sendFailed = true);
       }

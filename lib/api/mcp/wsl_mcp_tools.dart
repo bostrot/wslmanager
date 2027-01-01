@@ -43,6 +43,7 @@ import 'package:wsl2distromanager/api/mount_service.dart';
 import 'package:wsl2distromanager/api/quick_actions.dart';
 import 'package:wsl2distromanager/api/recipes/recipe_catalog.dart';
 import 'package:wsl2distromanager/api/recipes/recipe_service.dart';
+import 'package:wsl2distromanager/api/sandbox_wall.dart';
 import 'package:wsl2distromanager/api/vm/vm_backend.dart';
 import 'package:wsl2distromanager/api/vm_resize.dart';
 import 'package:wsl2distromanager/api/vm_restart.dart';
@@ -2906,40 +2907,54 @@ WslTerminalSession _requireSession(
 /// A locked-down tool set confined to a single [distro] — the sandbox chat.
 ///
 /// The model gets no lifecycle, no `.wslconfig`, no other distro and no
-/// Windows host: every tool here hardcodes [distro], so the LLM can only ever
-/// see and act inside that one sandbox. That is what makes "all the LLM sees
-/// is the inside of the sandbox" a property of the tools, not just a request
-/// in the prompt.
+/// Windows host: every tool here hardcodes [distro]. That alone does not keep
+/// a WSL instance apart from Windows, so on WSL everything goes through
+/// [SandboxWall], where only the package tool is root. A VM of the Apple
+/// backend shares nothing with the Mac and needs no such thing.
 List<McpTool> buildSandboxTools(
   VmBackend backend,
   WslTerminalManager terminalManager,
   String distro,
 ) {
+  final wall = backend is WSLApi ? SandboxWall(backend, distro) : null;
+  const userProperty = {
+    'type': 'string',
+    'description': 'Linux user. Defaults to root.',
+  };
+  final pathProperty = {
+    'type': 'string',
+    'description': wall == null
+        ? 'Absolute path inside the sandbox.'
+        : 'Absolute path in the work folder ${SandboxWall.workFolder}.',
+  };
   return [
     McpTool(
       name: 'sandbox_run_command',
       changesInstances: true,
       description:
-          'Run a shell command inside the sandbox and return its output. '
-          'There is no other machine or distro you can reach.',
-      inputSchema: const {
+          'Run a shell command inside the sandbox and return its output.'
+          '${wall == null ? '' : ' It runs as the ordinary user '
+              '"${SandboxWall.user}", without sudo, and starts in '
+              '${SandboxWall.workFolder}. Use sandbox_install_packages for '
+              'packages.'}',
+      inputSchema: {
         'type': 'object',
         'properties': {
-          'command': {'type': 'string', 'description': 'Shell command.'},
-          'user': {
+          'command': const {
             'type': 'string',
-            'description': 'Linux user. Defaults to root.',
+            'description': 'Shell command.',
           },
-          'cwd': {
+          if (wall == null) 'user': userProperty,
+          'cwd': const {
             'type': 'string',
             'description': 'Working directory inside the sandbox.',
           },
-          'timeout_seconds': {
+          'timeout_seconds': const {
             'type': 'integer',
             'description': 'Kill after N seconds. Default 300, max 3600.',
           },
         },
-        'required': ['command'],
+        'required': const ['command'],
       },
       handler: (args) async {
         final command = _requireString(args, 'command');
@@ -2947,10 +2962,11 @@ List<McpTool> buildSandboxTools(
         final cwd = (args['cwd'] as String?)?.trim() ?? '';
         final timeoutSeconds =
             ((args['timeout_seconds'] as num?)?.toInt() ?? 300).clamp(1, 3600);
-        final out = await backend.runInInstance(distro, command,
-            user: user.isEmpty ? 'root' : user,
-            cwd: cwd,
-            timeout: Duration(seconds: timeoutSeconds));
+        final timeout = Duration(seconds: timeoutSeconds);
+        final out = wall != null
+            ? await wall.run(command, cwd: cwd, timeout: timeout)
+            : await backend.runInInstance(distro, command,
+                user: user.isEmpty ? 'root' : user, cwd: cwd, timeout: timeout);
         if (out.exitCode != 0) {
           return 'Exit code ${out.exitCode}.'
               '${out.text.isEmpty ? "" : "\n${out.text}"}';
@@ -2958,23 +2974,52 @@ List<McpTool> buildSandboxTools(
         return out.text.isEmpty ? '(no output)' : out.text;
       },
     ),
+    if (wall != null)
+      McpTool(
+        name: 'sandbox_install_packages',
+        changesInstances: true,
+        description:
+            'Install packages from the distribution\'s own archive with apt. '
+            'This is the only thing that runs as root.',
+        inputSchema: const {
+          'type': 'object',
+          'properties': {
+            'packages': {
+              'type': 'array',
+              'items': {'type': 'string'},
+              'description': 'Plain package names, e.g. ["git", "python3"].',
+            },
+          },
+          'required': ['packages'],
+        },
+        handler: (args) async {
+          final packages = args['packages'];
+          if (packages is! List) throw ArgumentError('packages is required');
+          final out =
+              await wall.install([for (final name in packages) '$name']);
+          return out.ok
+              ? 'Installed ${packages.join(', ')}.'
+              : 'Exit code ${out.exitCode}.\n${out.text}';
+        },
+      ),
     McpTool(
       name: 'sandbox_write_file',
       description: 'Write a text file inside the sandbox (creating parents).',
-      inputSchema: const {
+      inputSchema: {
         'type': 'object',
         'properties': {
-          'path': {
-            'type': 'string',
-            'description': 'Absolute path inside the sandbox.',
-          },
-          'content': {'type': 'string', 'description': 'File contents.'},
+          'path': pathProperty,
+          'content': const {'type': 'string', 'description': 'File contents.'},
         },
-        'required': ['path', 'content'],
+        'required': const ['path', 'content'],
       },
       handler: (args) async {
         final path = _requireString(args, 'path');
         final content = args['content'] as String? ?? '';
+        if (wall != null) {
+          await wall.writeFile(path, content);
+          return 'Wrote ${content.length} bytes to $path.';
+        }
         if (!path.startsWith('/')) {
           throw ArgumentError('path must be absolute: $path');
         }
@@ -2986,19 +3031,16 @@ List<McpTool> buildSandboxTools(
     McpTool(
       name: 'sandbox_read_file',
       description: 'Read a text file from inside the sandbox.',
-      inputSchema: const {
+      inputSchema: {
         'type': 'object',
-        'properties': {
-          'path': {
-            'type': 'string',
-            'description': 'Absolute path inside the sandbox.',
-          },
-        },
-        'required': ['path'],
+        'properties': {'path': pathProperty},
+        'required': const ['path'],
       },
       handler: (args) async {
         final path = _requireString(args, 'path');
-        final text = await backend.readInstanceFile(distro, path);
+        final text = wall != null
+            ? await wall.readFile(path)
+            : await backend.readInstanceFile(distro, path);
         if (text == null) throw ArgumentError('Could not read $path.');
         return text.isEmpty ? '(empty file)' : text;
       },
@@ -3009,18 +3051,17 @@ List<McpTool> buildSandboxTools(
       description:
           'Open a persistent shell in the sandbox; returns a session_id for '
           'sandbox_terminal_send / _read / _close.',
-      inputSchema: const {
+      inputSchema: {
         'type': 'object',
-        'properties': {
-          'user': {
-            'type': 'string',
-            'description': 'Linux user. Defaults to root.',
-          },
-        },
+        'properties': {if (wall == null) 'user': userProperty},
       },
       handler: (args) async {
-        final user = args['user'] as String?;
-        final session = await terminalManager.startSession(distro, user: user);
+        // Checked first, so that a refusal is an answer and not a session that
+        // ends by itself.
+        await wall?.check();
+        final session = await terminalManager.startSession(distro,
+            user: wall != null ? SandboxWall.user : args['user'] as String?,
+            start: wall?.startShell);
         return 'Started sandbox session ${session.id} (user: ${session.user}).';
       },
     ),

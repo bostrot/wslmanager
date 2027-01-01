@@ -40,6 +40,7 @@ Each line is explained in the file named in the table below. Read it before work
 - Never ship a client secret or any other secret in the app.
 - The MCP server binds `127.0.0.1` only, with a bearer token; it offers no create, remove, export or move. The tunnel is opt-in.
 - The web dashboard and distro sync listen on the LAN on purpose; every dashboard request needs its token.
+- What a chat runs in a WSL sandbox goes through `SandboxWall`; never as root, never another way.
 - Validate container names and remote targets before they reach argv.
 - Never live-test the `cloudflared` download or tunnel; inject the test seams.
 
@@ -80,7 +81,7 @@ Each line is explained in the file named in the table below. Read it before work
 | State, licensing, updates | `docs/agents/state-licensing.md` | Pro gating, prices, sales, self-update, AI chat, `Notify` messages, providers |
 | Backends | `docs/agents/backends.md` | Config writes, remote WSL, per-PC settings, macOS/Apple VMs, `VmBackend` |
 | AI Workspace | `docs/agents/ai-workspace.md` | Hermes, OpenClaw, Open WebUI, OpenCode: install, status, dashboard |
-| MCP, tunnel, web dashboard, GitHub sharing | `docs/agents/mcp-web.md` | Anything that listens on a port, exposes tools or signs in to GitHub |
+| MCP, tunnel, web dashboard, sandbox chat, GitHub sharing | `docs/agents/mcp-web.md` | The sandbox, or anything that listens on a port, exposes tools or signs in to GitHub |
 | Containers, cloud, tray | `docs/agents/features.md` | Docker/Podman screen, cloud deploys and provider tokens, autostart, keep running |
 | Catalogues and rootfs | `docs/agents/catalogues.md` | `images.json`, `cdn/scripts.json`, CPU architecture, image downloads, opening windows via `cmd /c` |
 | Build order, versions, releases | `docs/agents/releases.md` | Version bumps, workflows, Arm64, installer, Store, Homebrew |

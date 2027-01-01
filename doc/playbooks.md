@@ -37,7 +37,7 @@ The editor accepts a document that parses as YAML and is one of:
 `compilePlaybook` turns the mapping into steps, in cloud-init's own order:
 `users`, `write_files`, `package_update`, `packages`, `package_upgrade`,
 `timezone`, `services`, `runcmd`. Each step is a small POSIX `sh` script run as
-root through `VmBackend.runInInstance` — the same call the AI sandbox and
+root through `VmBackend.runInInstance` — the same call
 the MCP tools use, so it works on local WSL and on the Apple backend alike.
 The script travels base64-encoded on one command line with no quote of
 either kind on it, lands in a `mktemp` file, runs with `WSLM_CHECK=0` or

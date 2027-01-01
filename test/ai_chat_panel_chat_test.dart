@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wsl2distromanager/api/ai_chat_sessions.dart';
 import 'package:wsl2distromanager/api/ai_service.dart';
+import 'package:wsl2distromanager/api/license_manager.dart';
+import 'package:wsl2distromanager/api/sandbox_service.dart';
 import 'package:wsl2distromanager/api/vm/vm_platform.dart';
 import 'package:wsl2distromanager/api/wsl.dart';
 import 'package:wsl2distromanager/components/ai_chat_panel.dart';
@@ -64,6 +66,7 @@ void main() {
   Future<void> pumpPanel(
     WidgetTester tester, {
     Map<String, Object> prefsValues = const {},
+    SandboxChat? sandbox,
   }) async {
     SharedPreferences.setMockInitialValues({'Design': 'classic', ...prefsValues});
     prefs = await SharedPreferences.getInstance();
@@ -78,6 +81,7 @@ void main() {
       home: ScaffoldPage(
         content: StatefulBuilder(
           builder: (context, setState) => AiChatPanel(
+            sandbox: sandbox,
             expanded: expanded,
             onToggleExpanded: () => setState(() => expanded = !expanded),
           ),
@@ -303,5 +307,28 @@ void main() {
 
       expect(find.byKey(const ValueKey('test-chat-expand')), findsNothing);
     });
+  });
+
+  testWidgets('a sandbox of an older version is not used, and the panel says so',
+      (tester) async {
+    LicenseManager.storeInstallCheckOverride = () => true;
+    LicenseManager.storeFreeFromOverride =
+        DateTime.now().toUtc().add(const Duration(days: 1));
+    addTearDown(() {
+      LicenseManager.storeInstallCheckOverride = null;
+      LicenseManager.storeFreeFromOverride = null;
+    });
+    await pumpPanel(tester,
+        sandbox: SandboxChat.forTesting('wslm-sandbox-old'));
+    await LicenseManager().init();
+    AiService().setByokApiKey('sk-test');
+
+    await tester.enterText(find.byKey(inputKey), 'hello');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('test-chat-send')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('sandbox-notapart-text'), findsOneWidget);
+    expect(find.text('ai-workspace-title'), findsOneWidget);
   });
 }
