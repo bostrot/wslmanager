@@ -26,8 +26,8 @@ and none of this applies.
   and links are followed before they are compared.
 - **When it is not certain, nothing runs.** A sandbox that cannot be set up is
   removed. One that fails the check, or was made by version 2.8.3 or older, is
-  refused. It is not repaired: the chat was root in it, so nothing in it can be
-  trusted. Copy out the files you need, delete it and add a new one.
+  refused. It is not changed in place: copy out the files you need, delete it
+  and add a new one.
 
 ## What remains
 

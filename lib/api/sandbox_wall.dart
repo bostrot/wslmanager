@@ -70,9 +70,8 @@ class SandboxWall {
   static String _markKey(WSLApi api, String distro) =>
       api.host.key('SandboxApart_$distro');
 
-  /// Whether this app set the sandbox up this way. Kept on the host: in a
-  /// sandbox of an older version the model was root, so nothing found inside
-  /// one can be believed.
+  /// Whether this app set the sandbox up this way. Kept on the host, so that
+  /// the answer does not depend on anything found inside the sandbox.
   bool get isMarked => prefs.getInt(_markKey(api, distro)) == version;
 
   Future<void> forget() => prefs.remove(_markKey(api, distro));
