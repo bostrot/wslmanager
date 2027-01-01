@@ -221,7 +221,8 @@ class LicenseSession extends ChangeNotifier {
 
   /// What the sale is and when it ends. Only with a [salePrice].
   String get saleLine => [
-        'sale-applied-text'.i18n([_quote.sale!.name, _quote.sale!.percentText]),
+        'sale-applied-text'.i18n(
+            [_quote.sale!.nameIn(numberLocale), _quote.sale!.percentText]),
         if (_saleLastDay.isNotEmpty) 'sale-ends-text'.i18n([_saleLastDay]),
       ].join(' ');
 

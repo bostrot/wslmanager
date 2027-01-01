@@ -426,6 +426,7 @@ Map<String, Object> pretendLicensed({String? issue}) => {
 final pretendSale = PricingSale(
   id: 'pretend-sale',
   name: 'Spring sale',
+  names: const {'de': 'Frühlingsangebot', 'es': 'Oferta de primavera'},
   percentOff: 25,
   startsAt: DateTime.utc(2026),
   endsAt: DateTime.utc(2126),

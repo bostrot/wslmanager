@@ -256,6 +256,46 @@ void main() {
       expect(noDay.finalDay, DateTime(end.year, end.month, end.day));
     });
 
+    test('has its name in the language of the app, also from the cache', () {
+      final read = PricingSale.tryParse({
+        ...sale(),
+        'names': {'de': ' Herbstangebot ', 'zh-CN': '秋季特惠', 'pt': 'Oferta'},
+      })!;
+      final again = PricingSale.tryParse(jsonDecode(jsonEncode(read.toJson())))!;
+      for (final parsed in [read, again]) {
+        expect(parsed.nameIn('de'), 'Herbstangebot');
+        expect(parsed.nameIn('zh_CN'), '秋季特惠');
+        expect(parsed.nameIn('pt_BR'), 'Oferta');
+        for (final without in ['en', 'fr', 'zh_TW', '']) {
+          expect(parsed.nameIn(without), 'Black Friday', reason: without);
+        }
+      }
+    });
+
+    test('keeps the plain name when the others are missing or odd', () {
+      final longest = 'x' * PricingSale.maxNameLength;
+      for (final odd in [
+        null,
+        'Herbstangebot',
+        ['de'],
+        {'de': 7},
+        {'de': null},
+        {'de': '  '},
+        {'de': 'zwei\nZeilen'},
+        {'de': '${longest}x'},
+      ]) {
+        final parsed = PricingSale.tryParse({...sale(), 'names': odd})!;
+        expect(parsed.nameIn('de'), 'Black Friday', reason: '$odd');
+        expect(parsed.toJson().containsKey('names'), isFalse);
+      }
+      final parsed = PricingSale.tryParse({
+        ...sale(),
+        'names': {'de': longest, 'es': 7},
+      })!;
+      expect(parsed.nameIn('de'), longest);
+      expect(parsed.nameIn('es'), 'Black Friday');
+    });
+
     test('the service reports a sale only while it is running', () async {
       PricingService.httpOverride = Dio()
         ..httpClientAdapter = _Adapter(body: {...document(), 'sale': sale()});
