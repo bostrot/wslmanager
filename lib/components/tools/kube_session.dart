@@ -5,6 +5,7 @@ import 'package:wsl2distromanager/api/kubernetes/kube_service.dart';
 import 'package:wsl2distromanager/components/notify.dart';
 import 'package:wsl2distromanager/components/tools/tool_session.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
+import 'package:wsl2distromanager/dialogs/log_dialog.dart';
 
 /// Tests put their own here.
 KubeService Function() kubeServiceBuilder = KubeService.new;
@@ -320,14 +321,17 @@ class KubeSession extends ToolSession {
       BuildContext host, KubePod pod, String namespace) async {
     final view = this.view;
     if (view == null) return;
-    final text = await _text(() => _service.podLogs(
-          contextName: view.contextName,
-          namespace: namespace,
-          pod: pod.name,
-        ));
-    if (text == null || !host.mounted) return;
-    await _showText(
-        host, 'podlogs-text'.i18n([pod.name]), text, 'nopodlogs-text'.i18n());
+    await showLogDialog(
+      host,
+      key: const ValueKey('test-pod-logs-dialog'),
+      title: 'podlogs-text'.i18n([pod.name]),
+      emptyText: 'nopodlogs-text'.i18n(),
+      load: () => _service.podLogs(
+        contextName: view.contextName,
+        namespace: namespace,
+        pod: pod.name,
+      ),
+    );
   }
 
   Future<void> describe(BuildContext host, KubeWorkload workload) async {

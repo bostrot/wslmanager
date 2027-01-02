@@ -365,6 +365,7 @@ void main() {
       await pressKey(tester, 'test-container-more-docker-shop-web');
       await pressKey(tester, 'test-container-logs');
       expect(find.textContaining('ready on port 80'), findsWidgets);
+      expect(keyed('test-log-refresh'), findsOneWidget);
       await answer(tester, 'Close');
 
       await pressKey(tester, 'test-container-more-docker-shop-web');
@@ -532,6 +533,7 @@ void main() {
       expect(find.text('web-7d9f'), findsOneWidget);
       await pressKey(tester, 'test-pod-logs-web-7d9f');
       expect(find.textContaining('listening on'), findsWidgets);
+      expect(keyed('test-log-refresh'), findsOneWidget);
       await answer(tester, 'Close');
       await pressKey(tester, 'test-pod-restart-web-7d9f');
       expect(asked(cluster), isNot(contains(contains('delete'))));

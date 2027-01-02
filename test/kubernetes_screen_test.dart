@@ -430,7 +430,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('test-pod-logs-api-abc')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('test-kube-text-dialog')), findsOneWidget);
+    expect(find.byKey(const ValueKey('test-pod-logs-dialog')), findsOneWidget);
     expect(find.text('listening on :8080'), findsOneWidget);
     // The pod's own namespace, not the picker's.
     expect(ran().last, contains('--namespace=team-dev'));

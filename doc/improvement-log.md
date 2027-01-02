@@ -30,6 +30,7 @@ One line per run of the daily improvement job: date · area · change · PR.
 - 2026-12-22 · Bug fix · A Docker image that runs as a uid (`USER 1001`, Bitnami and distroless images) opens as that uid's account from the new instance's `/etc/passwd`, instead of as root behind a "pick a user name yourself" notice; if the uid has no account, the create says so · https://github.com/bostrot/wslmanager/pull/383
 - 2026-12-23 · Accessibility · Status bar messages (started, stopped, failed, downloaded) and the Add instance failure banner are announced to Narrator, NVDA and VoiceOver, with progress paced to one reading every 20 s · https://github.com/bostrot/wslmanager/pull/386
 - 2026-12-28 · Feature · A running container's row has an "Open port 8080" button per published port that opens it in the browser · https://github.com/bostrot/wslmanager/pull/393
+- 2026-12-29 · User experience · Container and pod logs open at once at the newest line, with Refresh and Copy buttons, inline errors and no terminal colour codes · https://github.com/bostrot/wslmanager/pull/401
 - 2026-12-30 · Accessibility · Errors shown inside dialogs (backup, file transfer, shared folders, VM resize, resources and sign-in, new container, share snippet, updates, name prompts) are read out by screen readers when they appear · https://github.com/bostrot/wslmanager/pull/405
 - 2026-12-31 · Bug fix · A comment behind a value or a section in `.wslconfig` and `wsl.conf` (`memory=4GB # for the build`) is no longer read as part of the value, which showed wrong settings and blocked saving; it stays in place when the value changes · https://github.com/bostrot/wslmanager/pull/406
 
@@ -177,3 +178,15 @@ One line per run of the daily improvement job: date · area · change · PR.
   Cloud screen's pull-back (a new local instance) don't notify yet; the
   pull-back should, since it creates an instance Home only finds at its
   next poll.
+- **Follow a log live.** The log dialog reads the last 200 lines and rereads
+  them on Refresh. `docker logs --follow` / `kubectl logs -f` would stream,
+  but needs `startPersistent`, a line cap and a child that is killed when the
+  dialog closes (also over SSH). A "last 200 lines" hint would help as well.
+- **Log lines are grouped by stream, not by time.** `ContainerService.logs`
+  puts all of stderr after all of stdout, so a program that writes to both
+  ends on its errors rather than on its latest line. Reading with
+  `--timestamps`, merging by them and stripping them again would fix the
+  order.
+- **`wslc start` with several containers.** Reported for the WSL 3.1.0
+  pre-release (https://www.it-connect.tech/wsl-3-1-azure-linux-4-container-restarts-security-improvements-and-more/);
+  a "Start all stopped" action could use it once it is stable.

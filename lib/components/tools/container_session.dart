@@ -9,6 +9,7 @@ import 'package:wsl2distromanager/components/tools/container_draft.dart';
 import 'package:wsl2distromanager/components/tools/tool_session.dart';
 import 'package:wsl2distromanager/dialogs/base_dialog.dart';
 import 'package:wsl2distromanager/dialogs/create_container_dialog.dart';
+import 'package:wsl2distromanager/dialogs/log_dialog.dart';
 
 /// Tests put their own here.
 ContainerService Function() containerServiceBuilder = ContainerService.new;
@@ -164,39 +165,14 @@ class ContainerSession extends ToolSession {
   /// [host] is the page's own context: `dialog()` and `showDialog` default
   /// to the *home* screen's key, which is not mounted while another screen is
   /// the body (audit ST-04).
-  Future<void> showLogs(BuildContext host, ContainerInfo container) async {
-    String text;
-    try {
-      text = await service.logs(container.engine, container.ref);
-    } catch (e) {
-      Notify.message('$e', severity: InfoBarSeverity.error);
-      return;
-    }
-    if (!host.mounted) return;
-    await showDialog(
-      context: host,
-      builder: (context) => ContentDialog(
+  Future<void> showLogs(BuildContext host, ContainerInfo container) =>
+      showLogDialog(
+        host,
         key: const ValueKey('test-container-logs-dialog'),
-        constraints: const BoxConstraints(maxWidth: 720),
-        title: Text('containerlogs-text'.i18n([container.ref])),
-        content: SizedBox(
-          height: 360,
-          child: SingleChildScrollView(
-            child: SelectableText(
-              text.isEmpty ? 'nologs-text'.i18n() : text,
-              style: const TextStyle(fontFamily: 'Consolas', fontSize: 12),
-            ),
-          ),
-        ),
-        actions: [
-          Button(
-            child: Text('close-text'.i18n()),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
-      ),
-    );
-  }
+        title: 'containerlogs-text'.i18n([container.ref]),
+        emptyText: 'nologs-text'.i18n(),
+        load: () => service.logs(container.engine, container.ref),
+      );
 
   void confirmRemove(BuildContext host, ContainerInfo container) {
     dialog(
